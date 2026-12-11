@@ -32,7 +32,7 @@ function plataforma() {
 
 /** Envía un evento a la hoja. Si no hay conexión, lo guarda y lo reintenta más tarde. */
 export function enviar(tipo, p = perfil(), extra = {}) {
-  if (!URL_REGISTRO || !p) return;
+  if (!p) return; // sin URL todavía: se guarda en la cola y se envía cuando se configure
   const cuerpo = { tipo, id: p.id, nombre: p.nombre, relevo: p.relevo, plataforma: plataforma(), version: VERSION, fecha: new Date().toISOString(), ...extra };
   const cola = JSON.parse(localStorage.getItem(K_COLA) || '[]');
   cola.push(cuerpo);

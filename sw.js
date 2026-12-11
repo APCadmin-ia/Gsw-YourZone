@@ -1,6 +1,6 @@
 // Service worker: funciona sin conexión y se actualiza solo.
 // IMPORTANTE: subir VERSION en cada publicación para que los móviles descarguen la nueva versión.
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.2.1';
 const CACHE = 'gsw-yourzone-' + VERSION;
 const ARCHIVOS = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
