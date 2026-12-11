@@ -45,7 +45,7 @@ function irA(i, animar = true) {
   actual = Math.max(0, Math.min(PANELES.length - 1, i));
   const track = $('#track');
   track.classList.toggle('arrastrando', !animar);
-  track.style.transform = `translateX(${-actual * 25}%)`;
+  track.style.transform = `translateX(${-actual * 100}%)`;
   document.querySelectorAll('.tab').forEach((t, j) => t.classList.toggle('activo', j === actual));
   $('#tab-indicador').style.transform = `translateX(${actual * 100}%)`;
   const titulo = $('#titulo-seccion');
@@ -69,7 +69,7 @@ function activarDeslizamiento() {
     dx = mx;
     if ((actual === 0 && dx > 0) || (actual === PANELES.length - 1 && dx < 0)) dx /= 3; // resistencia en los extremos
     track.classList.add('arrastrando');
-    track.style.transform = `translateX(calc(${-actual * 25}% + ${dx}px))`;
+    track.style.transform = `translateX(calc(${-actual * 100}% + ${dx}px))`;
   }, { passive: true });
   vp.addEventListener('touchend', () => {
     if (x0 == null || !horizontal) return;
@@ -136,6 +136,7 @@ function pintarCalendario() {
   const rels = D.RELEVOS.filter((r) => estadoCal.relevos.has(r));
   const meses = mesesDisponibles().filter((x) => estadoCal.meses.has(x.k));
   const hoyD = D.hoy();
+  const marcarFest = localStorage.getItem('gsw.festivos') !== 'no';
   for (const { a, m } of meses) {
     const ultimo = new Date(a, m + 1, 0).getDate();
     panel.append(h(`<div class="mes-cab"><h3>${D.MESES[m].charAt(0).toUpperCase() + D.MESES[m].slice(1)} ${a}</h3><span class="sub">${rels.length === 5 ? 'Todos los relevos' : 'Relevo' + (rels.length > 1 ? 's ' : ' ') + rels.join(', ')}</span></div>`));
@@ -148,7 +149,7 @@ function pintarCalendario() {
         for (let d = 1; d <= ultimo; d++) {
           const f = new Date(a, m, d), t = D.turno(r, f);
           if (D.trabaja(t)) trab++; if (t === 'V') vac++;
-          celdas += `<button class="dia turno ${t}${D.festivo(f) ? ' festivo' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}" data-f="${D.iso(f)}"><span class="num">${d}</span><span class="letra">${t === 'L' ? '' : t}</span></button>`;
+          celdas += `<button class="dia turno ${t}${marcarFest && D.festivo(f) ? ' festivo' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}" data-f="${D.iso(f)}"><span class="num">${d}</span><span class="letra">${t === 'L' ? '' : t}</span></button>`;
         }
         panel.append(h(`<div class="relevo-mes"><div class="rm-cab"><span class="badge-relevo">${r}</span><span class="resumen">${trab} días de trabajo${vac ? ` · ${vac} de vacaciones` : ''}</span></div>
           <div class="dias-semana">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((x) => `<div>${x}</div>`).join('')}</div>
@@ -161,7 +162,7 @@ function pintarCalendario() {
         caja.append(h(`<div class="lista-dia${finde ? ' finde' : ''}" data-f="${D.iso(f)}">
           <div class="fecha"><b>${d}</b><small>${D.DIAS[f.getDay()].slice(0, 3)}</small></div>
           <div><div class="pildoras">${rels.map((r) => { const t = D.turno(r, f); return `<span class="pildora turno ${t}">${rels.length > 1 ? r + ' · ' : ''}${D.NOMBRE_TURNO[t]}</span>`; }).join('')}</div>
-          ${fest ? `<span class="tag-festivo">${D.TIPO_FESTIVO[fest]}</span>` : ''}</div></div>`));
+          ${fest && marcarFest ? `<span class="tag-festivo">${D.TIPO_FESTIVO[fest]}</span>` : ''}</div></div>`));
       }
       panel.append(caja);
     }
@@ -182,17 +183,20 @@ function detalleDia(f) {
 }
 
 // ================= Agente =================
+const ICONO_AGENTE = '<svg viewBox="0 0 24 24"><path d="M20 12.5a7.5 7.5 0 0 1-11.2 6.5L4 20.5l1.6-4.3A7.5 7.5 0 1 1 20 12.5Z"/><path d="M9 11h6M9 14h4"/></svg>';
 function pintarAgente() {
   const panel = $('#panel-agente');
   panel.innerHTML = '';
+  const intro = h(`<div class="agente-intro"><span class="agente-avatar">${ICONO_AGENTE}</span>
+      <span><b>Agente de relevos</b><small>Pregunta con tus palabras. Responde con el calendario oficial.</small></span></div>`);
   const chat = h('<div class="chat" id="chat"></div>');
   const entrada = h(`<form class="entrada no-swipe" autocomplete="off">
-      <input class="campo" id="pregunta" placeholder="Pregunta sobre turnos, libres, vacaciones…" enterkeyhint="send">
+      <input class="campo" id="pregunta" placeholder="Escribe tu pregunta…" enterkeyhint="send">
       <button class="enviar" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     </form>`);
-  panel.append(chat, entrada);
+  panel.append(intro, chat, entrada);
   const p = perfil();
-  burbujaBot({ texto: `Hola${p?.nombre ? ', ' + p.nombre.split(' ')[0] : ''} 👋 Soy el agente de GSW YourZone. Te respondo con los datos del calendario oficial de relevos. ¿Qué quieres saber?`, sugerencias: SUGERENCIAS.slice(0, 4) }, false);
+  burbujaBot({ texto: `Hola${p?.nombre ? ', ' + p.nombre.split(' ')[0] : ''} 👋 Pregúntame por turnos, libres, vacaciones, festivos o quién trabaja cada día. Por ejemplo:`, sugerencias: SUGERENCIAS.slice(0, 4) }, false);
   entrada.onsubmit = (e) => {
     e.preventDefault();
     const q = $('#pregunta').value.trim(); if (!q) return;
@@ -232,56 +236,122 @@ function preguntar(q) {
 }
 
 // ================= Documentación =================
-const DOCS = [
-  { titulo: 'Calendario de relevos 2027', desc: 'Imagen original · UGT-FICA', tipo: 'imagen', url: 'docs/calendario_2027.jpg' },
+// Para añadir documentos: añade una entrada a la categoría que corresponda (o una categoría nueva).
+const ICO = {
+  calendario: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>',
+  convenio: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
+  ver: '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
+  pdf: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>',
+  flecha: '<svg class="flecha" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+};
+const DOCUMENTACION = [
+  { categoria: 'Calendarios', desc: 'Calendarios oficiales de relevos', icono: 'calendario', abierta: true, docs: [
+    { titulo: 'Calendario de relevos 2027', desc: 'PDF · Relevos A–E · UGT-FICA', vista: 'docs/calendario_2027_vista.jpg', imagen: 'docs/calendario_2027.jpg', pdf: 'docs/calendario_relevos_2027.pdf' },
+  ] },
+  { categoria: 'Convenio colectivo', desc: 'Próximamente', icono: 'convenio', docs: [] },
 ];
 function pintarDocumentacion() {
   const panel = $('#panel-documentacion');
-  panel.innerHTML = '<h2 class="seccion-titulo">Documentos</h2>';
-  DOCS.forEach((d, i) => {
-    const b = h(`<button class="doc" data-i="${i}"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></span>
-      <span><b>${esc(d.titulo)}</b><small>${esc(d.desc)}</small></span></button>`);
-    b.onclick = () => abrirDoc(d);
-    panel.append(b);
-  });
-  panel.append(h('<p class="vacio-msg" style="padding-top:20px">Aquí iremos añadiendo el convenio colectivo y otros documentos importantes.</p>'));
+  panel.innerHTML = '';
+  panel.append(h(`<div class="cabecera-seccion"><h2>Documentación</h2><p>Documentos importantes de la fábrica, siempre a mano y disponibles sin conexión.</p></div>`));
+  for (const g of DOCUMENTACION) {
+    const n = g.docs.length;
+    const det = h(`<details class="grupo" ${g.abierta ? 'open' : ''}>
+        <summary><span class="ico">${ICO[g.icono]}</span><span><b>${esc(g.categoria)}</b><small>${n ? n + (n === 1 ? ' documento' : ' documentos') : esc(g.desc)}</small></span>${ICO.flecha}</summary>
+        <div class="grupo-cuerpo"></div></details>`);
+    const cuerpo = $('.grupo-cuerpo', det);
+    if (!n) cuerpo.append(h('<div class="grupo-vacio">Aún no hay documentos en este apartado.</div>'));
+    for (const d of g.docs) {
+      const c = h(`<div class="doc">
+          <button class="doc-vista" aria-label="Ampliar"><img src="${d.vista}" alt="" loading="lazy"></button>
+          <div class="doc-info"><b>${esc(d.titulo)}</b><small>${esc(d.desc)}</small></div>
+          <div class="doc-acciones">
+            <button class="doc-accion principal" data-a="ver">${ICO.ver} Ver</button>
+            <a class="doc-accion" href="${d.pdf}" download target="_blank" rel="noopener">${ICO.pdf} PDF</a>
+          </div></div>`);
+      $('.doc-vista', c).onclick = () => abrirVisor(d);
+      $('[data-a="ver"]', c).onclick = () => abrirVisor(d);
+      cuerpo.append(c);
+    }
+    panel.append(det);
+  }
 }
-function abrirDoc(d) {
-  if (d.tipo !== 'imagen') { window.open(d.url, '_blank'); return; }
-  const v = h(`<div class="visor"><div class="visor-cab"><b>${esc(d.titulo)}</b><button>Cerrar</button></div><div class="visor-cuerpo"><img src="${d.url}" alt="${esc(d.titulo)}"></div></div>`);
-  $('button', v).onclick = () => v.remove();
+function abrirVisor(d) {
+  const v = h(`<div class="visor"><div class="visor-cab"><b>${esc(d.titulo)}</b><button>Cerrar</button></div>
+    <div class="visor-cuerpo"><img src="${d.imagen}" alt="${esc(d.titulo)}"></div></div>`);
+  $('button', v).onclick = () => { v.remove(); history.back(); };
   document.body.append(v);
+  history.pushState({ visor: true }, '');
+  window.addEventListener('popstate', () => v.remove(), { once: true });
 }
 
 // ================= Ajustes =================
+const TAMANOS = { pequeno: 0.9, mediano: 1, grande: 1.12 };
+function aplicarTamano(t) {
+  localStorage.setItem('gsw.texto', t);
+  document.documentElement.style.setProperty('--esc', TAMANOS[t] || 1);
+}
 function pintarAjustes() {
   const p = perfil();
   const tema = localStorage.getItem('gsw.tema') || 'auto';
+  const tam = localStorage.getItem('gsw.texto') || 'mediano';
   const panel = $('#panel-ajustes');
   panel.innerHTML = '';
+  panel.append(h(`<div class="cabecera-seccion"><h2>Ajustes</h2><p>Personaliza la app a tu gusto.</p></div>`));
+
   const perfilCard = h(`<div class="tarjeta"><h2>Mi perfil</h2>
-      <div class="fila"><span>Nombre</span><span class="sub">${esc(p?.nombre || '—')}</span></div>
-      <div class="fila"><span>Relevo</span><span class="badge-relevo">${p?.relevo || '—'}</span></div>
-      <button class="boton secundario" style="margin-top:8px" id="editar-perfil">Editar perfil</button></div>`);
-  const temaCard = h(`<div class="tarjeta"><h2>Apariencia</h2>
-      <div class="segmentado" id="tema">
+      <div class="fila"><span class="fila-texto"><b>${esc(p?.nombre || '—')}</b><small>Nombre y apellidos</small></span>
+        <button class="chip" id="editar-nombre">Editar</button></div>
+      <div class="fila-texto" style="margin:.9rem 0 .6rem"><b>Mi relevo</b><small>Cámbialo si pasas a otro relevo</small></div>
+      <div class="selector-relevo" id="aj-relevo">${D.RELEVOS.map((r) => `<button data-r="${r}" class="${r === p?.relevo ? 'on' : ''}">${r}</button>`).join('')}</div></div>`);
+  const aparienciaCard = h(`<div class="tarjeta"><h2>Apariencia</h2>
+      <div class="fila-texto" style="margin-bottom:.55rem"><b>Tema</b><small>Automático sigue el modo de tu teléfono</small></div>
+      <div class="segmentado" id="aj-tema">
         <button data-t="auto" class="${tema === 'auto' ? 'on' : ''}">Automático</button>
         <button data-t="claro" class="${tema === 'claro' ? 'on' : ''}">Claro</button>
-        <button data-t="oscuro" class="${tema === 'oscuro' ? 'on' : ''}">Oscuro</button>
-      </div></div>`);
+        <button data-t="oscuro" class="${tema === 'oscuro' ? 'on' : ''}">Oscuro</button></div>
+      <div class="fila-texto" style="margin:1.1rem 0 .55rem"><b>Tamaño del texto</b><small>Afecta a toda la app</small></div>
+      <div class="segmentado" id="aj-texto">
+        <button data-t="pequeno" class="${tam === 'pequeno' ? 'on' : ''}" style="font-size:.85rem">Pequeño</button>
+        <button data-t="mediano" class="${tam === 'mediano' ? 'on' : ''}">Mediano</button>
+        <button data-t="grande" class="${tam === 'grande' ? 'on' : ''}" style="font-size:1.08rem">Grande</button></div></div>`);
+  const calCard = h(`<div class="tarjeta"><h2>Calendario</h2>
+      <div class="fila-texto" style="margin-bottom:.55rem"><b>Vista por defecto</b></div>
+      <div class="segmentado" id="aj-vista">
+        <button data-v="mes" class="${estadoCal.vista === 'mes' ? 'on' : ''}">Calendario</button>
+        <button data-v="lista" class="${estadoCal.vista === 'lista' ? 'on' : ''}">Lista</button></div>
+      <div class="fila" style="margin-top:.4rem"><span class="fila-texto"><b>Marcar festivos</b><small>Punto rojo en los días festivos</small></span>
+        <label class="interruptor"><input type="checkbox" id="aj-festivos" ${localStorage.getItem('gsw.festivos') !== 'no' ? 'checked' : ''}><span></span></label></div></div>`);
   const instalada = esInstalada();
-  const instalarCard = instalada ? null : h(`<div class="tarjeta"><h2>Instalar</h2><p class="sub" style="margin:0 0 12px">Añade GSW YourZone a tu pantalla de inicio para abrirla como una app.</p><button class="boton" id="btn-instalar">Instalar GSW YourZone</button></div>`);
-  const acerca = h(`<div class="tarjeta"><h2>Acerca de</h2>
-      <div class="fila"><span>Versión</span><span class="sub">${VERSION}</span></div>
-      <div class="fila"><span>Calendario cargado</span><span class="sub">${D.ANIOS.join(', ')}</span></div>
-      <div class="fila"><span>Turnos</span><span class="sub">M mañana · T tarde · N noche</span></div></div>`);
-  panel.append(perfilCard, temaCard, ...(instalarCard ? [instalarCard] : []), acerca, h('<p class="version">GSW YourZone · Global Steel Wire</p>'));
-  $('#editar-perfil', perfilCard).onclick = () => pantallaRegistro(true);
-  $('#tema', temaCard).onclick = (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    aplicarTema(b.dataset.t); pintarAjustes();
+  const appCard = h(`<div class="tarjeta"><h2>Aplicación</h2>
+      ${instalada ? '' : `<div class="fila"><span class="fila-texto"><b>Instalar en el teléfono</b><small>Ábrela como una app desde tu pantalla de inicio</small></span><button class="chip on" id="aj-instalar">Instalar</button></div>`}
+      <div class="fila"><span class="fila-texto"><b>Borrar conversación del agente</b></span><button class="chip" id="aj-borrar">Borrar</button></div>
+      <div class="fila"><span class="fila-texto"><b>Buscar actualizaciones</b><small>Versión ${VERSION}</small></span><button class="chip" id="aj-actualizar">Buscar</button></div>
+      <div class="fila"><span class="fila-texto"><b>Calendario cargado</b><small>Año ${D.ANIOS.join(', ')}</small></span></div></div>`);
+  panel.append(perfilCard, aparienciaCard, calCard, appCard, h('<p class="version">GSW YourZone · Global Steel Wire</p>'));
+
+  $('#editar-nombre', perfilCard).onclick = () => pantallaRegistro(true);
+  $('#aj-relevo', perfilCard).onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || b.dataset.r === perfil()?.relevo) return;
+    guardarPerfil({ nombre: perfil().nombre, relevo: b.dataset.r });
+    estadoCal.relevos = null;
+    pintarCalendario(); pintarAjustes();
+    toast(`Ahora estás en el relevo ${b.dataset.r}`);
   };
-  if (instalarCard) $('#btn-instalar', instalarCard).onclick = instalar;
+  $('#aj-tema', aparienciaCard).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; aplicarTema(b.dataset.t); pintarAjustes(); };
+  $('#aj-texto', aparienciaCard).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; aplicarTamano(b.dataset.t); pintarAjustes(); };
+  $('#aj-vista', calCard).onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    estadoCal.vista = b.dataset.v; localStorage.setItem('gsw.vista', b.dataset.v); pintarCalendario(); pintarAjustes();
+  };
+  $('#aj-festivos', calCard).onchange = (e) => { localStorage.setItem('gsw.festivos', e.target.checked ? 'si' : 'no'); pintarCalendario(); };
+  if (!instalada) $('#aj-instalar', appCard).onclick = instalar;
+  $('#aj-borrar', appCard).onclick = () => { pintarAgente(); toast('Conversación borrada'); };
+  $('#aj-actualizar', appCard).onclick = async () => {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) { await reg.update(); toast(reg.installing || reg.waiting ? 'Descargando la nueva versión…' : 'Ya tienes la última versión'); }
+    else toast('Ya tienes la última versión');
+  };
 }
 
 // ================= Registro =================
@@ -291,14 +361,18 @@ function pantallaRegistro(editando = false) {
   const v = h(`<div class="bienvenida">
       <img class="logo logo-claro" src="img/logo_azul.png" alt="Celsa Global Steel Wire">
       <img class="logo logo-oscuro" src="img/logo_blanco.png" alt="Celsa Global Steel Wire">
-      <h2>${editando ? 'Tu perfil' : 'Bienvenido a<br>GSW YourZone'}</h2>
-      <p>${editando ? 'Actualiza tu nombre o tu relevo.' : 'Tu calendario de relevos, siempre a mano. Para empezar, dinos quién eres.'}</p>
-      <label class="etiqueta" for="r-nombre">Nombre y apellidos</label>
-      <input class="campo" id="r-nombre" autocomplete="name" placeholder="Nombre y apellidos" value="${esc(p?.nombre || '')}">
-      <label class="etiqueta">Tu relevo</label>
-      <div class="selector-relevo">${D.RELEVOS.map((r) => `<button data-r="${r}" class="${r === relevo ? 'on' : ''}">${r}</button>`).join('')}</div>
-      <button class="boton" id="r-ok" style="margin-top:26px" disabled>${editando ? 'Guardar' : 'Registrarme'}</button>
-      ${editando ? '<button class="boton secundario" id="r-cancelar" style="margin-top:10px">Cancelar</button>' : ''}
+      <div class="cuerpo">
+        <h2>${editando ? 'Tu perfil' : '<span>Bienvenido a</span>GSW YourZone'}</h2>
+        <p>${editando ? 'Actualiza tu nombre o tu relevo.' : 'Tu calendario de relevos, siempre a mano. Para empezar, dinos quién eres.'}</p>
+        <label class="etiqueta" for="r-nombre">Nombre y apellidos</label>
+        <input class="campo" id="r-nombre" autocomplete="name" autocapitalize="words" placeholder="Ej.: Juan García López" value="${esc(p?.nombre || '')}">
+        <label class="etiqueta">Tu relevo</label>
+        <div class="selector-relevo">${D.RELEVOS.map((r) => `<button data-r="${r}" class="${r === relevo ? 'on' : ''}">${r}</button>`).join('')}</div>
+      </div>
+      <div class="pie">
+        <button class="boton" id="r-ok" disabled>${editando ? 'Guardar' : 'Empezar'}</button>
+        ${editando ? '<button class="boton secundario" id="r-cancelar" style="margin-top:.6rem">Cancelar</button>' : ''}
+      </div>
     </div>`);
   const ok = $('#r-ok', v), nombre = $('#r-nombre', v);
   const validar = () => { ok.disabled = !(nombre.value.trim().split(/\s+/).length >= 2 && relevo); };

@@ -20,6 +20,8 @@
     (function () {
       var t = localStorage.getItem('gsw.tema') || 'auto';
       document.documentElement.dataset.tema = t;
+      var e = { pequeno: 0.9, mediano: 1, grande: 1.12 }[localStorage.getItem('gsw.texto') || 'mediano'] || 1;
+      document.documentElement.style.setProperty('--esc', e);
     })();
   </script>
 </head>

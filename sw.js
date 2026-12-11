@@ -1,6 +1,6 @@
 // Service worker: funciona sin conexión y se actualiza solo.
 // IMPORTANTE: subir VERSION en cada publicación para que los móviles descarguen la nueva versión.
-const VERSION = 'v1.0.0';
+const VERSION = 'v1.1.0';
 const CACHE = 'gsw-yourzone-' + VERSION;
 const ARCHIVOS = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
@@ -8,7 +8,7 @@ const ARCHIVOS = [
   'data/calendario_2027.json',
   'img/logo_azul.png', 'img/logo_blanco.png',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
-  'docs/calendario_2027.jpg',
+  'docs/calendario_2027.jpg', 'docs/calendario_2027_vista.jpg', 'docs/calendario_relevos_2027.pdf',
 ];
 
 self.addEventListener('install', (e) => {
