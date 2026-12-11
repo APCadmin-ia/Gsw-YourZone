@@ -2,6 +2,7 @@ import * as D from './datos.js';
 import { responder, SUGERENCIAS } from './agente.js';
 import { perfil, guardarPerfil, pingDiario, enviar } from './usuario.js';
 import { VERSION } from './config.js';
+import * as P from './personal.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -44,6 +45,7 @@ let actual = 0;
 function irA(i, animar = true) {
   actual = Math.max(0, Math.min(PANELES.length - 1, i));
   const track = $('#track');
+  $('#viewport').scrollLeft = 0;
   track.classList.toggle('arrastrando', !animar);
   track.style.transform = `translateX(${-actual * 100}%)`;
   document.querySelectorAll('.tab').forEach((t, j) => t.classList.toggle('activo', j === actual));
@@ -56,6 +58,7 @@ function irA(i, animar = true) {
 }
 function activarDeslizamiento() {
   const vp = $('#viewport'), track = $('#track');
+  vp.addEventListener('scroll', () => { if (vp.scrollLeft) vp.scrollLeft = 0; });
   let x0, y0, dx, decidido, horizontal, ancho;
   vp.addEventListener('touchstart', (e) => {
     if (e.target.closest('.chips, input, .no-swipe')) { x0 = null; return; }
@@ -81,7 +84,23 @@ function activarDeslizamiento() {
 }
 
 // ================= Calendario =================
-const estadoCal = { relevos: null, meses: null, vista: localStorage.getItem('gsw.vista') || 'mes' };
+const estadoCal = { relevo: null, mes: null, vista: localStorage.getItem('gsw.vista') || 'mes' };
+const MESES_CORTOS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const IC = {
+  luna: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>',
+  estrella: '<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></svg>',
+  salida: '<svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4"/></svg>',
+  maletin: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>',
+  nota: '<svg viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5Z"/><path d="M14 20v-5h5M9 9h6M9 13h3"/></svg>',
+  hoja: '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>',
+  libre: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>',
+  cambio: '<svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
+  medio: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18Z" class="relleno"/></svg>',
+  basura: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  mas: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+};
+const vibrar = (ms = 8) => { try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(ms); } catch { /* sin vibración */ } };
 
 function mesesDisponibles() {
   const out = [];
@@ -93,93 +112,314 @@ function mesInicial() {
   const k = `${t.getFullYear()}-${t.getMonth()}`;
   return mesesDisponibles().some((x) => x.k === k) ? k : mesesDisponibles()[0].k;
 }
+const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+
+/** Control segmentado con indicador que se desliza */
+function seg(el) {
+  const bs = [...el.querySelectorAll('button')];
+  el.style.setProperty('--n', bs.length);
+  el.style.setProperty('--i', Math.max(0, bs.findIndex((b) => b.classList.contains('on'))));
+}
+function activarSeg(el, alCambiar) {
+  seg(el);
+  el.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || b.classList.contains('on')) return;
+    el.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    seg(el); vibrar(); alCambiar(b);
+  };
+}
+
+/** Desplazamientos sin mover el carrusel de secciones (scrollIntoView movería también #viewport) */
+function centrarChip(b, suave = true) {
+  const c = b?.parentElement; if (!c) return;
+  c.scrollTo({ left: b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2, behavior: suave ? 'smooth' : 'auto' });
+}
+function bajarA(el, panelSel = '#panel-calendario') {
+  const pn = $(panelSel); if (!el || !pn) return;
+  pn.scrollTo({ top: el.getBoundingClientRect().top - pn.getBoundingClientRect().top + pn.scrollTop - 8, behavior: 'smooth' });
+}
 
 function pintarCalendario() {
   const p = perfil();
-  if (!estadoCal.relevos) estadoCal.relevos = new Set([p?.relevo || 'A']);
-  if (!estadoCal.meses) estadoCal.meses = new Set([mesInicial()]);
+  if (!estadoCal.relevo) estadoCal.relevo = p?.relevo || 'A';
+  if (!estadoCal.mes) estadoCal.mes = mesInicial();
   const panel = $('#panel-calendario');
   panel.innerHTML = '';
-
-  const filtros = h(`<div class="tarjeta">
-      <h2>Relevos</h2>
-      <div class="chips" id="f-relevos">${D.RELEVOS.map((r) => `<button class="chip ${estadoCal.relevos.has(r) ? 'on' : ''}" data-r="${r}">${r}${r === p?.relevo ? ' · yo' : ''}</button>`).join('')}
-        <button class="chip" data-r="todos">Todos</button></div>
-      <h2 style="margin-top:12px">Meses</h2>
-      <div class="chips" id="f-meses">${mesesDisponibles().map((x) => `<button class="chip ${estadoCal.meses.has(x.k) ? 'on' : ''}" data-k="${x.k}">${D.MESES[x.m].slice(0, 3)}${D.ANIOS.length > 1 ? ' ' + String(x.a).slice(2) : ''}</button>`).join('')}</div>
-      <div class="segmentado" style="margin-top:12px" id="f-vista">
+  const filtros = h(`<div class="tarjeta filtros">
+      <div class="filtro-fila"><span class="filtro-etq">Relevo</span>
+        <div class="chips" id="f-relevos">${D.RELEVOS.map((r) => `<button class="chip relevo-chip ${estadoCal.relevo === r ? 'on' : ''}" data-r="${r}">${r}</button>`).join('')}
+        <button class="chip ${estadoCal.relevo === 'todos' ? 'on' : ''}" data-r="todos">Todos</button></div></div>
+      <div class="filtro-fila"><span class="filtro-etq">Mes</span>
+        <div class="chips" id="f-meses">${mesesDisponibles().map((x) => `<button class="chip ${estadoCal.mes === x.k ? 'on' : ''}" data-k="${x.k}">${MESES_CORTOS[x.m]}${D.ANIOS.length > 1 ? ' ' + String(x.a).slice(2) : ''}</button>`).join('')}
+        <button class="chip ${estadoCal.mes === 'todos' ? 'on' : ''}" data-k="todos">Todos</button></div></div>
+      <div class="segmentado" id="f-vista">
         <button data-v="mes" class="${estadoCal.vista === 'mes' ? 'on' : ''}">Calendario</button>
         <button data-v="lista" class="${estadoCal.vista === 'lista' ? 'on' : ''}">Lista</button>
       </div>
     </div>`);
-  panel.append(filtros);
-  panel.append(h(`<div class="leyenda">${['M', 'T', 'N', 'V'].map((t) => `<span><i class="turno ${t}"></i>${D.NOMBRE_TURNO[t]}</span>`).join('')}<span><i class="L"></i>Libre</span><span><i class="F"></i>Festivo</span></div>`));
+  const contenido = h('<div id="cal-contenido"></div>');
+  const extras = h('<div id="cal-extras"></div>');
+  panel.append(filtros, contenido, extras);
 
-  $('#f-relevos', filtros).onclick = (e) => {
-    const b = e.target.closest('.chip'); if (!b) return;
-    const r = b.dataset.r;
-    if (r === 'todos') estadoCal.relevos = new Set(estadoCal.relevos.size === 5 ? [p?.relevo || 'A'] : D.RELEVOS);
-    else if (estadoCal.relevos.has(r)) { if (estadoCal.relevos.size > 1) estadoCal.relevos.delete(r); } else estadoCal.relevos.add(r);
-    pintarCalendario();
+  const elegir = (cont, attr, clave) => (e) => {
+    const b = e.target.closest('.chip'); if (!b || b.classList.contains('on')) return;
+    cont.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b));
+    estadoCal[clave] = b.dataset[attr];
+    vibrar();
+    centrarChip(b);
+    pintarMeses();
   };
-  $('#f-meses', filtros).onclick = (e) => {
-    const b = e.target.closest('.chip'); if (!b) return;
-    const k = b.dataset.k;
-    if (estadoCal.meses.has(k)) { if (estadoCal.meses.size > 1) estadoCal.meses.delete(k); } else estadoCal.meses.add(k);
-    const sl = $('#f-meses').scrollLeft; pintarCalendario(); $('#f-meses').scrollLeft = sl;
-  };
-  $('#f-vista', filtros).onclick = (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    estadoCal.vista = b.dataset.v; localStorage.setItem('gsw.vista', estadoCal.vista); pintarCalendario();
-  };
+  $('#f-relevos', filtros).onclick = elegir($('#f-relevos', filtros), 'r', 'relevo');
+  $('#f-meses', filtros).onclick = elegir($('#f-meses', filtros), 'k', 'mes');
+  activarSeg($('#f-vista', filtros), (b) => { estadoCal.vista = b.dataset.v; localStorage.setItem('gsw.vista', b.dataset.v); pintarMeses(); const av = $('#aj-vista'); if (av) { av.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === b.dataset.v)); seg(av); } });
+  pintarMeses();
+  pintarExtrasCal();
+  requestAnimationFrame(() => ['#f-meses', '#f-relevos'].forEach((sel) => {
+    const b = $(sel + ' .chip.on'), c = $(sel); if (!b || !c) return;
+    if (b.offsetLeft + b.offsetWidth > c.clientWidth + c.scrollLeft) centrarChip(b, false);
+  }));
+}
 
-  const rels = D.RELEVOS.filter((r) => estadoCal.relevos.has(r));
-  const meses = mesesDisponibles().filter((x) => estadoCal.meses.has(x.k));
+function stats(r, a, m, mio) {
+  const s = P.resumenMes(r, a, m, mio);
+  const n = P.fmtNum;
+  return `<div class="stats">
+    <span class="stat"><i>${IC.luna}</i><b>${n(s.noches)}</b> noches</span>
+    <span class="stat"><i>${IC.estrella}</i><b>${n(s.festivos)}</b> festivos</span>
+    ${mio ? `<span class="stat ${s.salidas >= P.MAX_SALIDAS ? 'lleno' : ''}"><i>${IC.salida}</i><b>${s.salidas}/${P.MAX_SALIDAS}</b> salidas</span>` : `<span class="stat"><i>${IC.maletin}</i><b>${n(s.trabajados)}</b> días</span>`}
+  </div>`;
+}
+
+function pintarMeses() {
+  const cont = $('#cal-contenido');
+  cont.innerHTML = '';
+  const mio = perfil()?.relevo;
+  const rels = estadoCal.relevo === 'todos' ? D.RELEVOS : [estadoCal.relevo];
+  const meses = mesesDisponibles().filter((x) => estadoCal.mes === 'todos' || x.k === estadoCal.mes);
   const hoyD = D.hoy();
   const marcarFest = localStorage.getItem('gsw.festivos') !== 'no';
+  const conNota = new Set(P.notas().filter((x) => x.fecha && x.texto.trim()).map((x) => x.fecha));
+  cont.append(h(`<div class="leyenda">${['M', 'T', 'N', 'V'].map((t) => `<span><i class="turno ${t}"></i>${D.NOMBRE_TURNO[t]}</span>`).join('')}<span><i class="L"></i>Libre</span>${marcarFest ? '<span><i class="F"></i>Festivo</span>' : ''}<span><i class="Nt"></i>Nota</span></div>`));
   for (const { a, m } of meses) {
+    const bloque = h(`<section class="mes" data-k="${a}-${m}"><div class="mes-cab"><h3>${cap1(D.MESES[m])} <span>${a}</span></h3></div></section>`);
     const ultimo = new Date(a, m + 1, 0).getDate();
-    panel.append(h(`<div class="mes-cab"><h3>${D.MESES[m].charAt(0).toUpperCase() + D.MESES[m].slice(1)} ${a}</h3><span class="sub">${rels.length === 5 ? 'Todos los relevos' : 'Relevo' + (rels.length > 1 ? 's ' : ' ') + rels.join(', ')}</span></div>`));
     if (estadoCal.vista === 'mes') {
       for (const r of rels) {
+        const esMio = r === mio;
         let celdas = '';
         const primero = (new Date(a, m, 1).getDay() + 6) % 7;
         for (let i = 0; i < primero; i++) celdas += '<div class="dia vacio"></div>';
-        let trab = 0, vac = 0;
         for (let d = 1; d <= ultimo; d++) {
-          const f = new Date(a, m, d), t = D.turno(r, f);
-          if (D.trabaja(t)) trab++; if (t === 'V') vac++;
-          celdas += `<button class="dia turno ${t}${marcarFest && D.festivo(f) ? ' festivo' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}" data-f="${D.iso(f)}"><span class="num">${d}</span><span class="letra">${t === 'L' ? '' : t}</span></button>`;
+          const f = new Date(a, m, d), k = D.iso(f);
+          const c = esMio ? P.cambio(r, f) : null;
+          const t = esMio ? P.turnoReal(r, f) : D.turno(r, f);
+          const marca = c ? `<span class="marca m-${c.tipo}">${c.tipo === 'libre' ? 'DL' : c.tipo === 'cambio' ? '⇄' : '½'}</span>` : '';
+          celdas += `<button class="dia turno ${t}${marcarFest && D.festivo(f) ? ' festivo' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}${conNota.has(k) ? ' con-nota' : ''}${c ? ' cambiado' : ''}" style="--i:${d}" data-f="${k}" data-r="${r}"><span class="num">${d}</span><span class="letra">${t === 'L' ? '' : t}</span>${marca}</button>`;
         }
-        panel.append(h(`<div class="relevo-mes"><div class="rm-cab"><span class="badge-relevo">${r}</span><span class="resumen">${trab} días de trabajo${vac ? ` · ${vac} de vacaciones` : ''}</span></div>
+        bloque.append(h(`<div class="relevo-mes${esMio ? ' mio' : ''}"><div class="rm-cab"><span class="badge-relevo">${r}</span><span class="rm-nombre">Relevo ${r}${esMio ? '<small>Tu relevo</small>' : ''}</span></div>
+          ${stats(r, a, m, esMio)}
           <div class="dias-semana">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((x) => `<div>${x}</div>`).join('')}</div>
           <div class="rejilla">${celdas}</div></div>`));
       }
     } else {
-      const caja = h('<div class="tarjeta" style="padding:6px 12px"></div>');
+      if (rels.length === 1) bloque.append(h(`<div class="relevo-mes solo-stats${rels[0] === mio ? ' mio' : ''}">${stats(rels[0], a, m, rels[0] === mio)}</div>`));
+      const caja = h('<div class="tarjeta lista"></div>');
       for (let d = 1; d <= ultimo; d++) {
-        const f = new Date(a, m, d), fest = D.festivo(f), finde = f.getDay() === 0 || f.getDay() === 6;
-        caja.append(h(`<div class="lista-dia${finde ? ' finde' : ''}" data-f="${D.iso(f)}">
+        const f = new Date(a, m, d), fest = D.festivo(f), finde = f.getDay() === 0 || f.getDay() === 6, k = D.iso(f);
+        caja.append(h(`<div class="lista-dia${finde ? ' finde' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}" data-f="${k}">
           <div class="fecha"><b>${d}</b><small>${D.DIAS[f.getDay()].slice(0, 3)}</small></div>
-          <div><div class="pildoras">${rels.map((r) => { const t = D.turno(r, f); return `<span class="pildora turno ${t}">${rels.length > 1 ? r + ' · ' : ''}${D.NOMBRE_TURNO[t]}</span>`; }).join('')}</div>
-          ${fest && marcarFest ? `<span class="tag-festivo">${D.TIPO_FESTIVO[fest]}</span>` : ''}</div></div>`));
+          <div><div class="pildoras">${rels.map((r) => {
+            const c = r === mio ? P.cambio(r, f) : null;
+            const t = r === mio ? P.turnoReal(r, f) : D.turno(r, f);
+            return `<span class="pildora turno ${t}">${rels.length > 1 ? r + ' · ' : ''}${D.NOMBRE_TURNO[t]}${c ? ' · ' + P.TIPOS_CAMBIO[c.tipo].corto : ''}</span>`;
+          }).join('')}</div>
+          ${fest && marcarFest ? `<span class="tag-festivo">${D.TIPO_FESTIVO[fest]}</span>` : ''}
+          ${P.notasDia(f).map((n) => `<span class="tag-nota">${esc(n.texto.split('\n')[0])}</span>`).join('')}</div></div>`));
       }
-      panel.append(caja);
+      bloque.append(caja);
     }
+    cont.append(bloque);
   }
-  panel.onclick = (e) => {
+  cont.onclick = (e) => {
     const c = e.target.closest('[data-f]'); if (!c) return;
+    vibrar(6);
     detalleDia(D.deIso(c.dataset.f));
   };
+  // Con "Todos" los meses, lleva al mes actual
+  if (estadoCal.mes === 'todos') requestAnimationFrame(() => cont.querySelector(`.mes[data-k="${mesInicial()}"]`) && bajarA(cont.querySelector(`.mes[data-k="${mesInicial()}"]`)));
 }
 
+// ---------- Paneles plegables bajo el calendario: Mis días libres y Mis notas ----------
+function pintarExtrasCal() {
+  const cont = $('#cal-extras');
+  if (!cont) return;
+  const abiertos = new Set([...cont.querySelectorAll('details[open]')].map((x) => x.id));
+  cont.innerHTML = '';
+  const p = perfil();
+  if (p) cont.append(panelDiasLibres(p.relevo));
+  cont.append(panelNotas());
+  abiertos.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
+}
+
+function panelDiasLibres(r) {
+  const anio = D.ANIOS.includes(D.hoy().getFullYear()) ? D.hoy().getFullYear() : D.ANIOS[0];
+  const x = P.diasLibresAnio(r, anio);
+  const pct = x.total ? Math.min(100, (x.usados / x.total) * 100) : 0;
+  const todos = Object.entries(P.cambios()).filter(([k, c]) => c.relevo === r && k.startsWith(String(anio))).sort(([a], [b]) => a.localeCompare(b));
+  const det = h(`<details class="grupo" id="g-libres">
+    <summary><span class="ico">${IC.libre}</span><span><b>Mis días libres</b><small>Te quedan <strong>${P.fmtNum(x.quedan)}</strong> de ${P.fmtNum(x.total)} · ${anio}</small></span>${ICO.flecha}</summary>
+    <div class="grupo-cuerpo">
+      <div class="progreso"><span style="width:${pct}%"></span></div>
+      <p class="ayuda">Días libres por exceso de jornada del relevo ${r}. Para marcar un día libre, una salida o un cambio de turno, toca ese día en el calendario.</p>
+      <div class="lista-cambios">${todos.length ? todos.map(([k, c]) => {
+        const f = D.deIso(k);
+        return `<div class="cambio-item"><span class="ci-ico m-${c.tipo}">${IC[c.tipo === 'salida' ? 'salida' : c.tipo]}</span>
+          <span class="fila-texto"><b>${cap1(D.fechaLarga(f))}</b><small>${P.TIPOS_CAMBIO[c.tipo].nombre}${c.tipo === 'cambio' ? ' a ' + D.NOMBRE_TURNO[c.turno].toLowerCase() : ''}${c.nota ? ' · ' + esc(c.nota) : ''}</small></span>
+          <button class="icono-btn" data-quitar="${k}" aria-label="Quitar">${IC.basura}</button></div>`;
+      }).join('') : '<div class="grupo-vacio">Aún no has marcado ningún cambio.</div>'}</div>
+    </div></details>`);
+  det.onclick = (e) => {
+    const b = e.target.closest('[data-quitar]'); if (!b) return;
+    P.guardarCambio(r, D.deIso(b.dataset.quitar), null);
+    vibrar(); toast('Cambio quitado'); pintarMeses(); pintarExtrasCal();
+  };
+  return det;
+}
+
+function panelNotas() {
+  const ns = P.notas();
+  const det = h(`<details class="grupo" id="g-notas">
+    <summary><span class="ico">${IC.nota}</span><span><b>Mis notas</b><small>${ns.length ? ns.length + (ns.length === 1 ? ' nota' : ' notas') : 'Apuntes y recordatorios'}</small></span>${ICO.flecha}</summary>
+    <div class="grupo-cuerpo">
+      <button class="boton secundario pequeno" id="nota-nueva">${IC.mas} Nueva nota</button>
+      <div class="notas"></div>
+      <p class="ayuda">Si pones fecha, el día se marca en el calendario y te avisamos al abrir la app el día antes y ese mismo día. Las notas se guardan solo en este móvil.</p>
+    </div></details>`);
+  const lista = $('.notas', det);
+  ns.forEach((n) => lista.append(tarjetaNota(n)));
+  $('#nota-nueva', det).onclick = () => {
+    const n = { id: P.nuevaIdNota(), fecha: '', texto: '' };
+    const t = tarjetaNota(n, true);
+    lista.prepend(t);
+    $('textarea', t).focus();
+  };
+  return det;
+}
+
+function tarjetaNota(n, nueva = false) {
+  const anios = D.ANIOS;
+  const t = h(`<div class="nota${nueva ? ' nueva' : ''}">
+    <div class="nota-cab"><input type="date" class="nota-fecha" value="${n.fecha || ''}" min="${anios[0]}-01-01" max="${anios[anios.length - 1]}-12-31" aria-label="Fecha (opcional)">
+      ${n.fecha ? '' : '<span class="nota-sinfecha">Sin fecha</span>'}</div>
+    <textarea rows="2" placeholder="Escribe tu nota…">${esc(n.texto || '')}</textarea>
+    <div class="nota-acciones">
+      <button class="mini principal" data-a="guardar" ${nueva ? '' : 'disabled'}>${nueva ? 'Guardar' : IC.check + ' Guardada'}</button>
+      <button class="mini" data-a="borrar">${IC.basura} Borrar</button></div></div>`);
+  const g = $('[data-a="guardar"]', t), fecha = $('.nota-fecha', t), txt = $('textarea', t);
+  const sucio = () => { g.disabled = false; g.innerHTML = 'Guardar'; const s = $('.nota-sinfecha', t); if (s) s.hidden = !!fecha.value; };
+  txt.oninput = () => { sucio(); txt.style.height = 'auto'; txt.style.height = txt.scrollHeight + 'px'; };
+  fecha.onchange = sucio;
+  g.onclick = () => {
+    if (!txt.value.trim()) { toast('Escribe algo en la nota'); return; }
+    P.guardarNota({ id: n.id, fecha: fecha.value, texto: txt.value.trim() });
+    n.fecha = fecha.value;
+    t.classList.remove('nueva');
+    g.disabled = true; g.innerHTML = IC.check + ' Guardada';
+    vibrar(); toast('Nota guardada');
+    pintarMeses();
+    $('#g-notas small').textContent = `${P.notas().length} ${P.notas().length === 1 ? 'nota' : 'notas'}`;
+  };
+  $('[data-a="borrar"]', t).onclick = () => {
+    P.borrarNota(n.id);
+    t.classList.add('saliendo');
+    setTimeout(() => { t.remove(); pintarMeses(); const k = P.notas().length; $('#g-notas small').textContent = k ? `${k} ${k === 1 ? 'nota' : 'notas'}` : 'Apuntes y recordatorios'; }, 280);
+    vibrar(); toast('Nota borrada');
+  };
+  requestAnimationFrame(() => { txt.style.height = 'auto'; txt.style.height = Math.max(txt.scrollHeight, 40) + 'px'; });
+  return t;
+}
+
+// ---------- Aviso de notas al abrir la app ----------
+function mostrarAvisos() {
+  const av = P.avisosPendientes();
+  if (!av.length) return;
+  const b = h(`<div class="aviso" role="status"><span class="aviso-ico">${IC.nota}</span>
+    <div class="aviso-texto">${av.map((x) => `<div><b>${x.cuando}:</b> ${esc(x.texto.split('\n')[0])}</div>`).join('')}</div>
+    <button class="aviso-cerrar" aria-label="Cerrar">✕</button></div>`);
+  $('.aviso-cerrar', b).onclick = () => { P.marcarVistas(av.map((x) => x.id)); b.classList.add('saliendo'); setTimeout(() => b.remove(), 300); };
+  b.onclick = (e) => { if (e.target.closest('.aviso-cerrar')) return; irA(0); setTimeout(() => { const d = document.getElementById('g-notas'); if (d) { d.open = true; bajarA(d); } }, 450); };
+  document.body.append(b);
+  vibrar(20);
+}
+
+// ---------- Detalle de un día ----------
 function detalleDia(f) {
   const fest = D.festivo(f);
   const p = perfil();
-  abrirHoja(h(`<div><h3>${D.fechaLarga(f).replace(/^./, (c) => c.toUpperCase())}</h3>
-    <div class="sub">${fest ? D.TIPO_FESTIVO[fest] : f.getFullYear()}</div>
-    ${D.RELEVOS.map((r) => { const t = D.turno(r, f); return `<div class="fila"><span><span class="badge-relevo" style="margin-right:10px">${r}</span>${r === p?.relevo ? '<span class="sub">Tu relevo</span>' : ''}</span><span class="pildora turno ${t}">${D.NOMBRE_TURNO[t]}</span></div>`; }).join('')}
-  </div>`));
+  const mio = p?.relevo;
+  const oficial = mio ? D.turno(mio, f) : null;
+  const c = mio ? P.cambio(mio, f) : null;
+  const plus = D.diaPlus(f);
+  const cont = h(`<div class="detalle"><h3>${cap1(D.fechaLarga(f))}</h3>
+    <div class="sub">${fest ? D.TIPO_FESTIVO[fest] : plus ? 'Fin de semana' : f.getFullYear()}</div>
+    <div class="relevos-dia">${D.RELEVOS.map((r) => {
+      const t = r === mio ? P.turnoReal(r, f) : D.turno(r, f);
+      const hr = D.trabaja(t) ? D.horario(t, f.getFullYear()).join('–') : '';
+      return `<div class="fila${r === mio ? ' mia' : ''}"><span class="fila-izq"><span class="badge-relevo">${r}</span>${r === mio ? '<span class="sub">Tú</span>' : ''}</span>
+        <span class="fila-der">${hr ? `<small>${hr}</small>` : ''}<span class="pildora turno ${t}">${D.NOMBRE_TURNO[t]}</span></span></div>`;
+    }).join('')}</div></div>`);
+
+  if (mio && oficial) {
+    const caja = h(`<div class="mis-cambios"><div class="seccion-titulo">Mis cambios este día</div>
+      ${c ? `<div class="cambio-actual"><span class="ci-ico m-${c.tipo}">${IC[c.tipo]}</span><span class="fila-texto"><b>${P.TIPOS_CAMBIO[c.tipo].nombre}${c.tipo === 'cambio' ? ': ' + D.NOMBRE_TURNO[c.turno].toLowerCase() : ''}</b><small>Turno oficial: ${D.NOMBRE_TURNO[oficial].toLowerCase()}${c.nota ? ' · ' + esc(c.nota) : ''}</small></span><button class="mini" data-q>Quitar</button></div>` : ''}
+      <div class="opciones-cambio">${Object.entries(P.TIPOS_CAMBIO).map(([k, v]) => `<button class="opcion${c?.tipo === k ? ' on' : ''}" data-t="${k}"><span class="ci-ico m-${k}">${IC[k]}</span><b>${v.nombre}</b><small>${v.desc}</small></button>`).join('')}</div>
+      <div class="form-cambio" hidden>
+        <div class="seccion-titulo">Nuevo turno</div>
+        <div class="selector-turno">${['M', 'T', 'N', 'L'].map((t) => `<button data-n="${t}" class="turno ${t}${(c?.turno || '') === t ? ' on' : ''}">${D.NOMBRE_TURNO[t]}</button>`).join('')}</div>
+        <input class="campo" id="cambio-nota" placeholder="Nota (opcional), p. ej.: con José" value="${esc(c?.nota || '')}">
+        <button class="boton" id="cambio-ok">Guardar cambio</button></div></div>`);
+    cont.append(caja);
+    const rehacer = (msg) => { vibrar(); cerrarHoja(); toast(msg); pintarMeses(); pintarExtrasCal(); };
+    $('[data-q]', caja)?.addEventListener('click', () => { P.guardarCambio(mio, f, null); rehacer('Cambio quitado'); });
+    $('.opciones-cambio', caja).onclick = (e) => {
+      const b = e.target.closest('.opcion'); if (!b) return;
+      const tipo = b.dataset.t;
+      if (tipo === 'cambio') { $('.form-cambio', caja).hidden = false; const fc = $('.form-cambio', caja), hj = $('#hoja'); setTimeout(() => hj.scrollTo({ top: hj.scrollHeight, behavior: 'smooth' }), 50); return; }
+      if (!D.trabaja(oficial)) { toast('Ese día no tienes turno'); return; }
+      const anio = f.getFullYear();
+      const lib = P.diasLibresAnio(mio, anio);
+      const yaUsado = c?.tipo === 'libre' ? 1 : c?.tipo === 'medio' ? 0.5 : 0;
+      const coste = tipo === 'libre' ? 1 : tipo === 'medio' ? 0.5 : 0;
+      if (coste && lib.quedan + yaUsado < coste) { toast(lib.quedan + yaUsado > 0 ? `Solo te queda ${P.fmtNum(lib.quedan + yaUsado)} día` : 'No te quedan días libres este año'); return; }
+      if (tipo === 'salida' && c?.tipo !== 'salida' && P.salidasMes(mio, anio, f.getMonth()) >= P.MAX_SALIDAS) { toast('Ya tienes 2 salidas este mes'); return; }
+      P.guardarCambio(mio, f, { tipo });
+      rehacer(`${P.TIPOS_CAMBIO[tipo].nombre} guardado`);
+    };
+    let nuevo = c?.turno || null;
+    $('.selector-turno', caja).onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      nuevo = b.dataset.n; caja.querySelectorAll('.selector-turno button').forEach((x) => x.classList.toggle('on', x === b)); vibrar(5);
+    };
+    $('#cambio-ok', caja).onclick = () => {
+      if (!nuevo) { toast('Elige el nuevo turno'); return; }
+      P.guardarCambio(mio, f, { tipo: 'cambio', turno: nuevo, nota: $('#cambio-nota', caja).value.trim() });
+      rehacer('Cambio de turno guardado');
+    };
+  }
+
+  // Notas del día
+  const nd = P.notasDia(f);
+  const notasBox = h(`<div class="notas-dia"><div class="seccion-titulo">Notas</div>
+    ${nd.map((n) => `<div class="nota-linea">${IC.nota}<span>${esc(n.texto)}</span></div>`).join('')}
+    <div class="nota-rapida"><input class="campo" placeholder="Añadir una nota a este día…"><button class="enviar" aria-label="Guardar nota">${IC.mas}</button></div></div>`);
+  $('.nota-rapida button', notasBox).onclick = () => {
+    const i = $('.nota-rapida input', notasBox);
+    if (!i.value.trim()) { i.focus(); return; }
+    P.guardarNota({ id: P.nuevaIdNota(), fecha: D.iso(f), texto: i.value.trim() });
+    vibrar(); toast('Nota guardada'); pintarMeses(); pintarExtrasCal(); detalleDia(f);
+  };
+  cont.append(notasBox);
+  abrirHoja(cont);
 }
 
 // ================= Agente =================
@@ -217,6 +457,23 @@ function burbujaBot(r, animar = true) {
   }
   if (animar) $('#panel-agente').scrollTo({ top: 1e6, behavior: 'smooth' });
 }
+/** Preguntas sobre mis datos guardados en el móvil (días libres de exceso, salidas, cambios) */
+function respuestaPersonal(q) {
+  const s = ' ' + q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[¿?¡!.,]/g, ' ') + ' ';
+  const p = perfil(); if (!p) return null;
+  const anio = D.ANIOS.includes(D.hoy().getFullYear()) ? D.hoy().getFullYear() : D.ANIOS[0];
+  if (/ (quedan|queda|exceso|me faltan|cuantos dias libres tengo|dias de exceso) /.test(s) && !/ (salida|salidas) /.test(s)) {
+    const x = P.diasLibresAnio(p.relevo, anio);
+    return { texto: `Te quedan ${P.fmtNum(x.quedan)} de ${P.fmtNum(x.total)} días libres por exceso de jornada en ${anio} (relevo ${p.relevo}).` + (x.lista.length ? '\n\nYa marcados:\n' + x.lista.map((d) => `• ${D.fechaLarga(d.fecha)}${d.valor === 0.5 ? ' (medio día)' : ''}`).join('\n') : '\n\nMárcalos tocando el día en el calendario.') };
+  }
+  if (/ (salida|salidas) /.test(s) && / (cuantas|llevo|tengo|quedan|me quedan|cuales|mis) /.test(s)) {
+    const h0 = D.hoy(), m = D.ANIOS.includes(h0.getFullYear()) ? h0.getMonth() : 0;
+    const n = P.salidasMes(p.relevo, anio, m);
+    return { texto: `En ${D.MESES[m]} llevas ${n} de ${P.MAX_SALIDAS} salidas.` };
+  }
+  return null;
+}
+
 function preguntar(q) {
   const chat = $('#chat');
   chat.append(h(`<div class="burbuja yo">${esc(q)}</div>`));
@@ -226,7 +483,7 @@ function preguntar(q) {
   setTimeout(() => {
     esc2.remove();
     let r;
-    try { r = responder(q, perfil()); } catch (err) { console.error(err); r = null; }
+    try { r = respuestaPersonal(q) || responder(q, perfil()); } catch (err) { console.error(err); r = null; }
     if (!r) {
       enviar('pregunta_no_entendida', perfil(), { texto: q });
       r = { texto: 'No he entendido bien la pregunta. Puedo ayudarte con turnos, libres, vacaciones, festivos y quién trabaja cada día. Prueba con alguna de estas:', sugerencias: SUGERENCIAS.slice(0, 5) };
@@ -243,12 +500,15 @@ const ICO = {
   ver: '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
   pdf: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>',
   flecha: '<svg class="flecha" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+  nomina: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9v.01M17.5 15v.01"/></svg>',
+  candado: '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>',
+  subir: '<svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>',
 };
 const DOCUMENTACION = [
   { categoria: 'Calendarios', desc: 'Calendarios oficiales de relevos', icono: 'calendario', abierta: true, docs: [
     { titulo: 'Calendario de relevos 2027', desc: 'PDF · Relevos A–E · UGT-FICA', vista: 'docs/calendario_2027_vista.jpg', imagen: 'docs/calendario_2027.jpg', pdf: 'docs/calendario_relevos_2027.pdf' },
   ] },
-  { categoria: 'Convenio colectivo', desc: 'Próximamente', icono: 'convenio', docs: [] },
+  { categoria: 'Convenio colectivo', desc: 'Próximamente', icono: 'convenio', docs: [] }, // añadir aquí el PDF del convenio
 ];
 function pintarDocumentacion() {
   const panel = $('#panel-documentacion');
@@ -275,7 +535,66 @@ function pintarDocumentacion() {
     }
     panel.append(det);
   }
+  panel.append(panelNominas());
 }
+// ---------- Mis nóminas (solo en este móvil) ----------
+function panelNominas() {
+  const det = h(`<details class="grupo" id="g-nominas">
+    <summary><span class="ico">${ICO.nomina}</span><span><b>Mis nóminas</b><small>Solo en este móvil</small></span>${ICO.flecha}</summary>
+    <div class="grupo-cuerpo">
+      <div class="aviso-suave">${ICO.candado}<span>Tus nóminas se guardan solo en este móvil. Nadie más puede verlas. Si cambias de móvil o borras la app, se pierden: descárgalas antes.</span></div>
+      <label class="boton secundario pequeno subir">${ICO.subir} Añadir nómina<input type="file" accept="application/pdf,image/*" hidden></label>
+      <div class="nominas"></div>
+    </div></details>`);
+  const lista = $('.nominas', det);
+  const pintar = async () => {
+    let ns = [];
+    try { ns = await P.listarNominas(); } catch (e) { console.warn(e); }
+    $('small', det).textContent = ns.length ? `${ns.length} ${ns.length === 1 ? 'nómina' : 'nóminas'} · solo en este móvil` : 'Solo en este móvil';
+    lista.innerHTML = ns.length ? '' : '<div class="grupo-vacio">Aún no has añadido ninguna nómina.</div>';
+    for (const n of ns) {
+      const [a, m] = n.mes.split('-').map(Number);
+      const el = h(`<div class="nomina"><span class="ci-ico">${n.tipo.startsWith('image') ? ICO.ver : ICO.convenio}</span>
+        <span class="fila-texto"><b>${cap1(D.MESES[m - 1])} ${a}</b><small>${esc(n.nombre)} · ${Math.max(1, Math.round(n.tam / 1024))} KB</small></span>
+        <span class="nomina-acc"><button class="icono-btn" data-a="ver" aria-label="Ver">${ICO.ver}</button><button class="icono-btn" data-a="bajar" aria-label="Descargar">${ICO.pdf}</button><button class="icono-btn" data-a="borrar" aria-label="Borrar">${IC.basura}</button></span></div>`);
+      el.onclick = async (e) => {
+        const b = e.target.closest('[data-a]'); if (!b) return;
+        const url = URL.createObjectURL(n.archivo);
+        if (b.dataset.a === 'ver') {
+          if (n.tipo.startsWith('image')) abrirVisor({ titulo: `Nómina ${D.MESES[m - 1]} ${a}`, imagen: url });
+          else window.open(url, '_blank');
+        } else if (b.dataset.a === 'bajar') {
+          const l = document.createElement('a'); l.href = url; l.download = n.nombre; document.body.append(l); l.click(); l.remove();
+        } else {
+          if (b.dataset.confirmar !== 'si') { b.dataset.confirmar = 'si'; b.classList.add('peligro'); toast('Pulsa otra vez para borrar'); setTimeout(() => { b.dataset.confirmar = ''; b.classList.remove('peligro'); }, 3000); return; }
+          await P.borrarNomina(n.id); el.classList.add('saliendo'); vibrar(); toast('Nómina borrada'); setTimeout(pintar, 280);
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      };
+      lista.append(el);
+    }
+  };
+  $('input[type=file]', det).onchange = (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    const hoyD = D.hoy();
+    const hoja = h(`<div><h3>¿De qué mes es?</h3><div class="sub">${esc(file.name)}</div>
+      <input type="month" class="campo" id="nom-mes" value="${hoyD.getFullYear()}-${String(hoyD.getMonth() + 1).padStart(2, '0')}">
+      <button class="boton" id="nom-ok" style="margin-top:1rem">Guardar en este móvil</button></div>`);
+    abrirHoja(hoja);
+    $('#nom-ok').onclick = async () => {
+      const mes = $('#nom-mes').value; if (!mes) return;
+      try {
+        await P.guardarNomina({ id: 'nom' + Date.now(), mes, nombre: file.name, tipo: file.type || 'application/pdf', tam: file.size, creada: Date.now(), archivo: file });
+        navigator.storage?.persist?.();
+        cerrarHoja(); vibrar(); toast('Nómina guardada'); pintar();
+      } catch (err) { console.error(err); toast('No se ha podido guardar'); }
+    };
+  };
+  pintar();
+  return det;
+}
+
 function abrirVisor(d) {
   const v = h(`<div class="visor"><div class="visor-cab"><b>${esc(d.titulo)}</b><button>Cerrar</button></div>
     <div class="visor-cuerpo"><img src="${d.imagen}" alt="${esc(d.titulo)}"></div></div>`);
@@ -328,22 +647,35 @@ function pintarAjustes() {
       <div class="fila"><span class="fila-texto"><b>Borrar conversación del agente</b></span><button class="chip" id="aj-borrar">Borrar</button></div>
       <div class="fila"><span class="fila-texto"><b>Buscar actualizaciones</b><small>Versión ${VERSION}</small></span><button class="chip" id="aj-actualizar">Buscar</button></div>
       <div class="fila"><span class="fila-texto"><b>Calendario cargado</b><small>Año ${D.ANIOS.join(', ')}</small></span></div></div>`);
-  panel.append(perfilCard, aparienciaCard, calCard, appCard, h('<p class="version">GSW YourZone · Global Steel Wire</p>'));
+  const sugCard = h(`<div class="tarjeta"><h2>Sugerencias y errores</h2>
+      <p class="ayuda" style="margin-top:0">¿Se te ocurre una mejora o has visto algo que falla? Cuéntanoslo.</p>
+      <div class="segmentado" id="sug-tipo"><button data-t="sugerencia" class="on">Sugerencia</button><button data-t="error">Error</button></div>
+      <textarea class="campo" id="sug-texto" rows="4" placeholder="Escribe aquí…" style="margin-top:.75rem;resize:none"></textarea>
+      <button class="boton" id="sug-enviar" style="margin-top:.75rem" disabled>Enviar</button></div>`);
+  panel.append(perfilCard, aparienciaCard, calCard, sugCard, appCard, h(`<p class="version"><img class="logo logo-claro" src="img/logo_azul.png" alt=""><img class="logo logo-oscuro" src="img/logo_blanco.png" alt="">GSW YourZone · versión ${VERSION}</p>`));
+  let sugTipo = 'sugerencia';
+  activarSeg($('#sug-tipo', sugCard), (b) => { sugTipo = b.dataset.t; $('#sug-texto', sugCard).placeholder = sugTipo === 'error' ? '¿Qué ha fallado? ¿En qué pantalla?' : 'Escribe aquí…'; });
+  const sugTxt = $('#sug-texto', sugCard), sugBtn = $('#sug-enviar', sugCard);
+  sugTxt.oninput = () => { sugBtn.disabled = sugTxt.value.trim().length < 3; };
+  sugBtn.onclick = () => {
+    enviar('sugerencia', perfil(), { subtipo: sugTipo, texto: sugTxt.value.trim() });
+    sugTxt.value = ''; sugBtn.disabled = true; vibrar();
+    sugBtn.classList.add('enviado'); sugBtn.innerHTML = `${IC.check} ¡Gracias! Enviado`;
+    setTimeout(() => { sugBtn.classList.remove('enviado'); sugBtn.textContent = 'Enviar'; }, 2500);
+  };
 
   $('#editar-nombre', perfilCard).onclick = () => pantallaRegistro(true);
   $('#aj-relevo', perfilCard).onclick = (e) => {
     const b = e.target.closest('button'); if (!b || b.dataset.r === perfil()?.relevo) return;
+    vibrar();
     guardarPerfil({ nombre: perfil().nombre, relevo: b.dataset.r });
-    estadoCal.relevos = null;
+    estadoCal.relevo = null;
     pintarCalendario(); pintarAjustes();
     toast(`Ahora estás en el relevo ${b.dataset.r}`);
   };
-  $('#aj-tema', aparienciaCard).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; aplicarTema(b.dataset.t); pintarAjustes(); };
-  $('#aj-texto', aparienciaCard).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; aplicarTamano(b.dataset.t); pintarAjustes(); };
-  $('#aj-vista', calCard).onclick = (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    estadoCal.vista = b.dataset.v; localStorage.setItem('gsw.vista', b.dataset.v); pintarCalendario(); pintarAjustes();
-  };
+  activarSeg($('#aj-tema', aparienciaCard), (b) => aplicarTema(b.dataset.t));
+  activarSeg($('#aj-texto', aparienciaCard), (b) => { aplicarTamano(b.dataset.t); requestAnimationFrame(() => document.querySelectorAll('.segmentado').forEach(seg)); });
+  activarSeg($('#aj-vista', calCard), (b) => { estadoCal.vista = b.dataset.v; localStorage.setItem('gsw.vista', b.dataset.v); pintarCalendario(); });
   $('#aj-festivos', calCard).onchange = (e) => { localStorage.setItem('gsw.festivos', e.target.checked ? 'si' : 'no'); pintarCalendario(); };
   if (!instalada) $('#aj-instalar', appCard).onclick = instalar;
   $('#aj-borrar', appCard).onclick = () => { pintarAgente(); toast('Conversación borrada'); };
@@ -388,7 +720,7 @@ function pantallaRegistro(editando = false) {
     guardarPerfil({ nombre: nombre.value, relevo });
     v.style.transition = 'opacity .3s'; v.style.opacity = 0;
     setTimeout(() => v.remove(), 300);
-    estadoCal.relevos = null;
+    estadoCal.relevo = null;
     pintarTodo();
     toast(editando ? 'Perfil actualizado' : `¡Listo! Relevo ${relevo}`);
     if (!editando && !esInstalada()) setTimeout(ofrecerInstalacion, 900);
@@ -461,7 +793,7 @@ async function iniciar() {
   pintarTodo();
   activarDeslizamiento();
   irA(+(localStorage.getItem('gsw.seccion') || 0), false);
-  if (!perfil()) pantallaRegistro(false); else pingDiario();
+  if (!perfil()) pantallaRegistro(false); else { pingDiario(); setTimeout(mostrarAvisos, 700); }
   registrarSW();
 }
 iniciar();

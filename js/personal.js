@@ -1,0 +1,124 @@
+// Datos personales que se guardan SOLO en este móvil:
+//  - Mis cambios por día (día libre, medio día, salida, cambio de turno)
+//  - Mis notas (con fecha opcional y aviso al abrir la app)
+//  - Mis nóminas (archivos en IndexedDB)
+import * as D from './datos.js';
+
+const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
+const escribir = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+// ================= Cambios por día =================
+// gsw.cambios = { "2027-03-12": { relevo, tipo: 'libre'|'medio'|'salida'|'cambio', turno?, nota? } }
+export const TIPOS_CAMBIO = {
+  libre: { nombre: 'Día libre', corto: 'Libre', desc: 'Día libre por exceso de jornada' },
+  medio: { nombre: 'Medio día libre', corto: '½ libre', desc: 'Medio día de exceso de jornada' },
+  salida: { nombre: 'Salida', corto: 'Salida', desc: 'Media jornada (máx. 2 al mes)' },
+  cambio: { nombre: 'Cambio de turno', corto: 'Cambio', desc: 'Cambias tu turno con un compañero' },
+};
+export const MAX_SALIDAS = 2;
+
+export const cambios = () => leer('gsw.cambios', {});
+export function cambio(relevo, d) {
+  const c = cambios()[D.iso(d)];
+  return c && c.relevo === relevo ? c : null;
+}
+export function guardarCambio(relevo, d, datos) {
+  const t = cambios();
+  if (datos) t[D.iso(d)] = { relevo, ...datos }; else delete t[D.iso(d)];
+  escribir('gsw.cambios', t);
+}
+
+/** Turno real de un día teniendo en cuenta mis cambios */
+export function turnoReal(relevo, d) {
+  const t = D.turno(relevo, d), c = cambio(relevo, d);
+  if (!c) return t;
+  if (c.tipo === 'libre') return 'L';
+  if (c.tipo === 'cambio') return c.turno;
+  return t;
+}
+/** Parte de la jornada que se trabaja ese día (0, 0.5 o 1) */
+function factor(relevo, d) {
+  const c = cambio(relevo, d);
+  if (!c) return 1;
+  if (c.tipo === 'libre') return 0;
+  if (c.tipo === 'medio' || c.tipo === 'salida') return 0.5;
+  return 1;
+}
+
+/** Resumen de un mes para un relevo: noches, festivos trabajados (sáb, dom y festivos), días trabajados y salidas */
+export function resumenMes(relevo, a, m, conCambios = true) {
+  let noches = 0, festivos = 0, trabajados = 0, salidas = 0, vacaciones = 0;
+  const ultimo = new Date(a, m + 1, 0).getDate();
+  for (let i = 1; i <= ultimo; i++) {
+    const d = new Date(a, m, i);
+    const t = conCambios ? turnoReal(relevo, d) : D.turno(relevo, d);
+    const f = conCambios ? factor(relevo, d) : 1;
+    if (t === 'V') vacaciones++;
+    if (!D.trabaja(t)) continue;
+    trabajados += f;
+    if (t === 'N') noches += f;
+    if (D.diaPlus(d)) festivos += f;
+    if (conCambios && cambio(relevo, d)?.tipo === 'salida') salidas++;
+  }
+  return { noches, festivos, trabajados, salidas, vacaciones };
+}
+export function salidasMes(relevo, a, m) {
+  return Object.entries(cambios()).filter(([k, c]) => c.relevo === relevo && c.tipo === 'salida' && k.startsWith(`${a}-${String(m + 1).padStart(2, '0')}`)).length;
+}
+
+/** Días libres por exceso de jornada: total del año, usados y la lista */
+export function diasLibresAnio(relevo, anio) {
+  const total = D.diasLibres(relevo, anio) ?? 0;
+  const lista = Object.entries(cambios())
+    .filter(([k, c]) => c.relevo === relevo && (c.tipo === 'libre' || c.tipo === 'medio') && k.startsWith(String(anio)))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, c]) => ({ fecha: D.deIso(k), valor: c.tipo === 'libre' ? 1 : 0.5, tipo: c.tipo }));
+  const usados = lista.reduce((s, x) => s + x.valor, 0);
+  return { total, usados, quedan: Math.max(0, total - usados), lista };
+}
+export const fmtNum = (n) => String(n).replace('.', ',');
+
+// ================= Notas =================
+// gsw.notas = [{ id, fecha: "2027-03-12" | "", texto, visto }]
+export const notas = () => leer('gsw.notas', []);
+export function guardarNota(n) {
+  const t = notas();
+  const i = t.findIndex((x) => x.id === n.id);
+  if (i >= 0) t[i] = { ...t[i], ...n, visto: t[i].fecha === n.fecha ? t[i].visto : false }; else t.unshift({ visto: false, ...n });
+  escribir('gsw.notas', t);
+}
+export function borrarNota(id) { escribir('gsw.notas', notas().filter((x) => x.id !== id)); }
+export const nuevaIdNota = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+export function notasDia(d) { const k = D.iso(d); return notas().filter((x) => x.fecha === k && x.texto.trim()); }
+/** Notas de hoy y de mañana que aún no se han visto */
+export function avisosPendientes(hoy = D.hoy()) {
+  const k0 = D.iso(hoy), k1 = D.iso(D.sumarDias(hoy, 1));
+  return notas().filter((x) => !x.visto && x.texto.trim() && (x.fecha === k0 || x.fecha === k1))
+    .map((x) => ({ ...x, cuando: x.fecha === k0 ? 'Hoy' : 'Mañana' }))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+export function marcarVistas(ids) { escribir('gsw.notas', notas().map((x) => (ids.includes(x.id) ? { ...x, visto: true } : x))); }
+
+// ================= Nóminas (IndexedDB, solo en este móvil) =================
+let dbP;
+function db() {
+  dbP ||= new Promise((ok, ko) => {
+    const r = indexedDB.open('gsw-yourzone', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('nominas', { keyPath: 'id' });
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ko(r.error);
+  });
+  return dbP;
+}
+async function tx(modo, fn) {
+  const base = await db();
+  return new Promise((ok, ko) => {
+    const t = base.transaction('nominas', modo);
+    const res = fn(t.objectStore('nominas'));
+    t.oncomplete = () => ok(res?.result ?? res);
+    t.onerror = () => ko(t.error);
+  });
+}
+export const listarNominas = async () => ((await tx('readonly', (s) => s.getAll())) || []).sort((a, b) => b.mes.localeCompare(a.mes) || b.creada - a.creada);
+export const guardarNomina = (n) => tx('readwrite', (s) => s.put(n));
+export const borrarNomina = (id) => tx('readwrite', (s) => s.delete(id));

@@ -1,10 +1,10 @@
 // Service worker: funciona sin conexión y se actualiza solo.
 // IMPORTANTE: subir VERSION en cada publicación para que los móviles descarguen la nueva versión.
-const VERSION = 'v1.1.0';
+const VERSION = 'v1.2.0';
 const CACHE = 'gsw-yourzone-' + VERSION;
 const ARCHIVOS = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
-  'js/app.js', 'js/datos.js', 'js/agente.js', 'js/usuario.js', 'js/config.js',
+  'js/app.js', 'js/datos.js', 'js/agente.js', 'js/usuario.js', 'js/config.js', 'js/personal.js',
   'data/calendario_2027.json',
   'img/logo_azul.png', 'img/logo_blanco.png',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',

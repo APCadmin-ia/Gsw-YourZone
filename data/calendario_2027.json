@@ -2,6 +2,8 @@
   "formato": "calendario-relevos",
   "version": 1,
   "año": 2027,
+  "horarios": {"M": ["06:00", "14:00"], "T": ["14:00", "22:00"], "N": ["22:00", "06:00"]},
+  "dias_libres": {"A": 6, "B": 5, "C": 6.5, "D": 6.5, "E": 5},
   "leyenda": {"M": "Mañana", "T": "Tarde", "N": "Noche", "L": "Libre", "V": "Vacaciones"},
   "festivos": [
     {"fecha": "2027-01-01", "tipo": "nacional"},

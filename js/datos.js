@@ -66,6 +66,11 @@ export function turno(relevo, d) {
 }
 
 export function festivo(d) { return festivos[iso(d)] || null; }
+/** Día que cuenta como festivo para el plus: sábado, domingo o festivo oficial */
+export function diaPlus(d) { return d.getDay() === 0 || d.getDay() === 6 || !!festivo(d); }
+const HORARIOS_DEF = { M: ['06:00', '14:00'], T: ['14:00', '22:00'], N: ['22:00', '06:00'] };
+export function horario(t, anio = ANIOS[0]) { return (cal[anio]?.horarios || HORARIOS_DEF)[t] || null; }
+export function diasLibres(relevo, anio) { return cal[anio]?.dias_libres?.[relevo] ?? null; }
 export function listaFestivos() {
   return Object.entries(festivos).sort().map(([f, t]) => ({ fecha: deIso(f), tipo: t }));
 }

@@ -7,7 +7,7 @@ const VOCAB = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'd
   'noche', 'noches', 'libre', 'libres', 'libro', 'libramos', 'librar', 'vacaciones', 'festivo', 'festivos', 'cuando', 'cuantos', 'cuantas',
   'quien', 'quienes', 'semana', 'proximo', 'proxima', 'proximos', 'proximas', 'siguiente', 'relevo', 'relevos', 'trabajo', 'trabajas', 'trabaja',
   'trabajamos', 'coincido', 'coincidimos', 'coinciden', 'juntos', 'hoy', 'ayer', 'pasado', 'finde', 'turno', 'turnos', 'descanso', 'descanso',
-  'calendario', 'nocturno', 'navidad', 'nochebuena', 'nochevieja', 'reyes', 'mes', 'semanas', 'fines', 'tengo', 'toca'];
+  'calendario', 'nocturno', 'horario', 'pluses', 'sabados', 'domingos', 'navidad', 'nochebuena', 'nochevieja', 'reyes', 'mes', 'semanas', 'fines', 'tengo', 'toca'];
 
 // Palabras corrientes que NO se deben "corregir" (p. ej. "entro" no es "enero")
 const NO_CORREGIR = ['entro', 'entra', 'entras', 'entrar', 'entre', 'salgo', 'sale', 'hora', 'horas', 'mismo', 'misma', 'otro', 'otra', 'otros',
@@ -27,6 +27,9 @@ export function normalizar(t) {
     .replace(/[¿?¡!.;:"'()]/g, ' ').replace(/,/g, ' , ').replace(/\s+/g, ' ').trim();
   // Corrección de faltas palabra a palabra
   s = s.split(' ').map((w) => {
+    if (w === 'q' || w === 'k' || w === 'ke') return 'que';
+    const ch = w.replace(/x/g, 'ch'); // abreviaturas tipo "noxe"
+    if (ch !== w && VOCAB.includes(ch)) return ch;
     if (w.length < 4 || VOCAB.includes(w) || NO_CORREGIR.includes(w) || /\d/.test(w)) return w;
     let mejor = null, dist = 9;
     for (const v of VOCAB) { const d = lev(w, v); if (d < dist) { dist = d; mejor = v; } }
@@ -45,8 +48,38 @@ function anioDefecto(ref) {
   return D.ANIOS.includes(ref.getFullYear()) ? ref.getFullYear() : D.ANIOS[0];
 }
 
-/** Extrae una fecha o un rango. Devuelve {desde, hasta, tipo:'dia'|'rango', texto} o null */
+const NOMBRES_DIA = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
+/** Extrae una fecha o un rango, con filtro opcional de días de la semana (dows).
+ *  "un sábado en marzo" → todo marzo filtrado a sábados; "el sábado" → el próximo sábado. */
 export function extraerFechas(s, ref) {
+  const dows = [];
+  for (const [n, i] of Object.entries(DIA_SEM)) if (new RegExp(` ${n}s? `).test(s)) dows.push(i);
+  if (/ entre semana /.test(s)) dows.push(1, 2, 3, 4, 5);
+  if (/ (fines de semana|algun fin de semana|algun finde|findes) /.test(s)) dows.push(6, 0);
+  if (dows.length) {
+    const sinDias = s.replace(new RegExp(` (${Object.keys(DIA_SEM).join('|')})s?(?= )`, 'g'), ' ')
+      .replace(/ (entre semana|fines de semana|fin de semana|findes|finde)(?= )/g, ' ').replace(/ (un|una|algun|alguno|cada|los|las|el)(?= (en|de|del|este|esta|que|$| ))/g, ' ');
+    const p = extraerFechasBase(sinDias, ref);
+    const unicos = [...new Set(dows)];
+    if (p && !D.mismoDia(p.desde, p.hasta)) return { ...p, tipo: 'rango', dows: unicos };
+    if (!p && (/ (los|cada|todos los|algun|alguno|un) (lunes|martes|miercoles|jueves|viernes|sabado|domingo)/.test(s) || / (entre semana|fines de semana|algun fin de semana|algun finde) /.test(s))) {
+      const r0 = desdeHoy(ref);
+      return { desde: r0, hasta: D.sumarDias(r0, 30), tipo: 'rango', dows: unicos, proximos: true };
+    }
+  }
+  return extraerFechasBase(s, ref);
+}
+const diasF = (g, f) => [...D.dias(g.desde, g.hasta)].filter((d) => !f?.dows || f.dows.includes(d.getDay()));
+const descDows = (f) => {
+  if (!f?.dows) return '';
+  const k = [...f.dows].sort().join();
+  if (k === '1,2,3,4,5') return ' · solo entre semana';
+  if (k === '0,6') return ' · solo fines de semana';
+  return ' · solo ' + f.dows.map((i) => NOMBRE_DIA_PL[i]).join(' y ');
+};
+const NOMBRE_DIA_PL = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
+
+function extraerFechasBase(s, ref) {
   let m;
   const anio = (x) => (x ? (+x < 100 ? 2000 + +x : +x) : null);
 
@@ -153,6 +186,7 @@ function recortar(f) {
   const r = D.rango();
   return { desde: f.desde < r.desde ? r.desde : f.desde, hasta: f.hasta > r.hasta ? r.hasta : f.hasta };
 }
+function mesActual(ref) { const b = D.hayDatos(ref) ? ref : D.rango().desde; return { desde: new Date(b.getFullYear(), b.getMonth(), 1), hasta: new Date(b.getFullYear(), b.getMonth() + 1, 0) }; }
 function desdeHoy(ref) { const r = D.rango(); return ref < r.desde ? r.desde : ref; }
 const listaRel = (rs) => rs.length === 1 ? `el relevo ${rs[0]}` : `los relevos ${rs.slice(0, -1).join(', ')} y ${rs[rs.length - 1]}`;
 const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -176,12 +210,12 @@ function respTurnoRango(rels, f) {
   if (!enRango(f.desde) && !enRango(f.hasta)) return sinDatos(f);
   const g = recortar(f);
   const lineas = [];
-  for (const d of D.dias(g.desde, g.hasta)) {
+  for (const d of diasF(g, f)) {
     const fest = D.festivo(d) ? ' 🔴' : '';
     lineas.push(`${cap(D.DIAS[d.getDay()]).slice(0, 3)} ${d.getDate()}${fest}: ${rels.map((r) => (rels.length > 1 ? r + ' ' : '') + D.turno(r, d)).join(' · ')}`);
     if (lineas.length > 40) { lineas.push('…'); break; }
   }
-  return { texto: `${cap(listaRel(rels))}, ${D.rangoTexto(g)}:\n` + lineas.join('\n') + '\n\nM mañana · T tarde · N noche · L libre · V vacaciones' };
+  return { texto: `${cap(listaRel(rels))}, ${D.rangoTexto(g)}${descDows(f)}:\n` + lineas.join('\n') + '\n\nM mañana · T tarde · N noche · L libre · V vacaciones' };
 }
 
 function respQuien(turnoT, f, ref) {
@@ -218,7 +252,7 @@ function respLibres(rels, f, ref, propio, soloFinde) {
   const inicio = desdeHoy(ref);
   const g = f ? recortar(f) : { desde: inicio, hasta: D.sumarDias(inicio, 30) };
   if (!enRango(g.desde)) return sinDatos(f || { desde: ref });
-  let libres = [...D.dias(g.desde, g.hasta)].filter((d) => rels.every((r) => D.turno(r, d) === 'L' || D.turno(r, d) === 'V'));
+  let libres = (soloFinde ? [...D.dias(g.desde, g.hasta)] : diasF(g, f)).filter((d) => rels.every((r) => D.turno(r, d) === 'L' || D.turno(r, d) === 'V'));
   if (soloFinde) {
     const sab = libres.filter((d) => d.getDay() === 6 && libres.some((x) => D.mismoDia(x, D.sumarDias(d, 1))));
     if (!sab.length) return { texto: `No hay fines de semana libres completos ${f ? D.rangoTexto(g) : 'en los próximos 30 días'}.` };
@@ -228,7 +262,7 @@ function respLibres(rels, f, ref, propio, soloFinde) {
   if (!bl.length) return { texto: `${rels.length > 1 ? 'No hay días libres en común' : 'No hay días libres'} ${D.rangoTexto(g)}.` };
   const quien = rels.length > 1 ? `Días que libran a la vez ${listaRel(rels)}` : propio ? 'Tus días libres' : `Días libres del relevo ${rels[0]}`;
   const lista = (f ? bl : bl.slice(0, 6)).map((b) => `• ${D.rangoTexto(b)}${b.desde.getTime() !== b.hasta.getTime() ? ` (${Math.round((b.hasta - b.desde) / 864e5) + 1} días)` : ''}`);
-  return { texto: `${quien} ${f ? '(' + D.rangoTexto(g) + ')' : 'a partir del ' + D.fechaLarga(g.desde)}:\n${lista.join('\n')}\n\n(Incluye vacaciones.)` };
+  return { texto: `${quien} ${f && !f.proximos ? '(' + D.rangoTexto(g) + descDows(f) + ')' : 'a partir del ' + D.fechaLarga(g.desde) + descDows(f)}:\n${lista.join('\n')}\n\n(Incluye vacaciones.)` };
 }
 
 function respCuandoTurno(rels, t, f, ref, propio) {
@@ -236,25 +270,34 @@ function respCuandoTurno(rels, t, f, ref, propio) {
   const g = f ? recortar(f) : { desde: inicio, hasta: D.sumarDias(inicio, 30) };
   if (!enRango(g.desde)) return sinDatos(f || { desde: ref });
   const out = rels.map((r) => {
-    const bl = D.bloques([...D.dias(g.desde, g.hasta)].filter((d) => D.turno(r, d) === t));
+    const bl = D.bloques(diasF(g, f).filter((d) => D.turno(r, d) === t));
     const pref = rels.length > 1 ? `Relevo ${r}:\n` : '';
     return pref + (bl.length ? bl.map((b) => `• ${D.rangoTexto(b)}`).join('\n') : '• ninguno');
   });
   const nom = { M: 'mañanas', T: 'tardes', N: 'noches' }[t];
-  return { texto: `${propio && rels.length === 1 ? 'Tus ' + nom : cap(nom) + ' de ' + listaRel(rels)} ${f ? '(' + D.rangoTexto(g) + ')' : 'en los próximos 30 días'}:\n` + out.join('\n\n') };
+  return { texto: `${propio && rels.length === 1 ? 'Tus ' + nom : cap(nom) + ' de ' + listaRel(rels)} ${f && !f.proximos ? '(' + D.rangoTexto(g) + descDows(f) + ')' : 'en los próximos 30 días' + descDows(f)}:\n` + out.join('\n\n') };
 }
 
 function respContar(rels, t, f, ref, s) {
   const g = f ? recortar(f) : recortar({ desde: new Date(anioDefecto(ref), 0, 1), hasta: new Date(anioDefecto(ref), 11, 31) });
   if (!enRango(g.desde)) return sinDatos(f || { desde: ref });
-  const que = t ? { M: 'mañanas', T: 'tardes', N: 'noches' }[t]
-    : has(s, / (libres|libre|libro|descanso) /) ? 'libres' : has(s, / vacaciones /) ? 'vacaciones' : 'trabajados';
-  const ok = (x) => (t ? x === t : que === 'libres' ? x === 'L' : que === 'vacaciones' ? x === 'V' : D.trabaja(x));
+  const festivosQ = has(s, / (festivos|festivo|findes|fines de semana) /);
+  const pluses = has(s, / (plus|pluses) /) || (festivosQ && has(s, / (noche|noches|nocturno|nocturnos) /));
+  const que = pluses ? 'pluses' : t && !festivosQ ? { M: 'mañanas', T: 'tardes', N: 'noches' }[t]
+    : festivosQ ? 'festivos' : has(s, / (libres|libre|libro|descanso) /) ? 'libres' : has(s, / vacaciones /) ? 'vacaciones' : 'trabajados';
+  const ok = (x, d) => (que === 'festivos' ? D.trabaja(x) && D.diaPlus(d) && (!t || x === t) : t ? x === t : que === 'libres' ? x === 'L' : que === 'vacaciones' ? x === 'V' : D.trabaja(x));
   const lineas = rels.map((r) => {
-    const n = [...D.dias(g.desde, g.hasta)].filter((d) => ok(D.turno(r, d))).length;
-    return `${rels.length > 1 ? 'Relevo ' + r + ': ' : ''}${n} ${que === 'trabajados' ? 'días trabajados' : que === 'libres' ? 'días libres' : que === 'vacaciones' ? 'días de vacaciones' : que}`;
+    const pref = rels.length > 1 ? 'Relevo ' + r + ': ' : '';
+    if (que === 'pluses') {
+      const ds = diasF(g, f);
+      const n = ds.filter((d) => D.turno(r, d) === 'N').length, fe = ds.filter((d) => D.trabaja(D.turno(r, d)) && D.diaPlus(d)).length;
+      return `${pref}${n} noches y ${fe} festivos trabajados`;
+    }
+    const n = diasF(g, f).filter((d) => ok(D.turno(r, d), d)).length;
+    return `${pref}${n} ${que === 'trabajados' ? 'días trabajados' : que === 'libres' ? 'días libres' : que === 'vacaciones' ? 'días de vacaciones' : que === 'festivos' ? 'festivos trabajados' + (t ? ' de ' + { M: 'mañana', T: 'tarde', N: 'noche' }[t] : '') : que}`;
   });
-  return { texto: `${cap(D.rangoTexto(g))}${rels.length === 1 ? ', relevo ' + rels[0] : ''}:\n` + lineas.join('\n') };
+  const nota = que === 'festivos' || que === 'pluses' ? '\n\nFestivos = sábados, domingos y festivos oficiales. Según el calendario oficial (sin tus cambios).' : '';
+  return { texto: `${cap(D.rangoTexto(g))}${descDows(f)}${rels.length === 1 ? ', relevo ' + rels[0] : ''}:\n` + lineas.join('\n') + nota };
 }
 
 function respFestivos(f) {
@@ -267,10 +310,24 @@ function respFestivos(f) {
   return { texto: 'Festivos:\n' + fs.map((x) => `• ${D.fechaLarga(x.fecha)} (${D.TIPO_FESTIVO[x.tipo].replace('Festivo ', '')})`).join('\n') };
 }
 
+function respHorario(rels, f, ref, propio) {
+  if (!f) {
+    const h = (t) => D.horario(t).join(' a ');
+    if (!has(ref._s || '', / (entro|salgo|entras|sales|entra|sale) /)) return { texto: `Horarios de los turnos:\n• Mañana: ${h('M')}\n• Tarde: ${h('T')}\n• Noche: ${h('N')} (del día siguiente)` };
+  }
+  const d = f ? f.desde : desdeHoy(ref);
+  if (!enRango(d)) return sinDatos({ desde: d });
+  const r = rels[0], t = D.turno(r, d);
+  const quien = propio ? '' : `El relevo ${r} `;
+  if (!D.trabaja(t)) return { texto: `${propio ? 'Ese día no trabajas' : quien + 'no trabaja ese día'}: ${t === 'V' ? 'vacaciones' : 'libre'} (${D.fechaLarga(d)}).`, items: [{ etiqueta: r, turno: t }] };
+  const [a, b] = D.horario(t, d.getFullYear());
+  return { texto: `${cap(D.fechaLarga(d))}: ${propio ? 'entras' : quien.toLowerCase() + 'entra'} a las ${a} y ${propio ? 'sales' : 'sale'} a las ${b}${t === 'N' ? ' del día siguiente' : ''} (turno de ${D.NOMBRE_TURNO[t].toLowerCase()}).`, items: [{ etiqueta: `${r} · ${a}–${b}`, turno: t }] };
+}
+
 export const SUGERENCIAS = [
   '¿Qué turno tengo el viernes?', '¿Quién trabaja de noche el 15 de marzo?', '¿Cuándo son mis vacaciones?',
   '¿Qué días libro en abril?', '¿Cuántas noches hago en mayo?', '¿Qué fines de semana libro en junio?',
-  '¿Cuándo libramos el B y yo a la vez?', '¿Qué festivos hay?',
+  '¿Cuándo libramos el B y yo a la vez?', '¿Qué festivos hay?', '¿A qué hora entro el 3 de mayo?', '¿Cuántas noches y festivos trabajo en marzo?',
 ];
 
 /** Punto de entrada. perfil = {relevo}. ref = fecha de referencia (hoy). */
@@ -295,6 +352,9 @@ export function responder(textoOriginal, perfil, ref = D.hoy()) {
   if (has(s, / (gracias|genial|perfecto|vale|ok) /) && !f) return { texto: '¡De nada! 👍' };
 
   // Intenciones
+  if (has(s, / (a que hora|que hora|horario|horarios|entro|salgo|entras|sales|hora de entrada|hora de salida) /)) { ref._s = s; return respHorario(rels, f, ref, propio); }
+  if (has(s, / (cuantos|cuantas|numero de|total de) /) && has(s, / (festivos|festivo|plus|pluses|noches) /) && !has(s, / (hay|tiene el ano|habra) /)) return respContar(rels, t, f, ref, s);
+  if (has(s, / (plus|pluses) /) || (has(s, / (festivo|festivos) /) && has(s, / (noche|noches) /) && !has(s, / (hay|es festivo) /))) return respContar(rels, t, f || { ...mesActual(ref), tipo: 'rango' }, ref, s);
   if (has(s, / (festivo|festivos|fiesta|fiestas|puente) /)) return respFestivos(f);
   if (has(s, / (quien|quienes|que relevo|que relevos|cual relevo|cuales) /)) return respQuien(t, f, ref);
   if (has(s, / (cuantos|cuantas|numero de|total de) /)) return respContar(rels, t, f, ref, s);
