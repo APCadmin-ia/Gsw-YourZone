@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>GSW YourZone</title>
+  <meta name="description" content="Calendario de relevos y documentación de Global Steel Wire">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="YourZone">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    // Aplica el tema antes de pintar para evitar parpadeos
+    (function () {
+      var t = localStorage.getItem('gsw.tema') || 'auto';
+      document.documentElement.dataset.tema = t;
+    })();
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <img class="logo logo-claro" src="img/logo_azul.png" alt="Celsa Global Steel Wire">
+      <img class="logo logo-oscuro" src="img/logo_blanco.png" alt="Celsa Global Steel Wire">
+      <h1 class="topbar-titulo" id="titulo-seccion">Calendario</h1>
+    </header>
+
+    <main class="viewport" id="viewport">
+      <div class="track" id="track">
+        <section class="panel" id="panel-calendario" data-titulo="Calendario"></section>
+        <section class="panel" id="panel-agente" data-titulo="Agente"></section>
+        <section class="panel" id="panel-documentacion" data-titulo="Documentación"></section>
+        <section class="panel" id="panel-ajustes" data-titulo="Ajustes"></section>
+      </div>
+    </main>
+
+    <nav class="tabbar" id="tabbar" aria-label="Secciones">
+      <button class="tab activo" data-i="0" aria-label="Calendario">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><circle cx="8" cy="14" r=".9" class="relleno"/><circle cx="12" cy="14" r=".9" class="relleno"/><circle cx="16" cy="14" r=".9" class="relleno"/></svg>
+        <span>Calendario</span>
+      </button>
+      <button class="tab" data-i="1" aria-label="Agente">
+        <svg viewBox="0 0 24 24"><path d="M20 12.5a7.5 7.5 0 0 1-11.2 6.5L4 20.5l1.6-4.3A7.5 7.5 0 1 1 20 12.5Z"/><path d="M9 11h6M9 14h4"/></svg>
+        <span>Agente</span>
+      </button>
+      <button class="tab" data-i="2" aria-label="Documentación">
+        <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+        <span>Documentación</span>
+      </button>
+      <button class="tab" data-i="3" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        <span>Ajustes</span>
+      </button>
+      <span class="tab-indicador" id="tab-indicador"></span>
+    </nav>
+  </div>
+
+  <div class="hoja-fondo" id="hoja-fondo" hidden></div>
+  <div class="hoja" id="hoja" role="dialog" aria-modal="true" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

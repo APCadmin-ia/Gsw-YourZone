@@ -1,0 +1,1 @@
+{ "name": "gsw-yourzone", "private": true, "type": "module", "scripts": { "test": "node test/prueba.mjs" } }

@@ -1,0 +1,98 @@
+// Carga y consulta del calendario de relevos (archivo calendario_AAAA.json)
+export const RELEVOS = ['A', 'B', 'C', 'D', 'E'];
+export const NOMBRE_TURNO = { M: 'Mañana', T: 'Tarde', N: 'Noche', L: 'Libre', V: 'Vacaciones' };
+export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+export const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+export const DIAS_CORTOS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+
+// Años disponibles. Para añadir un año: subir data/calendario_AAAA.json y añadirlo aquí.
+export const ANIOS = [2027];
+
+const cal = {};      // año -> objeto del archivo
+const festivos = {}; // 'AAAA-MM-DD' -> tipo
+
+export function validar(c, anio) {
+  const errores = [];
+  if (c.formato !== 'calendario-relevos') errores.push('formato desconocido');
+  if (c['año'] !== anio) errores.push(`el año del archivo (${c['año']}) no coincide con ${anio}`);
+  for (const r of RELEVOS) {
+    for (let m = 1; m <= 12; m++) {
+      const k = String(m).padStart(2, '0');
+      const s = c.relevos?.[r]?.[k];
+      const dias = new Date(anio, m, 0).getDate();
+      if (typeof s !== 'string') { errores.push(`relevo ${r}, mes ${k}: falta`); continue; }
+      if (s.length !== dias) errores.push(`relevo ${r}, mes ${k}: tiene ${s.length} letras y el mes tiene ${dias} días`);
+      if (!/^[MTNLV]*$/.test(s)) errores.push(`relevo ${r}, mes ${k}: letras no válidas`);
+    }
+  }
+  return errores;
+}
+
+export async function cargar() {
+  const errores = [];
+  await Promise.all(ANIOS.map(async (a) => {
+    try {
+      const res = await fetch(`data/calendario_${a}.json`, { cache: 'no-cache' });
+      const c = await res.json();
+      const e = validar(c, a);
+      if (e.length) errores.push(...e.map((x) => `${a}: ${x}`));
+      cal[a] = c;
+      for (const f of c.festivos || []) festivos[f.fecha] = f.tipo;
+    } catch (err) {
+      errores.push(`${a}: no se pudo cargar (${err.message})`);
+    }
+  }));
+  return errores;
+}
+
+export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const deIso = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+export const hoy = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+export const sumarDias = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+export const mismoDia = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+export function hayDatos(d) { return !!cal[d.getFullYear()]; }
+export function rango() {
+  const a = Math.min(...ANIOS), b = Math.max(...ANIOS);
+  return { desde: new Date(a, 0, 1), hasta: new Date(b, 11, 31) };
+}
+
+/** Turno ('M','T','N','L','V') de un relevo en una fecha, o null si no hay calendario */
+export function turno(relevo, d) {
+  const c = cal[d.getFullYear()];
+  if (!c) return null;
+  const s = c.relevos[relevo]?.[String(d.getMonth() + 1).padStart(2, '0')];
+  return s ? s[d.getDate() - 1] : null;
+}
+
+export function festivo(d) { return festivos[iso(d)] || null; }
+export function listaFestivos() {
+  return Object.entries(festivos).sort().map(([f, t]) => ({ fecha: deIso(f), tipo: t }));
+}
+export const trabaja = (t) => t === 'M' || t === 'T' || t === 'N';
+
+/** Recorre días entre dos fechas (incluidas) */
+export function* dias(desde, hasta) {
+  for (let d = desde; d <= hasta; d = sumarDias(d, 1)) yield d;
+}
+
+/** Agrupa días consecutivos con el mismo valor booleano en bloques {desde, hasta} */
+export function bloques(listaFechas) {
+  const out = [];
+  for (const d of listaFechas) {
+    const u = out[out.length - 1];
+    if (u && mismoDia(sumarDias(u.hasta, 1), d)) u.hasta = d; else out.push({ desde: d, hasta: d });
+  }
+  return out;
+}
+
+export function fechaLarga(d, conAnio = false) {
+  return `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}${conAnio ? ' de ' + d.getFullYear() : ''}`;
+}
+export function fechaCorta(d) { return `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`; }
+export function rangoTexto(b) {
+  if (mismoDia(b.desde, b.hasta)) return fechaLarga(b.desde);
+  if (b.desde.getMonth() === b.hasta.getMonth()) return `del ${b.desde.getDate()} al ${b.hasta.getDate()} de ${MESES[b.desde.getMonth()]}`;
+  return `del ${b.desde.getDate()} de ${MESES[b.desde.getMonth()]} al ${b.hasta.getDate()} de ${MESES[b.hasta.getMonth()]}`;
+}
+export const TIPO_FESTIVO = { nacional: 'Festivo nacional', autonomico: 'Festivo autonómico', municipal: 'Festivo local' };
