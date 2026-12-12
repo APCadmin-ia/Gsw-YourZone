@@ -94,8 +94,9 @@ button { cursor: pointer; }
 .tab.activo { color: var(--acento); }
 .tab.activo svg { transform: translateY(-1px) scale(1.08); animation: saltito .5s cubic-bezier(.3,1.6,.5,1); }
 @keyframes saltito { 0% { transform: scale(.8); } 60% { transform: translateY(-3px) scale(1.15); } 100% { transform: translateY(-1px) scale(1.08); } }
+.tabbar { --tab-i: 0; }
 .tab-indicador { position: absolute; top: .45rem; height: 3.9rem; width: calc((100% - 1rem) / 4); left: .5rem; border-radius: 1rem;
-  background: var(--acento-suave); transition: transform .42s cubic-bezier(.22,.9,.24,1); }
+  background: var(--acento-suave); transform: translateX(calc(var(--tab-i) * 100%)); transition: transform .42s cubic-bezier(.22,.9,.24,1); }
 
 /* ---------- Elementos comunes ---------- */
 .cabecera-seccion { margin: .4rem .2rem 1.2rem; }
@@ -413,6 +414,74 @@ label.etiqueta { display: block; font-size: .85rem; color: var(--texto-2); margi
   transition: all .35s cubic-bezier(.22,.9,.24,1); pointer-events: none; white-space: nowrap; }
 .toast.visible { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast button { margin-left: .6rem; background: none; border: 0; color: inherit; font-weight: 800; text-decoration: underline; }
+
+/* ================= ORDENADOR =================
+   Solo con ratón (hover + puntero fino) y pantalla ancha. Los móviles, aunque digan
+   tener 980px (modo escritorio), tienen puntero "coarse" y no entran aquí. */
+@media (hover: hover) and (pointer: fine) and (min-width: 900px) {
+  :root { --nav-w: 15.5rem; --ancho-max: 76rem; --nav-h: 0rem; }
+  ::-webkit-scrollbar { width: .7rem; } ::-webkit-scrollbar-thumb { background: var(--superficie-2); border-radius: 1rem; border: .2rem solid var(--fondo); }
+  .topbar { padding: 1rem 1.6rem; }
+  .topbar .logo { height: 2.4rem; }
+  .topbar-titulo { margin-left: calc(var(--nav-w) - 13rem); font-size: 1.35rem; }
+  .viewport { margin-left: var(--nav-w); }
+
+  /* Menú lateral */
+  .tabbar { top: 0; bottom: 0; right: auto; width: var(--nav-w); grid-template-columns: 1fr; grid-auto-rows: 3.4rem; align-content: start; gap: .3rem;
+    padding: 1rem .8rem; border-top: 0; border-right: 1px solid var(--borde); background: var(--fondo); backdrop-filter: none; position: absolute; }
+  #app { flex-direction: column; }
+  .tabbar { top: calc(var(--seguro-arriba) + 4.45rem); }
+  .tab { flex-direction: row; justify-content: flex-start; gap: .85rem; padding: 0 1rem; font-size: 1rem; border-radius: .9rem; transition: color .25s, background .2s; }
+  .tab:hover { background: var(--superficie); color: var(--texto); }
+  .tab svg { width: 1.45rem; height: 1.45rem; }
+  .tab-indicador { top: 1rem; left: .8rem; width: calc(100% - 1.6rem); height: 3.4rem; border-radius: .9rem;
+    transform: translateY(calc(var(--tab-i) * (100% + .3rem))); }
+
+  /* Paneles */
+  .panel { padding: 1.8rem max(2.2rem, calc((100% - var(--ancho-max)) / 2)) 3rem; }
+  .panel > .cabecera-seccion { max-width: var(--ancho-max); margin-left: auto; margin-right: auto; }
+  button:hover { filter: brightness(1.04); }
+  .chip:hover:not(.on), .sugerencia:hover, .opcion:hover { border-color: var(--texto-2); }
+
+  /* Calendario: filtros y paneles a la izquierda, meses a la derecha */
+  #panel-calendario { display: grid; grid-template-columns: 21rem minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 2rem; align-content: start;
+  }
+  #panel-calendario > .filtros { grid-column: 1; grid-row: 1; }
+  #panel-calendario > #cal-extras { grid-column: 1; grid-row: 2; margin-top: 0; align-self: start; }
+  #panel-calendario > #cal-contenido { grid-column: 2; grid-row: 1 / span 2; }
+  .filtro-fila { grid-template-columns: 1fr; gap: .45rem; margin-bottom: .9rem; }
+  .filtros .chips { flex-wrap: wrap; overflow: visible; }
+  .filtros #f-meses .chip { min-width: 3.6rem; }
+  .relevo-mes { max-width: 38rem; }
+  #cal-contenido.varios-meses { display: grid; grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); gap: 0 1.4rem; align-items: start; }
+  #cal-contenido.varios-meses > .leyenda { grid-column: 1 / -1; }
+  #cal-contenido.varios-relevos .mes { display: grid; grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); gap: 0 1rem; align-items: start; }
+  #cal-contenido.varios-relevos .mes > .mes-cab, #cal-contenido.varios-relevos .mes > .tarjeta { grid-column: 1 / -1; }
+  #cal-contenido.varios-relevos.varios-meses { display: block; }
+  .dia:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .mes-cab { margin-top: .2rem; }
+
+  /* Hoja inferior → ventana centrada */
+  .hoja { left: 50%; right: auto; bottom: auto; top: 50%; width: min(32rem, 92vw); max-height: 86vh; transform: translate(-50%, -50%);
+    border-radius: 1.4rem; padding: 1.4rem 1.6rem 1.6rem; animation: ventana .3s cubic-bezier(.22,.9,.24,1); }
+  .hoja::before { display: none; }
+  @keyframes ventana { from { opacity: 0; transform: translate(-50%, -46%) scale(.97); } }
+
+  /* Agente centrado */
+  #panel-agente > * { width: 100%; max-width: 48rem; margin-left: auto; margin-right: auto; }
+  .entrada { padding-bottom: 1.4rem; }
+
+  /* Documentación y Ajustes en dos columnas */
+  #panel-documentacion, #panel-ajustes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.4rem; align-content: start; align-items: start;
+  }
+  #panel-documentacion > .cabecera-seccion, #panel-ajustes > .cabecera-seccion, #panel-ajustes > .version { grid-column: 1 / -1; margin-left: .2rem; }
+  .doc-vista { aspect-ratio: 16 / 7; }
+
+  .toast { bottom: 1.6rem; left: calc(50% + var(--nav-w) / 2); }
+  .aviso { left: calc(var(--nav-w) + 1.5rem); right: auto; width: min(34rem, 60vw); }
+  .bienvenida { padding-left: max(1.5rem, calc((100vw - 34rem) / 2)); padding-right: max(1.5rem, calc((100vw - 34rem) / 2)); }
+  .entrada { padding-bottom: 1.4rem; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

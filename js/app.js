@@ -49,7 +49,7 @@ function irA(i, animar = true) {
   track.classList.toggle('arrastrando', !animar);
   track.style.transform = `translateX(${-actual * 100}%)`;
   document.querySelectorAll('.tab').forEach((t, j) => t.classList.toggle('activo', j === actual));
-  $('#tab-indicador').style.transform = `translateX(${actual * 100}%)`;
+  $('#tabbar').style.setProperty('--tab-i', actual);
   const titulo = $('#titulo-seccion');
   titulo.style.opacity = 0;
   setTimeout(() => { titulo.textContent = document.querySelectorAll('.panel')[actual].dataset.titulo; titulo.style.opacity = 1; }, 120);
@@ -81,6 +81,8 @@ function activarDeslizamiento() {
     x0 = null;
   });
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => irA(+t.dataset.i)));
+  // Ordenador: rueda horizontal del panel táctil desactivada para no mover el carrusel
+  vp.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) e.preventDefault(); }, { passive: false });
 }
 
 // ================= Calendario =================
@@ -193,6 +195,8 @@ function stats(r, a, m, mio) {
 function pintarMeses() {
   const cont = $('#cal-contenido');
   cont.innerHTML = '';
+  cont.classList.toggle('varios-relevos', estadoCal.relevo === 'todos');
+  cont.classList.toggle('varios-meses', estadoCal.mes === 'todos');
   const mio = perfil()?.relevo;
   const rels = estadoCal.relevo === 'todos' ? D.RELEVOS : [estadoCal.relevo];
   const meses = mesesDisponibles().filter((x) => estadoCal.mes === 'todos' || x.k === estadoCal.mes);
