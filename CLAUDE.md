@@ -12,3 +12,4 @@ Estado y continuidad: leer `.ai/ESTADO.md` al empezar; actualizarlo al integrar 
 - Si Codex no responde en ~15 min: avisar al propietario de que revise Ajustes ChatGPT → Revisión de código para este repo; continuar con revisión propia y anotarlo en el PR.
 - Encargos de código `@codex <tarea>` desde GitHub: no responden (2026-12-16). No usarlos salvo nueva comprobación.
 - Integrar en `main` publica la app (GitHub Pages, repo público): pedir OK antes de cada merge. Sin datos personales en el repo.
+- Antes de cada merge: aplicar la «Verificación obligatoria» de `AGENTS.md` (base actual, revisar archivos existentes sustituidos o borrados, comprobaciones, revisión de Codex, y confirmar compilación o despliegue después; si falla, revertir).
