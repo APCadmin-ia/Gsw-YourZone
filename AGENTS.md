@@ -26,7 +26,7 @@ Propietario no técnico; no lee estos archivos. Comunicación en PR, comentarios
 
 ### Normas
 - Nunca empujar directamente a `main`. No tocar ramas de otros (p. ej. `noche/*`) salvo petición.
-- No exponer secretos. No añadir servicios de pago, despliegues ni publicaciones sin autorización de Adrián.
+- No exponer secretos. No añadir servicios de pago, despliegues ni publicaciones sin autorización del propietario.
 
 ### Code Review Rules
 - Prioriza: errores funcionales, casos límite, pérdida o corrupción de datos del usuario, seguridad y privacidad, regresiones, pruebas que faltan.
