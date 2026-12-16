@@ -15,7 +15,7 @@ Propietario no técnico; no lee estos archivos. Comunicación en PR, comentarios
 
 ### Roles
 - **Claude** (Anthropic): cerebro y responsable principal. Diseña, implementa, prueba, abre PR, evalúa revisiones, integra en `main`.
-- **Codex** (OpenAI): revisor independiente y analista. Asume el análisis pesado: revisiones con foco (`@codex review for <objetivo>`: pruebas que faltan, casos límite, regresiones, rendimiento; `@codex security review`) y segundas opiniones de diseño. No integra en `main`.
+- **Codex** (OpenAI): revisor independiente y analista. Asume el análisis pesado: revisiones con foco (`@codex review for <objetivo>`: pruebas que faltan, casos límite, regresiones, rendimiento; `@codex security review`) y segundas opiniones de diseño. También ejecuta encargos de programación que Claude le lanza con `codex exec --cloud`: trabaja en ramas `codex/<tarea>`, respeta el alcance indicado, ejecuta las comprobaciones y abre PR. No integra en `main`.
 - Punto de encuentro: GitHub (PR y sus comentarios). Sin copia/pega manual entre agentes.
 
 ### Flujo
