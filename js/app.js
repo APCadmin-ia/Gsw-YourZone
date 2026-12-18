@@ -455,6 +455,9 @@ const sugerencias = () => AP.SUGERENCIAS_PERFIL[perfil()?.tipo] || SUGERENCIAS;
 /** Datos del móvil que el agente necesita para responder sobre la persona */
 const datosAgente = () => ({ cambios: P.cambios(), vacaciones: O.vacaciones(), horas: O.horasExtra(), jornadas: E.jornadas(), bajas: B.bajas() });
 
+/** Palabras que indican que se pregunta por lo que dice el convenio y no por los datos personales */
+const NORMATIVA = / (convenio|pagan|paga|pago|recargo|cobr\w*|compens\w*|derecho|corresponden|da el|dan) /;
+
 function preguntar(q) {
   const chat = $('#chat');
   chat.append(h(`<div class="burbuja yo">${esc(q)}</div>`));
@@ -467,7 +470,7 @@ function preguntar(q) {
     try {
       const s = CV.sinTildes(q);
       if (/ (articulo|art) \d/.test(` ${s} `)) r = await CV.buscar(q, { forzar: true });
-      else r = CV.permisos(s) || AP.responderPersonal(q, p, datosAgente()) || CV.tema(s) || responder(q, p) || AP.ayudaFinal(q, p) || await CV.buscar(q, { forzar: CV.pideConvenio(s) });
+      else r = CV.permisos(s) || (NORMATIVA.test(` ${s} `) && CV.tema(s)) || AP.responderPersonal(q, p, datosAgente()) || CV.tema(s) || responder(q, p) || AP.ayudaFinal(q, p) || await CV.buscar(q, { forzar: CV.pideConvenio(s) });
     } catch (err) { console.error(err); r = null; }
     esc2.remove();
     if (!r) {

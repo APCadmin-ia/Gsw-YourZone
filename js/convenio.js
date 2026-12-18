@@ -58,7 +58,8 @@ const diasTxt = (v) => (v === '0' ? 'no hay permiso' : v === '1' ? '1 día' : /^
 export function permisos(s) {
   s = ` ${s.trim()} `;
   const causaMuerte = has(s, / (fallece|fallecio|fallecimiento|muere|murio|muerte|defuncion|entierro|funeral|falleciera) /);
-  const causaHosp = has(s, / (hospital|hospitalizado|hospitalizada|hospitalizacion|ingreso|ingresado|ingresada|ingresan|ingresa|ingresar) /);
+  const sinHosp = has(s, / sin (hospitalizacion|hospitalizar|ingreso|ingresar|ingresado|ingresada|hospital) /);
+  const causaHosp = !sinHosp && has(s, / (hospital|hospitalizado|hospitalizada|hospitalizacion|ingreso|ingresado|ingresada|ingresan|ingresa|ingresar) /);
   const causaInterv = has(s, / (operan|operar|operacion|operado|operada|interviene|intervienen|intervencion|intervenido|cirugia) /);
   const causaGrave = has(s, / (grave|accidente|enfermedad|enferma|enfermo|reposo) /);
   const boda = has(s, / (boda|bodas|casa|se casa|casarse|matrimonio|pareja de hecho) /);

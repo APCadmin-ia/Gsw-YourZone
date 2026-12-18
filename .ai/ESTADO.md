@@ -7,7 +7,7 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Entorno de Codex Cloud (necesario para encargarle programación): PENDIENTE. Pedírselo al propietario en el mensaje inicial si se va a delegar programación.
 
 ## Comandos
-- Pruebas: `npm test` → 92/92 batería del agente + 79/79 perfiles + 60/60 convenio/bajas/horario (18-dic).
+- Pruebas: `npm test` → 92/92 batería del agente + 79/79 perfiles + 61/61 convenio/bajas/horario (18-dic).
 
 ## Estado actual
 - Versión 2.1.0 EN PR (rama `claude/project-thread-qp1h28`), pendiente de OK de Adrián para integrar: vacaciones de oficina 25 días laborables; horario de oficina por zona (fábrica / oficinas generales, verano y agosto automáticos, editable en Ajustes); bajas (IT) para relevos y oficina (`js/bajas.js`, `js/vista-bajas.js`, entran en la copia Excel); agente que contesta con el convenio sin IA (`js/convenio.js` + `data/convenio.json` generado con `tools/extraer_convenio.py`: permisos del Anexo 5, ~25 temas redactados y búsqueda de fragmentos); avisos de horas extra, cambio de turno (art. 31) y exceso de jornada (art. 34). `Code.gs` NO cambia. El PDF del convenio NO se ha añadido a Documentación (pendiente de confirmar con Adrián).
