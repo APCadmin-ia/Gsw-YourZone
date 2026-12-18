@@ -35,6 +35,9 @@ t('tema: periodo de prueba', /1 mes/.test(txt(CV.tema(n('cual es el periodo de p
 t('tema: horas extra 75', /75 %/.test(txt(CV.tema(n('cuanto pagan las horas extra')))));
 t('tema: cambio de turno', /conformidad por escrito/.test(txt(CV.tema(n('puedo cambiar de turno con un companero')))));
 t('tema: fuente citada', /Fuente: Art\. 33/.test(txt(CV.tema(n('cuantos dias de vacaciones da el convenio')))));
+t('tema: pausa de la jornada', /20 minutos/.test(txt(CV.tema(n('cuanto dura el descanso de la jornada')))));
+t('tema: «días de descanso» va al calendario', CV.tema(n('que dias de descanso tengo en marzo')) === null && CV.tema(n('cuando descanso en marzo')) === null);
+t('vista-bajas: días de una baja se pueden filtrar', [...D.dias(d('2027-03-01'), d('2027-03-05'))].filter((x) => x.getDay() > 0).length === 5);
 t('tema: pregunta ajena = null', CV.tema(n('quien trabaja de noche el 15 de marzo')) === null);
 
 // ---------- Búsqueda y artículos ----------

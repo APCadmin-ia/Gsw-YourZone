@@ -59,7 +59,7 @@ export function hojaBaja(baja, refrescar, p, fechaIni = null) {
     if (p?.tipo === 'oficina') {
       const vac = O.vacaciones();
       const fin = D.deIso(b.hasta || hoy), ini2 = D.deIso(b.desde);
-      const n = fin >= ini2 ? D.dias(ini2, fin).filter((d) => vac.includes(D.iso(d))).length : 0;
+      const n = fin >= ini2 ? [...D.dias(ini2, fin)].filter((d) => vac.includes(D.iso(d))).length : 0;
       if (n) txt = `Ojo: ${n} ${n === 1 ? 'día de vacaciones coincide' : 'días de vacaciones coinciden'} con la baja; no se descontarán.`;
     }
     previo.innerHTML = esc(txt);
