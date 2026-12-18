@@ -1,9 +1,9 @@
 // Configuración general de la app
-export const VERSION = '2.0.0';
+export const VERSION = '2.0.1';
 
 // URL del script de Google (Apps Script) que guarda los usuarios en la hoja de Drive.
 // Mientras esté vacía, la app funciona igual pero no envía nada.
-export const URL_REGISTRO = '';
+export const URL_REGISTRO = 'https://script.google.com/macros/s/AKfycbxIGJf6MSIkgjElwHisPJZY3thUxn66W2biFlsPY0KACkN80mF4_Lr82qLLAmJxQ0_AMQ/exec';
 
 // Horario de oficina (perfil H. oficina): días de la semana (0 = domingo) y horas.
 export const HORARIO_OFICINA = { dias: [1, 2, 3, 4, 5], entrada: '08:00', salida: '17:00' };
