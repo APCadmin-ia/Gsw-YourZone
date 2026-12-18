@@ -48,6 +48,7 @@ const NOTAS_PERMISO = {
   hospital: 'Cuenta desde el día de la intervención, o desde el ingreso si fue urgente (salvo que ese día hayas trabajado la jornada completa). Se puede disfrutar en los 15 días siguientes mientras siga hospitalizado.',
   grave: 'Se puede disfrutar en los 15 días siguientes al hecho, mientras la persona siga en reposo domiciliario.',
 };
+const LEY = 'Ojo: el Anexo 5 remite al Estatuto de los Trabajadores cuando da más. La ley (art. 37.3) fija 5 días por accidente, enfermedad grave, hospitalización o intervención de un familiar hasta segundo grado (o de quien conviva contigo); si son más que los de arriba, se aplican los de la ley. Consulta a Recursos Humanos.';
 const FUERA = 'Si hay que desplazarse fuera de Cantabria, los permisos de familiares de primer y segundo grado se amplían 2 días más.';
 const LISTA_CAUSAS = [
   ['fallecimiento', 'fallecimiento'], ['hospcon', 'hospitalización con intervención'], ['hospsin', 'hospitalización sin intervención'],
@@ -86,7 +87,7 @@ export function permisos(s) {
   }
   const x = PERMISOS[par];
   const f = (i) => x.v[i];
-  const pie = (...notas) => '\n\n' + [...notas, FUERA, 'Es un permiso con sueldo, antigüedad y pluses. Consulta a Recursos Humanos si tienes dudas (Anexo 5, punto 7).'].join(' ');
+  const pie = (...notas) => '\n\n' + [...notas, FUERA, ...(notas.includes(NOTAS_PERMISO.fallecimiento) ? [] : [LEY]), 'Es un permiso con sueldo, antigüedad y pluses. Consulta a Recursos Humanos si tienes dudas (Anexo 5, punto 7).'].join(' ');
   if (causaMuerte) return { texto: `Por el fallecimiento de un ${x.nombre} tienes ${diasTxt(f(0))} de permiso retribuido (Anexo 5).` + pie(NOTAS_PERMISO.fallecimiento) };
   if (boda && !causaHosp) {
     return { texto: f(4) ? `Por la boda de un ${x.nombre} tienes ${diasTxt(f(4))} de permiso retribuido (Anexo 5).` : `Por la boda de un ${x.nombre} el convenio no da permiso propio (Anexo 5).` };

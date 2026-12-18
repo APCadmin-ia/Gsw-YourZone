@@ -27,6 +27,7 @@ t('permiso: mi boda = 18', /18 días/.test(txt(CV.permisos(n('cuantos dias me co
 t('permiso: hospitalización de hijo', /3/.test(txt(CV.permisos(n('mi hijo ingresado en el hospital con operacion cuantos dias')))));
 t('permiso: operan sin hospitalización = 2 días', /accidente o enfermedad grave.*2 días/.test(txt(CV.permisos(n('operan a mi padre sin hospitalizacion cuantos dias me dan')))), txt(CV.permisos(n('operan a mi padre sin hospitalizacion cuantos dias me dan'))));
 t('permiso no retribuido no es retribuido', CV.permisos(n('puedo pedir un permiso no retribuido por hospitalizacion grave de mi padre')) === null && /sin sueldo|no retribuido/.test(txt(CV.tema(n('puedo pedir un permiso no retribuido por hospitalizacion grave de mi padre')))));
+t('permiso hospital: avisa del mínimo legal', /Estatuto de los Trabajadores/.test(txt(CV.permisos(n('mi padre hospitalizado con intervencion cuantos dias de permiso me corresponden')))));
 t('permiso: pregunta ajena = null', CV.permisos(n('que turno tengo el viernes')) === null);
 
 // ---------- Temas ----------
