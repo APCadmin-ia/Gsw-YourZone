@@ -821,7 +821,7 @@ function hojaTipo() {
     if (!descargada && ok.dataset.confirmar !== 'si') { ok.dataset.confirmar = 'si'; ok.textContent = 'No has descargado la copia. Pulsa otra vez para seguir'; return; }
     // Primero se guarda el perfil nuevo; solo si sale bien se borran los datos (si algo falla, todo vuelve como estaba)
     try { C.transaccion(() => { guardarPerfil({ ...perfil(), tipo, relevo: tipo === 'relevos' ? relevo : null }); C.borrarDatosTipo(); }); }
-    catch (err) { console.error(err); toast('No se ha podido cambiar: no se ha borrado nada'); return; }
+    catch (err) { console.error(err); toast(err instanceof C.ErrorRecuperacion ? 'No se ha podido cambiar y faltan datos por recuperar: carga tu copia de Excel' : 'No se ha podido cambiar: no se ha borrado nada'); return; }
     cerrarHoja();
     empezarDeCero();
     toast(`Ahora eres ${TIPOS[tipo].nombre}`);
@@ -841,7 +841,13 @@ function hojaCargar(copia) {
   $('#c-ok', v).onclick = () => {
     const cp = copia.perfil;
     try { C.transaccion(() => { guardarPerfil({ nombre: perfil().nombre, tipo: cp.tipo, zona: cp.zona, relevo: cp.relevo, puesto: cp.puesto, historialZonas: cp.historialZonas }); C.aplicarCopia(copia); }); }
-    catch (err) { console.error(err); toast('No se han podido cargar: tus datos siguen como estaban'); return; }
+    catch (err) {
+      console.error(err);
+      if (err instanceof C.ErrorCopia) toast(err.message);
+      else if (err instanceof C.ErrorRecuperacion) toast('No se han podido cargar y faltan datos por recuperar: vuelve a cargar tu copia anterior');
+      else toast('No se han podido cargar: tus datos siguen como estaban');
+      return;
+    }
     cerrarHoja(); vibrar();
     estadoCal.relevo = null;
     pintarTodo();

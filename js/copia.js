@@ -16,14 +16,28 @@ const K_TODAS = ['gsw2.perfil', 'gsw2.notas', ...Object.values(K_DATOS).flat()];
 const MAX_BYTES = LIMITES.archivoMB * 1024 * 1024;
 const MAX_JSON = Math.floor(MAX_BYTES / 2); // caracteres de la copia oculta
 
+/** Error con un mensaje pensado para enseñarlo tal cual a la persona */
+export class ErrorCopia extends Error {}
+/** Algo falló y además no se pudo dejar todo como estaba (caso muy raro: móvil sin espacio) */
+export class ErrorRecuperacion extends Error {}
+
 /**
  * Ejecuta cambios en el perfil y sus datos como un todo: si algo falla (por ejemplo, el móvil sin espacio),
  * se deja todo exactamente como estaba y se vuelve a lanzar el error.
+ * Al restaurar, primero se quita lo nuevo (libera espacio) y después se escribe lo anterior.
  */
 export function transaccion(fn) {
   const antes = K_TODAS.map((k) => [k, localStorage.getItem(k)]);
   try { return fn(); } catch (err) {
-    for (const [k, v] of antes) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* nada más que hacer */ } }
+    let completo = true;
+    for (const [k, v] of antes) {
+      try { if (localStorage.getItem(k) !== v) localStorage.removeItem(k); } catch { completo = false; }
+    }
+    for (const [k, v] of antes) {
+      if (v === null) continue;
+      try { localStorage.setItem(k, v); } catch { completo = false; }
+    }
+    if (!completo) throw new ErrorRecuperacion('No se pudieron recuperar todos los datos', { cause: err });
     throw err;
   }
 }
@@ -150,17 +164,21 @@ export async function leerCopia(file) {
 
 /** Aplica una copia ya validada: sustituye los datos de trabajo y añade las notas que falten */
 export function aplicarCopia(copia) {
-  borrarDatosTipo();
   const d = copia.datos;
-  if (d.cambios) P.escribir('gsw2.cambios', d.cambios);
-  if (d.vacaciones) O.guardarVacaciones(d.vacaciones);
-  if (d.horasExtra) O.guardarTodasHoras(d.horasExtra);
-  if (d.jornadas) E.guardarTodas(d.jornadas);
+  // Se calcula antes de tocar nada: si las notas no caben, no se cambia ningún dato
   const actuales = P.notas();
   const ids = new Set(actuales.map((n) => n.id));
   const mismas = new Set(actuales.map((n) => n.fecha + '|' + n.texto));
   const nuevas = d.notas.filter((n) => !ids.has(n.id) && !mismas.has(n.fecha + '|' + n.texto));
-  P.escribir('gsw2.notas', [...actuales, ...nuevas]);
+  if (actuales.length + nuevas.length > LIMITES.notas) {
+    throw new ErrorCopia(`Con esta copia tendrías ${actuales.length + nuevas.length} notas y el máximo es ${LIMITES.notas}: borra algunas antes de cargarla`);
+  }
+  borrarDatosTipo();
+  if (d.cambios) P.escribir('gsw2.cambios', d.cambios);
+  if (d.vacaciones) O.guardarVacaciones(d.vacaciones);
+  if (d.horasExtra) O.guardarTodasHoras(d.horasExtra);
+  if (d.jornadas) E.guardarTodas(d.jornadas);
+  if (nuevas.length) P.escribir('gsw2.notas', [...actuales, ...nuevas]);
   return { notasNuevas: nuevas.length };
 }
 

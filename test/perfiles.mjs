@@ -138,6 +138,37 @@ try { C.transaccion(() => { localStorage.removeItem('gsw2.vacaciones'); localSto
 t('transacción restaura', fallo && localStorage.getItem('gsw2.perfil') === 'P1' && localStorage.getItem('gsw2.vacaciones') === '["2027-03-01"]');
 delete globalThis.localStorage;
 
+// Con poco espacio: primero se libera lo nuevo y después se restaura lo anterior
+{
+  const m = new Map(), CUPO = 40, uso = () => [...m].reduce((a, [k, v]) => a + k.length + v.length, 0);
+  globalThis.localStorage = { getItem: (k) => (m.has(k) ? m.get(k) : null), removeItem: (k) => m.delete(k),
+    setItem: (k, v) => { const prev = m.get(k); m.set(k, String(v)); if (uso() > CUPO) { if (prev === undefined) m.delete(k); else m.set(k, prev); throw new Error('QuotaExceeded'); } } };
+  localStorage.setItem('gsw2.perfil', 'AAAAAAAAAA'); // 22 de 40
+  let e = null;
+  try { C.transaccion(() => { localStorage.removeItem('gsw2.perfil'); localStorage.setItem('gsw2.jornadas', 'BBBBBBBBBBBBBBBBBBBB'); throw new Error('lleno'); }); } catch (x) { e = x; }
+  t('restaura con el móvil casi lleno', e?.message === 'lleno' && localStorage.getItem('gsw2.perfil') === 'AAAAAAAAAA' && localStorage.getItem('gsw2.jornadas') === null);
+  // Si ni así cabe, se avisa con un error distinto (no se dice que todo sigue igual)
+  m.clear(); localStorage.setItem('gsw2.perfil', 'AAAAAAAAAA');
+  globalThis.localStorage.setItem = () => { throw new Error('QuotaExceeded'); };
+  try { C.transaccion(() => { localStorage.removeItem('gsw2.perfil'); throw new Error('lleno'); }); } catch (x) { e = x; }
+  t('recuperación incompleta se avisa', e instanceof C.ErrorRecuperacion);
+}
+
+// Cargar una copia cuyas notas superan el máximo: se rechaza sin tocar nada
+{
+  const m = new Map();
+  globalThis.localStorage = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  localStorage.setItem('gsw2.notas', JSON.stringify([{ id: 'propia', fecha: '', texto: 'mía' }]));
+  localStorage.setItem('gsw2.vacaciones', '["2027-03-01"]');
+  let e = null;
+  try { C.transaccion(() => C.aplicarCopia(cG)); } catch (x) { e = x; }
+  t('copia con demasiadas notas se rechaza', e instanceof C.ErrorCopia && /1001/.test(e.message));
+  t('y no cambia nada', JSON.parse(localStorage.getItem('gsw2.notas')).length === 1 && localStorage.getItem('gsw2.vacaciones') === '["2027-03-01"]');
+  m.delete('gsw2.notas');
+  t('sin notas propias sí cabe', C.aplicarCopia(cG).notasNuevas === 1000);
+}
+delete globalThis.localStorage;
+
 // XML manipulado (filas sin cerrar) no bloquea la lectura
 {
   const t0 = Date.now();
