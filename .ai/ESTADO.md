@@ -7,12 +7,11 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Entorno de Codex Cloud (necesario para encargarle programación): PENDIENTE. Pedírselo al propietario en el mensaje inicial si se va a delegar programación.
 
 ## Comandos
-- Pruebas: `npm test` → 92/92 batería del agente + 74/74 perfiles (18-dic).
+- Pruebas: `npm test` → 92/92 batería del agente + 79/79 perfiles (18-dic).
 
 ## Estado actual
-- Versión 1.3 (versión para ordenador) publicada.
-- Versión 2.0.0 (perfiles Relevos / H. oficina / Eventual) en PR #8, pendiente de OK del propietario para integrar.
-  Tras integrar: el propietario debe pegar el nuevo `apps-script/Code.gs` y publicar una nueva versión de la implementación.
+- Versión 2.0.0 (perfiles Relevos / H. oficina / Eventual) PUBLICADA el 18-dic (PR #8). Empieza de cero: no migra datos de la v1.
+- Pendiente del propietario: pegar el nuevo `apps-script/Code.gs` y publicar una nueva versión de la implementación; `URL_REGISTRO` en `js/config.js` sigue vacía hasta tener la URL /exec.
 
 ## Pendiente (para más adelante)
 - Quitar el botón temporal «Reiniciar la app» de Ajustes cuando acaben las pruebas.
@@ -21,5 +20,5 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Comprobación automática de PR y revisión de seguridad periódica.
 
 ## Historial (más reciente arriba, máx. 10 líneas)
-- 2026-12-18: versión 2 (perfiles) preparada en PR #8 con revisión de Codex.
+- 2026-12-18: versión 2 (perfiles) publicada (PR #8); 3 revisiones de Codex, 6 fallos corregidos.
 - 2026-12-16: añadido protocolo de coordinación Claude + Codex.
