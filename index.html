@@ -2,9 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <!-- Política de seguridad: solo se cargan archivos de la propia app; el registro de uso va a Google Apps Script -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'self' blob:">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>GSW YourZone</title>
-  <meta name="description" content="Calendario de relevos y documentación de Global Steel Wire">
+  <meta name="description" content="Calendario de trabajo y documentación de Global Steel Wire">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,15 +17,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/app.css">
-  <script>
-    // Aplica el tema antes de pintar para evitar parpadeos
-    (function () {
-      var t = localStorage.getItem('gsw.tema') || 'auto';
-      document.documentElement.dataset.tema = t;
-      var e = { pequeno: 0.9, mediano: 1, grande: 1.12 }[localStorage.getItem('gsw.texto') || 'mediano'] || 1;
-      document.documentElement.style.setProperty('--esc', e);
-    })();
-  </script>
+  <script src="js/tema.js"></script>
 </head>
 <body>
   <div id="app">
@@ -31,6 +25,7 @@
       <img class="logo logo-claro" src="img/logo_azul.png" alt="Celsa Global Steel Wire">
       <img class="logo logo-oscuro" src="img/logo_blanco.png" alt="Celsa Global Steel Wire">
       <h1 class="topbar-titulo" id="titulo-seccion">Calendario</h1>
+      <button class="ayuda-btn" id="ayuda-btn" data-id="ayuda-btn" aria-label="Ayuda de esta sección">?</button>
     </header>
 
     <main class="viewport" id="viewport">
@@ -42,7 +37,7 @@
       </div>
     </main>
 
-    <nav class="tabbar" id="tabbar" aria-label="Secciones">
+    <nav class="tabbar" id="tabbar" aria-label="Secciones" data-id="nav">
       <button class="tab activo" data-i="0" aria-label="Calendario">
         <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><circle cx="8" cy="14" r=".9" class="relleno"/><circle cx="12" cy="14" r=".9" class="relleno"/><circle cx="16" cy="14" r=".9" class="relleno"/></svg>
         <span>Calendario</span>

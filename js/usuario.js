@@ -1,27 +1,78 @@
-// Perfil local del usuario y avisos de uso a la hoja de Google
-import { URL_REGISTRO, VERSION } from './config.js';
+// Perfil local del usuario y avisos de uso a la hoja de Google.
+// Versión 2: tres tipos de trabajador (relevos, oficina, eventual). Empieza de cero:
+// los datos de la versión 1 (pruebas) se borran la primera vez que se abre la v2.
+import { URL_REGISTRO, VERSION, LIMITES } from './config.js';
+import { TIPOS, ZONAS, esTipo, esZona } from './zonas.js';
 
-const K = 'gsw.perfil';
-const K_PING = 'gsw.ultimoPing';
-const K_COLA = 'gsw.cola';
+const K = 'gsw2.perfil';
+const K_PING = 'gsw2.ultimoPing';
+const K_COLA = 'gsw2.cola';
+const RELEVOS = ['A', 'B', 'C', 'D', 'E'];
+
+/** Borra una sola vez los datos de prueba de la versión 1 (se conservan tema, tamaño de texto y vista). */
+export function limpiarV1() {
+  if (localStorage.getItem('gsw2.iniciada')) return;
+  ['gsw.perfil', 'gsw.cambios', 'gsw.notas', 'gsw.cola', 'gsw.ultimoPing', 'gsw.seccion'].forEach((k) => localStorage.removeItem(k));
+  localStorage.setItem('gsw2.iniciada', new Date().toISOString());
+}
+
+export const limpiarTexto = (s, max = LIMITES.texto) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** Comprueba y limpia un perfil (también el que llega de un archivo). Devuelve null si no es válido. */
+export function normalizarPerfil(p) {
+  if (!p || typeof p !== 'object') return null;
+  const nombre = limpiarTexto(p.nombre, LIMITES.nombre);
+  if (!nombre || !esTipo(p.tipo) || !esZona(p.zona)) return null;
+  const relevo = p.tipo === 'relevos' ? (RELEVOS.includes(p.relevo) ? p.relevo : null) : null;
+  if (p.tipo === 'relevos' && !relevo) return null;
+  const hz = Array.isArray(p.historialZonas) ? p.historialZonas.filter((x) => x && esZona(x.zona) && /^\d{4}-\d{2}-\d{2}$/.test(x.desde)).slice(-50) : [];
+  return {
+    id: typeof p.id === 'string' && /^[\w-]{4,64}$/.test(p.id) ? p.id : null,
+    nombre, tipo: p.tipo, zona: p.zona, relevo,
+    puesto: limpiarTexto(p.puesto, LIMITES.puesto),
+    alta: typeof p.alta === 'string' ? p.alta.slice(0, 30) : null,
+    inicioTipo: typeof p.inicioTipo === 'string' ? p.inicioTipo.slice(0, 30) : null,
+    historialZonas: hz,
+  };
+}
 
 export function perfil() {
-  try { return JSON.parse(localStorage.getItem(K)) || null; } catch { return null; }
+  try { const p = JSON.parse(localStorage.getItem(K)); return normalizarPerfil(p) ? p : null; } catch { return null; }
 }
 
 function nuevoId() {
   if (crypto.randomUUID) return crypto.randomUUID();
   return 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
+const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-export function guardarPerfil({ nombre, relevo }) {
+/**
+ * Guarda el perfil. datos = { nombre, tipo, zona, relevo, puesto }.
+ * Si cambia la zona se anota en historialZonas (útil sobre todo para eventuales).
+ */
+export function guardarPerfil(datos) {
   const previo = perfil();
-  const p = { id: previo?.id || nuevoId(), nombre: nombre.trim(), relevo, alta: previo?.alta || new Date().toISOString() };
+  const tipoCambia = !previo || previo.tipo !== datos.tipo;
+  let hz = previo?.historialZonas ? [...previo.historialZonas] : [];
+  if (tipoCambia) hz = [];
+  if (Array.isArray(datos.historialZonas) && datos.historialZonas.length) hz = [...datos.historialZonas];
+  if (!hz.length || hz[hz.length - 1].zona !== datos.zona) hz.push({ zona: datos.zona, desde: hoyIso() });
+  const p = normalizarPerfil({
+    ...datos,
+    id: previo?.id || nuevoId(),
+    alta: previo?.alta || new Date().toISOString(),
+    inicioTipo: tipoCambia ? new Date().toISOString() : previo.inicioTipo,
+    historialZonas: hz,
+  });
+  if (!p) throw new Error('Perfil no válido');
   localStorage.setItem(K, JSON.stringify(p));
-  if (!previo) localStorage.setItem(K_PING, new Date().toISOString().slice(0, 10));
+  if (!previo) localStorage.setItem(K_PING, hoyIso());
   enviar(previo ? 'actualizar' : 'registro', p);
   return p;
 }
+
+export const nombreTipo = (t) => TIPOS[t]?.nombre || '';
+export { TIPOS, ZONAS };
 
 function plataforma() {
   const ua = navigator.userAgent;
@@ -30,11 +81,15 @@ function plataforma() {
   return `${so}${instalada ? ' (instalada)' : ' (navegador)'}`;
 }
 
-/** Envía un evento a la hoja. Si no hay conexión, lo guarda y lo reintenta más tarde. */
+/**
+ * Envía un evento a la hoja (solo lo mínimo: nombre, perfil, zona y fecha de uso).
+ * Si no hay conexión o aún no hay URL, lo guarda y lo reintenta más tarde.
+ */
 export function enviar(tipo, p = perfil(), extra = {}) {
-  if (!p) return; // sin URL todavía: se guarda en la cola y se envía cuando se configure
-  const cuerpo = { tipo, id: p.id, nombre: p.nombre, relevo: p.relevo, plataforma: plataforma(), version: VERSION, fecha: new Date().toISOString(), ...extra };
-  const cola = JSON.parse(localStorage.getItem(K_COLA) || '[]');
+  if (!p) return;
+  const cuerpo = { tipo, id: p.id, nombre: p.nombre, perfil: TIPOS[p.tipo]?.corto || p.tipo, zona: p.zona, plataforma: plataforma(), version: VERSION, fecha: new Date().toISOString(), ...extra };
+  let cola = [];
+  try { cola = JSON.parse(localStorage.getItem(K_COLA) || '[]'); } catch { cola = []; }
   cola.push(cuerpo);
   localStorage.setItem(K_COLA, JSON.stringify(cola.slice(-50)));
   vaciarCola();
@@ -42,7 +97,8 @@ export function enviar(tipo, p = perfil(), extra = {}) {
 
 async function vaciarCola() {
   if (!URL_REGISTRO || !navigator.onLine) return;
-  const cola = JSON.parse(localStorage.getItem(K_COLA) || '[]');
+  let cola = [];
+  try { cola = JSON.parse(localStorage.getItem(K_COLA) || '[]'); } catch { cola = []; }
   if (!cola.length) return;
   try {
     // text/plain evita la comprobación CORS previa que Apps Script no admite
@@ -55,7 +111,7 @@ async function vaciarCola() {
 export function pingDiario() {
   const p = perfil();
   if (!p) return;
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = hoyIso();
   if (localStorage.getItem(K_PING) !== hoy) {
     localStorage.setItem(K_PING, hoy);
     enviar('uso', p);
@@ -64,4 +120,4 @@ export function pingDiario() {
   }
 }
 
-window.addEventListener('online', vaciarCola);
+if (typeof window !== 'undefined') window.addEventListener('online', vaciarCola);
