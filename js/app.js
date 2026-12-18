@@ -736,8 +736,8 @@ function tarjetaPerfil(p) {
 function tarjetaDatos(p) {
   const card = h(`<div class="tarjeta" data-id="aj-datos"><h2>Mis datos</h2>
       <p class="ayuda" style="margin-top:0">Todo se guarda solo en este móvil. Descarga una copia en Excel para guardarla o para recuperarla más adelante.</p>
-      <div class="dos-botones"><button class="boton secundario pequeno" id="aj-descargar">${IC.descargar} Descargar Excel</button>
-      <label class="boton secundario pequeno subir">${IC.cargar} Cargar datos<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div></div>`);
+      <div class="dos-botones"><button class="boton secundario pequeno" id="aj-descargar">${IC.descargar} Descargar</button>
+      <label class="boton secundario pequeno subir">${IC.cargar} Cargar<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div></div>`);
   $('#aj-descargar', card).onclick = () => descargarCopia();
   $('input[type=file]', card).onchange = async (e) => {
     const file = e.target.files[0]; e.target.value = '';

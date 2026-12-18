@@ -428,7 +428,7 @@ label.etiqueta { display: block; font-size: .85rem; color: var(--texto-2); margi
 /* Calendario: cambio entre mi calendario y relevos, botones rápidos */
 .modo-cal { margin-bottom: .9rem; }
 .acciones-rapidas { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .6rem; margin: -.2rem 0 1rem; }
-.acciones-rapidas .boton { padding: .85rem .8rem; font-size: 1rem; }
+.acciones-rapidas .boton, .dos-botones .boton { padding: .85rem .8rem; font-size: 1rem; white-space: nowrap; }
 
 /* Celdas del calendario de oficina */
 .dia.of-lab { background: var(--of-lab); color: var(--texto); }

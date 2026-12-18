@@ -200,7 +200,7 @@ export function seccionDia(f, refrescar) {
 /** Botones rápidos bajo los filtros */
 export function accionesOficina(refrescar) {
   const a = h(`<div class="acciones-rapidas" data-id="of-acciones">
-    <button class="boton pequeno" data-a="vac">${IC.sol} Añadir vacaciones</button>
+    <button class="boton pequeno" data-a="vac">${IC.sol} Vacaciones</button>
     <button class="boton secundario pequeno" data-a="horas">${IC.reloj} Horas extra</button></div>`);
   a.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'vac') hojaVacaciones(refrescar); else hojaHoras(null, refrescar); };
   return a;
