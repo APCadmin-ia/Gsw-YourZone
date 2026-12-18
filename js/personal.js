@@ -4,6 +4,7 @@
 //  - Mis nóminas (archivos en IndexedDB)
 import * as D from './datos.js';
 import { LIMITES } from './config.js';
+import * as B from './bajas.js';
 
 export const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
 export const escribir = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -47,8 +48,8 @@ function factor(relevo, d) {
 }
 
 /** Resumen de un mes para un relevo: noches, festivos trabajados (sáb, dom y festivos), días trabajados y salidas */
-export function resumenMes(relevo, a, m, conCambios = true) {
-  let noches = 0, festivos = 0, trabajados = 0, salidas = 0, vacaciones = 0;
+export function resumenMes(relevo, a, m, conCambios = true, bajas = []) {
+  let noches = 0, festivos = 0, trabajados = 0, salidas = 0, vacaciones = 0, baja = 0;
   const ultimo = new Date(a, m + 1, 0).getDate();
   for (let i = 1; i <= ultimo; i++) {
     const d = new Date(a, m, i);
@@ -56,12 +57,13 @@ export function resumenMes(relevo, a, m, conCambios = true) {
     const f = conCambios ? factor(relevo, d) : 1;
     if (t === 'V') vacaciones++;
     if (!D.trabaja(t)) continue;
+    if (bajas.length && B.enBaja(d, bajas)) { baja++; continue; }
     trabajados += f;
     if (t === 'N') noches += f;
     if (D.diaPlus(d)) festivos += f;
     if (conCambios && cambio(relevo, d)?.tipo === 'salida') salidas++;
   }
-  return { noches, festivos, trabajados, salidas, vacaciones };
+  return { noches, festivos, trabajados, salidas, vacaciones, baja };
 }
 export function salidasMes(relevo, a, m) {
   return Object.entries(cambios()).filter(([k, c]) => c.relevo === relevo && c.tipo === 'salida' && k.startsWith(`${a}-${String(m + 1).padStart(2, '0')}`)).length;

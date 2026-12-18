@@ -7,6 +7,9 @@ import * as C from './copia.js';
 import * as R from './recorrido.js';
 import * as P from './personal.js';
 import * as VO from './vista-oficina.js';
+import * as B from './bajas.js';
+import * as VB from './vista-bajas.js';
+import * as CV from './convenio.js';
 import * as O from './oficina.js';
 import * as E from './eventual.js';
 import * as AP from './agente-personal.js';
@@ -145,11 +148,12 @@ function pintarCalendario() {
 }
 
 function stats(r, a, m, mio) {
-  const s = P.resumenMes(r, a, m, mio);
+  const s = P.resumenMes(r, a, m, mio, mio ? B.bajas() : []);
   const n = P.fmtNum;
   return `<div class="stats">
     <span class="stat"><i>${IC.luna}</i><b>${n(s.noches)}</b> noches</span>
     <span class="stat"><i>${IC.estrella}</i><b>${n(s.festivos)}</b> festivos</span>
+    ${mio && s.baja ? `<span class="stat"><i>${IC.baja}</i><b>${s.baja}</b> de baja</span>` : ''}
     ${mio ? `<span class="stat ${s.salidas >= P.MAX_SALIDAS ? 'lleno' : ''}"><i>${IC.salida}</i><b>${s.salidas}/${P.MAX_SALIDAS}</b> salidas</span>` : `<span class="stat"><i>${IC.maletin}</i><b>${n(s.trabajados)}</b> días</span>`}
   </div>`;
 }
@@ -197,8 +201,9 @@ function pintarMeses() {
           const f = new Date(a, m, d), k = D.iso(f);
           const c = esMio ? P.cambio(r, f) : null;
           const t = esMio ? P.turnoReal(r, f) : D.turno(r, f);
-          const marca = c ? `<span class="marca m-${c.tipo}">${c.tipo === 'libre' ? 'DL' : c.tipo === 'cambio' ? '⇄' : '½'}</span>` : '';
-          celdas += `<button class="dia turno ${t}${marcarFest && D.festivo(f) ? ' festivo' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}${conNota.has(k) ? ' con-nota' : ''}${c ? ' cambiado' : ''}" style="--i:${d}" data-f="${k}" data-r="${r}"><span class="num">${d}</span><span class="letra">${t === 'L' ? '' : t}</span>${marca}</button>`;
+          const baja = esMio && D.trabaja(D.turno(r, f)) && B.enBaja(f);
+          const marca = baja ? '<span class="marca m-baja">B</span>' : c ? `<span class="marca m-${c.tipo}">${c.tipo === 'libre' ? 'DL' : c.tipo === 'cambio' ? '⇄' : '½'}</span>` : '';
+          celdas += `<button class="dia turno ${t}${marcarFest && D.festivo(f) ? ' festivo' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}${conNota.has(k) ? ' con-nota' : ''}${c ? ' cambiado' : ''}${baja ? ' en-baja' : ''}" style="--i:${d}" data-f="${k}" data-r="${r}"><span class="num">${d}</span><span class="letra">${t === 'L' ? '' : t}</span>${marca}</button>`;
         }
         bloque.append(h(`<div class="relevo-mes${esMio ? ' mio' : ''}"${esMio ? ' data-id="rel-mes"' : ''}><div class="rm-cab"><span class="badge-relevo">${r}</span><span class="rm-nombre">Relevo ${r}${esMio ? '<small>Tu relevo</small>' : ''}</span></div>
           ${stats(r, a, m, esMio)}
@@ -215,7 +220,7 @@ function pintarMeses() {
           <div><div class="pildoras">${rels.map((r) => {
             const c = r === mio ? P.cambio(r, f) : null;
             const t = r === mio ? P.turnoReal(r, f) : D.turno(r, f);
-            return `<span class="pildora turno ${t}">${rels.length > 1 ? r + ' · ' : ''}${D.NOMBRE_TURNO[t]}${c ? ' · ' + P.TIPOS_CAMBIO[c.tipo].corto : ''}</span>`;
+            return `<span class="pildora turno ${t}">${rels.length > 1 ? r + ' · ' : ''}${D.NOMBRE_TURNO[t]}${c ? ' · ' + P.TIPOS_CAMBIO[c.tipo].corto : ''}${r === mio && D.trabaja(D.turno(r, f)) && B.enBaja(f) ? ' · De baja' : ''}</span>`;
           }).join('')}</div>
           ${fest && marcarFest ? `<span class="tag-festivo">${D.TIPO_FESTIVO[fest]}</span>` : ''}
           ${P.notasDia(f).map((n) => `<span class="tag-nota">${esc(n.texto.split('\n')[0])}</span>`).join('')}</div></div>`));
@@ -235,8 +240,8 @@ function pintarExtrasCal() {
   const abiertos = new Set([...cont.querySelectorAll('details[open]')].map((x) => x.id));
   cont.innerHTML = '';
   const p = perfil();
-  if (p?.tipo === 'relevos') cont.append(panelDiasLibres(p.relevo));
-  if (p?.tipo === 'oficina') cont.append(...VO.panelesOficina(refrescarCal));
+  if (p?.tipo === 'relevos') cont.append(panelDiasLibres(p.relevo), VB.panelBajas(refrescarCal, p));
+  if (p?.tipo === 'oficina') cont.append(...VO.panelesOficina(refrescarCal), VB.panelBajas(refrescarCal, p));
   if (p?.tipo === 'eventual') cont.append(...VE.panelesEventual(refrescarCal));
   cont.append(panelNotas());
   abiertos.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
@@ -251,7 +256,7 @@ function panelDiasLibres(r) {
     <summary><span class="ico">${IC.libre}</span><span><b>Mis días libres</b><small>Te quedan <strong>${P.fmtNum(x.quedan)}</strong> de ${P.fmtNum(x.total)} · ${anio}</small></span>${ICO.flecha}</summary>
     <div class="grupo-cuerpo">
       <div class="progreso"><span style="width:${pct}%"></span></div>
-      <p class="ayuda">Días libres por exceso de jornada del relevo ${r}. Para marcar un día libre, una salida o un cambio de turno, toca ese día en el calendario.</p>
+      <p class="ayuda">Días libres por exceso de jornada del relevo ${r}. Convenio, art. 34: se programan antes del 1 de noviembre; se piden con 7 días laborables de antelación y solo se puede coger 1 en diciembre. Para marcar un día libre, una salida o un cambio de turno, toca ese día en el calendario.</p>
       <div class="lista-cambios">${todos.length ? todos.map(([k, c]) => {
         const f = D.deIso(k);
         return `<div class="cambio-item"><span class="ci-ico m-${c.tipo}">${IC[c.tipo === 'salida' ? 'salida' : c.tipo]}</span>
@@ -352,6 +357,7 @@ function detalleDia(f) {
     }).join('')}</div></div>`);
 
   if (p?.tipo === 'oficina') $('.sub', cont).after(VO.seccionDia(f, refrescarCal));
+  if (p?.tipo === 'oficina') $('[data-id="dia-mio"]', cont).after(VB.seccionBajaDia(f, refrescarCal, p));
   if (p?.tipo === 'eventual') $('.sub', cont).after(VE.seccionDia(f, refrescarCal, p));
   if (mio && oficial) {
     const caja = h(`<div class="mis-cambios"><div class="seccion-titulo">Mis cambios este día</div>
@@ -360,9 +366,11 @@ function detalleDia(f) {
       <div class="form-cambio" hidden>
         <div class="seccion-titulo">Nuevo turno</div>
         <div class="selector-turno">${['M', 'T', 'N', 'L'].map((t) => `<button data-n="${t}" class="turno ${t}${(c?.turno || '') === t ? ' on' : ''}">${D.NOMBRE_TURNO[t]}</button>`).join('')}</div>
+        <p class="aviso-norma">Convenio, art. 31: el cambio de turno entre compañeros necesita la conformidad por escrito de ambos y del mando. El sueldo lo cobra el titular del turno y los pluses (nocturnidad, sábados, domingos y festivos) quien lo trabaja.</p>
         <input class="campo" id="cambio-nota" maxlength="${LIMITES.texto}" placeholder="Nota (opcional), p. ej.: con José" value="${esc(c?.nota || '')}">
         <button class="boton" id="cambio-ok">Guardar cambio</button></div></div>`);
     cont.append(caja);
+    if (D.trabaja(oficial)) cont.append(VB.seccionBajaDia(f, refrescarCal, p));
     const rehacer = (msg) => { vibrar(); cerrarHoja(); toast(msg); pintarMeses(); pintarExtrasCal(); };
     $('[data-q]', caja)?.addEventListener('click', () => { P.guardarCambio(mio, f, null); rehacer('Cambio quitado'); });
     $('.opciones-cambio', caja).onclick = (e) => {
@@ -445,7 +453,7 @@ function burbujaBot(r, animar = true) {
 }
 const sugerencias = () => AP.SUGERENCIAS_PERFIL[perfil()?.tipo] || SUGERENCIAS;
 /** Datos del móvil que el agente necesita para responder sobre la persona */
-const datosAgente = () => ({ cambios: P.cambios(), vacaciones: O.vacaciones(), horas: O.horasExtra(), jornadas: E.jornadas() });
+const datosAgente = () => ({ cambios: P.cambios(), vacaciones: O.vacaciones(), horas: O.horasExtra(), jornadas: E.jornadas(), bajas: B.bajas() });
 
 function preguntar(q) {
   const chat = $('#chat');
@@ -453,11 +461,15 @@ function preguntar(q) {
   const esc2 = h('<div class="burbuja bot"><span class="escribiendo"><i></i><i></i><i></i></span></div>');
   chat.append(esc2);
   $('#panel-agente').scrollTo({ top: 1e6, behavior: 'smooth' });
-  setTimeout(() => {
-    esc2.remove();
-    let r;
+  setTimeout(async () => {
+    let r = null;
     const p = perfil();
-    try { r = AP.responderPersonal(q, p, datosAgente()) || responder(q, p) || AP.ayudaFinal(q, p); } catch (err) { console.error(err); r = null; }
+    try {
+      const s = CV.sinTildes(q);
+      if (/ (articulo|art) \d/.test(` ${s} `)) r = await CV.buscar(q, { forzar: true });
+      else r = CV.permisos(s) || AP.responderPersonal(q, p, datosAgente()) || CV.tema(s) || responder(q, p) || AP.ayudaFinal(q, p) || await CV.buscar(q, { forzar: CV.pideConvenio(s) });
+    } catch (err) { console.error(err); r = null; }
+    esc2.remove();
     if (!r) {
       enviar('pregunta_no_entendida', p, { texto: String(q).slice(0, LIMITES.texto) });
       r = { texto: `No he entendido bien la pregunta. ${AP.textoAyuda(p)} Prueba con alguna de estas:`, sugerencias: sugerencias().slice(0, 5) };
@@ -718,6 +730,7 @@ function tarjetaPerfil(p) {
       ${p?.tipo === 'relevos' ? fila('Relevo', p.relevo ? 'Relevo ' + p.relevo : '') : ''}
       ${fila('Zona' + (hz.length > 1 ? ` · desde el ${D.fechaCorta(D.deIso(hz[hz.length - 1].desde))}` : ''), p?.zona)}
       ${fila('Puesto', p?.puesto || 'Sin indicar')}
+      ${p?.tipo === 'oficina' ? fila('Horario de oficina', (p.horario ? O.HORARIOS_NOMBRE[p.horario] : 'Según tu zona (' + O.HORARIOS_NOMBRE[O.grupoHorario(p)] + ')'), '<button class="chip" id="editar-horario">Cambiar</button>') : ''}
       <details class="cambio-puesto" data-id="aj-cambio">
         <summary><span><b>Cambio de puesto</b><small>Relevo, puesto, zona o tipo de trabajador</small></span>${ICO.flecha}</summary>
         <div class="opciones-lista">
@@ -726,6 +739,7 @@ function tarjetaPerfil(p) {
           <button class="fila-boton" data-a="tipo">${IC.usuario}<span class="fila-texto"><b>Cambiar tipo de trabajador</b><small>Relevos, horario de oficina o eventual. Empiezas de cero</small></span></button>
         </div></details></div>`);
   $('#editar-nombre', card).onclick = hojaNombre;
+  if ($('#editar-horario', card)) $('#editar-horario', card).onclick = hojaHorario;
   $('.opciones-lista', card).onclick = (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     ({ relevo: hojaRelevo, zona: hojaZona, tipo: hojaTipo })[b.dataset.a]();
@@ -759,6 +773,19 @@ function hojaNombre() {
     const n = $('#n-nombre', v).value.trim();
     if (n.split(/\s+/).length < 2) { toast('Escribe nombre y apellidos'); return; }
     guardarPerfil({ ...perfil(), nombre: n }); cerrarHoja(); pintarAjustes(); pintarAgente(); toast('Nombre guardado');
+  };
+  abrirHoja(v);
+}
+
+function hojaHorario() {
+  const p = perfil();
+  const op = [['', 'Automático según tu zona', `Zona «${p.zona}»: ${O.HORARIOS_NOMBRE[O.grupoHorario({ ...p, horario: null })]}`], ['fabrica', O.HORARIOS_NOMBRE.fabrica, 'Partida de 8:00 a 13:30 y de 14:30 a 17:00'], ['generales', O.HORARIOS_NOMBRE.generales, 'Partida de 8:00 a 13:30 y de 15:30 a 18:00']];
+  const v = h(`<div class="form-hoja"><h3>Horario de oficina</h3><div class="sub">Con verano y agosto automáticos (convenio, art. 29). Es informativo: si tu horario real es otro, consulta con tu responsable.</div>
+    <div class="opciones-lista">${op.map(([k, n, d]) => `<button class="fila-boton${(p.horario || '') === k ? ' on' : ''}" data-k="${k}"><span class="fila-texto"><b>${esc(n)}</b><small>${esc(d)}</small></span></button>`).join('')}</div></div>`);
+  v.onclick = (e) => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    guardarPerfil({ ...perfil(), horario: b.dataset.k || null });
+    cerrarHoja(); vibrar(); toast('Horario guardado'); pintarAjustes(); pintarCalendario();
   };
   abrirHoja(v);
 }
@@ -840,7 +867,7 @@ function hojaCargar(copia) {
   $('#c-no', v).onclick = cerrarHoja;
   $('#c-ok', v).onclick = () => {
     const cp = copia.perfil;
-    try { C.transaccion(() => { guardarPerfil({ nombre: perfil().nombre, tipo: cp.tipo, zona: cp.zona, relevo: cp.relevo, puesto: cp.puesto, historialZonas: cp.historialZonas }); C.aplicarCopia(copia); }); }
+    try { C.transaccion(() => { guardarPerfil({ nombre: perfil().nombre, tipo: cp.tipo, zona: cp.zona, relevo: cp.relevo, puesto: cp.puesto, horario: cp.horario || null, historialZonas: cp.historialZonas }); C.aplicarCopia(copia); }); }
     catch (err) {
       console.error(err);
       if (err instanceof C.ErrorCopia) toast(err.message);

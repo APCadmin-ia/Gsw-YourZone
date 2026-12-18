@@ -2,6 +2,8 @@
 import * as D from './datos.js';
 import * as O from './oficina.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1 } from './ui.js';
+import { perfil } from './usuario.js';
+import * as B from './bajas.js';
 import { HORAS_EXTRA, VACACIONES_OFICINA, LIMITES } from './config.js';
 
 const anioActual = () => (D.ANIOS.includes(D.hoy().getFullYear()) ? D.hoy().getFullYear() : D.ANIOS[0]);
@@ -11,8 +13,10 @@ const num = (n) => String(n).replace('.', ',');
 const textoComputo = () => (VACACIONES_OFICINA.computo === 'naturales' ? 'naturales' : 'laborables');
 
 function estadoDia(d, vac, horas) {
+  const baja = B.enBaja(d);
+  if (baja && O.laborable(d)) return { clase: 'of-lab en-baja', letra: '', texto: 'De baja', baja: true };
   if (vac.includes(D.iso(d))) return { clase: 'turno V', letra: 'V', texto: 'Vacaciones' };
-  if (O.laborable(d)) return { clase: 'of-lab', letra: '', texto: `Laborable · ${O.horarioTexto()}` };
+  if (O.laborable(d)) return { clase: 'of-lab', letra: '', texto: `Laborable · ${O.horarioDia(d, perfil()).texto}` };
   return { clase: 'turno L', letra: '', texto: D.festivo(d) ? D.TIPO_FESTIVO[D.festivo(d)] : 'Fin de semana' };
 }
 
@@ -21,6 +25,7 @@ function statsOficina(a, m) {
   return `<div class="stats" data-id="of-stats">
     <span class="stat"><i class="i-lab">${IC.maletin}</i><b>${s.trabajo}</b> laborables</span>
     <span class="stat"><i class="i-vac">${IC.sol}</i><b>${s.vacaciones}</b> vacaciones</span>
+    ${s.baja ? `<span class="stat"><i class="i-baja">${IC.baja}</i><b>${s.baja}</b> de baja</span>` : ''}
     <span class="stat"><i class="i-hor">${IC.reloj}</i><b>${num(s.horas)}</b> h extra</span></div>`;
 }
 
@@ -28,7 +33,7 @@ function statsOficina(a, m) {
 export function pintarMiCalendario(cont, meses, vista, marcarFest, conNota) {
   const hoyD = D.hoy();
   const vac = O.vacaciones(), horas = O.horasExtra();
-  cont.append(h(`<div class="leyenda"><span><i class="of-lab"></i>Laborable ${O.horarioTexto()}</span><span><i class="turno V"></i>Vacaciones</span><span><i class="L"></i>Libre</span>${marcarFest ? '<span><i class="F"></i>Festivo</span>' : ''}<span><i class="Hx">+h</i>Horas extra</span><span><i class="Nt"></i>Nota</span></div>`));
+  cont.append(h(`<div class="leyenda"><span><i class="of-lab"></i>Laborable</span><span><i class="turno V"></i>Vacaciones</span><span><i class="L"></i>Libre</span>${marcarFest ? '<span><i class="F"></i>Festivo</span>' : ''}<span><i class="of-lab en-baja"></i>Baja</span><span><i class="Hx">+h</i>Horas extra</span><span><i class="Nt"></i>Nota</span></div>`));
   for (const { a, m } of meses) {
     const bloque = h(`<section class="mes" data-k="${a}-${m}"><div class="mes-cab"><h3>${cap1(D.MESES[m])} <span>${a}</span></h3></div></section>`);
     const ultimo = new Date(a, m + 1, 0).getDate();
@@ -40,7 +45,7 @@ export function pintarMiCalendario(cont, meses, vista, marcarFest, conNota) {
         const f = new Date(a, m, d), k = D.iso(f), e = estadoDia(f, vac, horas), hx = horas[k];
         celdas += `<button class="dia ${e.clase}${marcarFest && D.festivo(f) ? ' festivo' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}${conNota.has(k) ? ' con-nota' : ''}" style="--i:${d}" data-f="${k}"><span class="num">${d}</span><span class="letra">${e.letra}</span>${hx ? `<span class="marca m-horas">+${num(hx.horas)}</span>` : ''}</button>`;
       }
-      bloque.append(h(`<div class="relevo-mes mio" data-id="of-mes"><div class="rm-cab"><span class="badge-relevo">${IC.usuario}</span><span class="rm-nombre">Mi calendario<small>8 a 17</small></span></div>
+      bloque.append(h(`<div class="relevo-mes mio" data-id="of-mes"><div class="rm-cab"><span class="badge-relevo">${IC.usuario}</span><span class="rm-nombre">Mi calendario<small>${esc(O.horarioResumen(perfil()))}</small></span></div>
         ${statsOficina(a, m)}
         <div class="dias-semana">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((x) => `<div>${x}</div>`).join('')}</div>
         <div class="rejilla">${celdas}</div></div>`));
@@ -150,6 +155,7 @@ export function hojaHoras(f, refrescar) {
     <label><span class="etiqueta-mini">Día</span><input type="date" class="campo" id="h-fecha" min="${minFecha()}" max="${maxFecha()}" value="${f ? D.iso(f) : D.iso(D.hoy() > D.rango().hasta || D.hoy() < D.rango().desde ? D.rango().desde : D.hoy())}"></label>
     <div class="paso-horas" data-id="of-paso"><button class="icono-btn" data-d="-1" aria-label="Menos">−</button><output id="h-valor"></output><button class="icono-btn" data-d="1" aria-label="Más">${IC.mas}</button></div>
     <input class="campo" id="h-nota" maxlength="${LIMITES.texto}" placeholder="Nota (opcional), p. ej.: avería en línea 2" value="${esc(actual?.nota || '')}">
+    <p class="aviso-norma">Es un apunte personal: no sustituye al registro de la empresa. Según el convenio (art. 23) las horas extra se pagan con un 75 % de recargo, o se pueden compensar con descanso (1 hora extra = 2 horas de descanso) dentro de los 4 meses siguientes.</p>
     <button class="boton" id="h-ok">Guardar</button>
     ${actual ? `<button class="boton secundario" id="h-quitar">${IC.basura} Quitar horas de este día</button>` : ''}</div>`);
   const valor = $('#h-valor', v);
@@ -185,7 +191,8 @@ export function seccionDia(f, refrescar) {
         : O.cuentaVacacion(f) ? `<button class="opcion" data-a="vac"><span class="ci-ico m-vac">${IC.sol}</span><b>Vacaciones</b><small>Gasta 1 día de ${VACACIONES_OFICINA.dias}</small></button>`
         : `<button class="opcion" disabled><span class="ci-ico">${IC.sol}</span><b>Vacaciones</b><small>Este día ya es libre</small></button>`}
       <button class="opcion" data-a="horas"><span class="ci-ico m-horas">${IC.reloj}</span><b>${hx ? 'Cambiar horas extra' : 'Horas extra'}</b><small>${hx ? esc(O.fmtHoras(hx.horas)) : 'Apunta las horas de más'}</small></button>
-    </div></div>`);
+    </div>
+    ${e.clase.startsWith('of-lab') && !e.baja ? `<p class="aviso-norma">${esc(O.horarioDia(f, perfil()).nota)}</p>` : ''}</div>`);
   caja.onclick = (ev) => {
     const b = ev.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'horas') { hojaHoras(f, refrescar); return; }

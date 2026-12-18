@@ -1,10 +1,11 @@
-// Perfil H. oficina: horario L-V de 8 a 17, vacaciones elegidas por la persona y horas extra.
+// Perfil H. oficina: horario L-V (según zona y época del año), vacaciones elegidas por la persona y horas extra.
 // Todo se guarda SOLO en este móvil.
 //   gsw2.vacaciones = ["2027-03-01", ...]                      (días de vacaciones elegidos)
 //   gsw2.horasExtra = { "2027-03-04": { horas: 2.5, nota: "" } }
 import * as D from './datos.js';
 import { leer, escribir } from './personal.js';
-import { HORARIO_OFICINA, VACACIONES_OFICINA, HORAS_EXTRA, LIMITES } from './config.js';
+import { HORARIO_OFICINA, HORARIOS_OFICINA, VACACIONES_OFICINA, HORAS_EXTRA, LIMITES } from './config.js';
+import * as B from './bajas.js';
 
 const K_VAC = 'gsw2.vacaciones';
 const K_HORAS = 'gsw2.horasExtra';
@@ -15,7 +16,43 @@ const fechaValida = (k) => typeof k === 'string' && FECHA.test(k) && D.iso(D.deI
 export const laborable = (d) => HORARIO_OFICINA.dias.includes(d.getDay()) && !D.festivo(d);
 /** ¿Gasta un día de vacaciones? Depende de la regla de config (laborables o naturales) */
 export const cuentaVacacion = (d) => (VACACIONES_OFICINA.computo === 'naturales' ? true : laborable(d));
-export const horarioTexto = () => `${HORARIO_OFICINA.entrada} a ${HORARIO_OFICINA.salida}`;
+
+// ================= Horario según zona y época =================
+export const HORARIOS_NOMBRE = { fabrica: 'Fábrica', generales: 'Oficinas generales' };
+export const GRUPOS_HORARIO = Object.keys(HORARIOS_OFICINA);
+/** Horario que le toca a la persona: el que eligió en Ajustes o, si no, el de su zona (Oficinas = generales) */
+export const grupoHorario = (p) => (p?.horario && HORARIOS_OFICINA[p.horario] ? p.horario : p?.zona === 'Oficinas' ? 'generales' : 'fabrica');
+const hm = (t) => t.replace(/^0/, '');
+const tramo = (a, b) => `${hm(a)} a ${hm(b)}`;
+const enRango = (d, desde, hasta) => { const x = (d.getMonth() + 1) * 100 + d.getDate(); return x >= desde[0] * 100 + desde[1] && x <= hasta[0] * 100 + hasta[1]; };
+const NOTA_FLEX = 'Puedes entrar entre las 8:00 y las 9:00 si cumples 8 horas; las que falten se recuperan en los 7 días siguientes.';
+
+/** Horario de un día laborable: { grupo, tipo: 'partida'|'continua', texto, nota } */
+export function horarioDia(d, p) {
+  const g = grupoHorario(p), H = HORARIOS_OFICINA[g];
+  const viernes = d.getDay() === 5;
+  const mes = d.getMonth() + 1;
+  let tipo = 'partida', texto, nota = NOTA_FLEX;
+  if (g === 'generales' && mes === 8) { tipo = 'continua'; texto = tramo(...H.agosto); }
+  else if (H.verano && enRango(d, H.verano.desde, H.verano.hasta)) {
+    tipo = 'continua';
+    texto = viernes && H.verano.viernes ? tramo(...H.verano.viernes) : tramo(...H.verano.continua);
+    if (g === 'generales' && viernes && mes >= 6 && mes <= 9) nota += ' De junio a septiembre, si lo acuerdas con tu responsable, los viernes puedes hacer de 8:00 a 15:00 con cargo al exceso de jornada.';
+  } else {
+    texto = H.partida.map(([a, b]) => tramo(a, b)).join(' y de ');
+    if (g === 'fabrica' && viernes) nota += ' Los viernes también puedes hacer jornada continua de 8:00 a 14:00 con cargo al exceso de jornada.';
+    if (g === 'generales' && viernes && mes === 9) nota += ' En septiembre, si lo acuerdas con tu responsable, los viernes puedes hacer de 8:00 a 15:00 con cargo al exceso de jornada.';
+  }
+  return { grupo: g, tipo, texto, nota, nombre: H.nombre };
+}
+/** Frase para el agente y el detalle del día: «de 8:00 a 13:30 y de 14:30 a 17:00» */
+export const horarioFrase = (d, p) => `de ${horarioDia(d, p).texto}`;
+/** Horario general de la persona, sin fecha (resumen) */
+export function horarioResumen(p) {
+  const H = HORARIOS_OFICINA[grupoHorario(p)];
+  return `${H.partida.map(([a, b]) => tramo(a, b)).join(' y de ')}`;
+}
+export const horarioTexto = (p) => horarioResumen(p);
 
 // ================= Vacaciones =================
 export function limpiarVacaciones(lista) {
@@ -26,11 +63,13 @@ export const vacaciones = () => limpiarVacaciones(leer(K_VAC, []));
 export const guardarVacaciones = (lista) => escribir(K_VAC, limpiarVacaciones(lista));
 export const esVacacion = (d, lista = vacaciones()) => lista.includes(D.iso(d));
 
-export function resumenVacaciones(anio, lista = vacaciones()) {
+export function resumenVacaciones(anio, lista = vacaciones(), bajas = B.bajas()) {
   const dias = lista.filter((k) => k.startsWith(anio + '-')).map(D.deIso);
-  const usados = dias.filter(cuentaVacacion).length;
+  // Un día de vacaciones que coincide con una baja no gasta vacaciones (art. 33: se disfrutan en otra fecha)
+  const enBaja = dias.filter((d) => cuentaVacacion(d) && B.enBaja(d, bajas));
+  const usados = dias.filter(cuentaVacacion).length - enBaja.length;
   const total = VACACIONES_OFICINA.dias;
-  return { total, usados, quedan: Math.max(0, total - usados), dias, bloques: bloquesVacaciones(dias), computo: VACACIONES_OFICINA.computo };
+  return { total, usados, quedan: Math.max(0, total - usados), dias, bloques: bloquesVacaciones(dias), computo: VACACIONES_OFICINA.computo, enBaja: enBaja.length };
 }
 
 /** Agrupa días de vacaciones en periodos: los fines de semana y festivos intermedios no rompen el periodo */
@@ -108,14 +147,16 @@ export function horasPeriodo(anio, m = null, t = horasExtra()) {
 export const fmtHoras = (h) => `${String(h).replace('.', ',')} ${h === 1 ? 'hora' : 'horas'}`;
 
 /** Días laborables de un mes (para el resumen del calendario) */
-export function resumenMesOficina(a, m, vac = vacaciones(), t = horasExtra()) {
-  let laborables = 0, trabajo = 0, vacacionesMes = 0;
+export function resumenMesOficina(a, m, vac = vacaciones(), t = horasExtra(), bajas = B.bajas()) {
+  let laborables = 0, trabajo = 0, vacacionesMes = 0, baja = 0;
   const ultimo = new Date(a, m + 1, 0).getDate();
   for (let i = 1; i <= ultimo; i++) {
     const d = new Date(a, m, i);
     if (!laborable(d)) continue;
     laborables++;
-    if (vac.includes(D.iso(d))) vacacionesMes++; else trabajo++;
+    if (B.enBaja(d, bajas)) baja++;
+    else if (vac.includes(D.iso(d))) vacacionesMes++;
+    else trabajo++;
   }
-  return { laborables, trabajo, vacaciones: vacacionesMes, horas: horasPeriodo(a, m, t).total };
+  return { laborables, trabajo, vacaciones: vacacionesMes, baja, horas: horasPeriodo(a, m, t).total };
 }

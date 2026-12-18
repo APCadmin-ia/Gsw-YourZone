@@ -1,17 +1,35 @@
 // Configuración general de la app
-export const VERSION = '2.0.2';
+export const VERSION = '2.1.0';
 
 // URL del script de Google (Apps Script) que guarda los usuarios en la hoja de Drive.
 // Mientras esté vacía, la app funciona igual pero no envía nada.
 export const URL_REGISTRO = 'https://script.google.com/macros/s/AKfycbxIGJf6MSIkgjElwHisPJZY3thUxn66W2biFlsPY0KACkN80mF4_Lr82qLLAmJxQ0_AMQ/exec';
 
 // Horario de oficina (perfil H. oficina): días de la semana (0 = domingo) y horas.
-export const HORARIO_OFICINA = { dias: [1, 2, 3, 4, 5], entrada: '08:00', salida: '17:00' };
+export const HORARIO_OFICINA = { dias: [1, 2, 3, 4, 5] };
+
+// Horarios del perfil H. oficina según el convenio (art. 29). Se eligen por zona (Oficinas = generales; el resto = fábrica)
+// y se pueden cambiar en Ajustes. mes: 1-12. Si cambia el convenio, se cambia solo este bloque.
+export const HORARIOS_OFICINA = {
+  fabrica: {
+    nombre: 'Fábrica (jornada partida)',
+    partida: [['08:00', '13:30'], ['14:30', '17:00']],
+    // Del 15 de mayo al 30 de septiembre: continua de 8 a 16 y los viernes de 8 a 14
+    verano: { desde: [5, 15], hasta: [9, 30], continua: ['08:00', '16:00'], viernes: ['08:00', '14:00'] },
+  },
+  generales: {
+    nombre: 'Oficinas generales',
+    partida: [['08:00', '13:30'], ['15:30', '18:00']],
+    // Del 15 de junio al 31 de julio: continua de 8 a 16. En agosto: de 8 a 15.
+    verano: { desde: [6, 15], hasta: [7, 31], continua: ['08:00', '16:00'] },
+    agosto: ['08:00', '15:00'],
+  },
+};
 
 // Vacaciones del perfil H. oficina, por año natural.
 // computo: 'laborables' (solo cuentan lunes a viernes que no son festivo) o 'naturales' (cuentan todos los días).
 // Pendiente de confirmar con el convenio colectivo: si cambia, basta con tocar esta línea.
-export const VACACIONES_OFICINA = { dias: 30, computo: 'laborables' };
+export const VACACIONES_OFICINA = { dias: 25, computo: 'laborables' };
 
 // Horas extra (perfil H. oficina): paso de media hora y máximo por día.
 export const HORAS_EXTRA = { paso: 0.5, maxDia: 16 };
