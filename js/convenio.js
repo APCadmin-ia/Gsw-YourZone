@@ -57,6 +57,7 @@ const diasTxt = (v) => (v === '0' ? 'no hay permiso' : v === '1' ? '1 día' : /^
 
 export function permisos(s) {
   s = ` ${s.trim()} `;
+  if (has(s, / (no retribuid\w*|sin sueldo|sin retribuir|sin retribucion|licencia sin sueldo) /)) return null; // lo explica el tema de permisos no retribuidos (art. 37)
   const causaMuerte = has(s, / (fallece|fallecio|fallecimiento|muere|murio|muerte|defuncion|entierro|funeral|falleciera) /);
   const sinHosp = has(s, / sin (hospitalizacion|hospitalizar|ingreso|ingresar|ingresado|ingresada|hospital) /);
   const causaHosp = !sinHosp && has(s, / (hospital|hospitalizado|hospitalizada|hospitalizacion|ingreso|ingresado|ingresada|ingresan|ingresa|ingresar) /);
