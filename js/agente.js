@@ -11,7 +11,8 @@ const VOCAB = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'd
 
 // Palabras corrientes que NO se deben "corregir" (p. ej. "entro" no es "enero")
 const NO_CORREGIR = ['entro', 'entra', 'entras', 'entrar', 'entre', 'salgo', 'sale', 'hora', 'horas', 'mismo', 'misma', 'otro', 'otra', 'otros',
-  'nada', 'sobre', 'nunca', 'mucho', 'tienes', 'tiene', 'puedo', 'puedes', 'algun', 'alguna', 'semanal', 'mesa', 'noto', 'nota', 'tardo'];
+  'nada', 'sobre', 'nunca', 'mucho', 'tienes', 'tiene', 'puedo', 'puedes', 'algun', 'alguna', 'semanal', 'mesa', 'noto', 'nota', 'tardo',
+  'trabajado', 'trabajados', 'trabajada', 'trabajadas', 'pendiente', 'pendientes', 'apuntado', 'apuntados', 'extra', 'extras', 'llevo', 'hecho', 'notas', 'zona', 'zonas', 'tema', 'copia', 'pongo', 'apunto', 'marco'];
 
 function lev(a, b) {
   if (Math.abs(a.length - b.length) > 2) return 9;
@@ -337,7 +338,7 @@ export function responder(textoOriginal, perfil, ref = D.hoy()) {
   let rels = extraerRelevos(textoOriginal, s);
   const t = extraerTurno(s);
   const mio = perfil?.relevo;
-  const yoMencionado = has(s, / (mi relevo|yo|tengo|me toca|trabajo|libro|mis|mi|hago|estoy|libramos|coincido|coincidimos|nosotros) /);
+  const yoMencionado = has(s, / (mi relevo|yo|tengo|me toca|trabajo|trabajado|libro|mis|mi|hago|estoy|libramos|coincido|coincidimos|nosotros) /);
   const coincidir = has(s, / (coincid\w*|juntos|a la vez|en comun|mismo dia|mismos dias|libramos) /);
   if (coincidir && mio && (yoMencionado || rels.length < 2) && !rels.includes(mio)) rels = [mio, ...rels].sort();
   const propio = rels.length === 0 || (rels.length === 1 && rels[0] === mio && !extraerRelevos(textoOriginal, s).length);

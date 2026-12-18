@@ -1,0 +1,63 @@
+// Textos de la ayuda guiada («?») de cada sección.
+// Clave: sección o sección-tipo (calendario-relevos, calendario-oficina, calendario-eventual...).
+// Cada paso: { sel: selector del bloque (vacío = tarjeta centrada), t: título, x: texto }.
+// Los bloques se señalan con atributos data-id estables en el HTML.
+const D = (id) => `[data-id="${id}"]`;
+
+const comunesCal = [
+  { sel: D('cal-meses'), t: 'Elige el mes', x: 'Toca un mes para verlo. Con «Todos» ves el año entero.' },
+  { sel: D('cal-vista'), t: 'Calendario o lista', x: 'Cambia entre la cuadrícula del mes y una lista día a día.' },
+];
+const notas = { sel: D('cal-notas'), t: 'Mis notas', x: 'Apunta recordatorios. Si les pones fecha, te avisamos el día antes y ese mismo día.' };
+
+export const RECORRIDOS = {
+  inicio: [
+    { sel: '', t: 'Bienvenido a GSW YourZone', x: 'Te enseñamos lo básico en unos pocos pasos. Toca la pantalla para seguir.' },
+    { sel: D('nav'), t: 'Las secciones', x: 'Calendario, Agente, Documentación y Ajustes. También puedes pasar de una a otra deslizando el dedo.' },
+    { sel: D('ayuda-btn'), t: 'Ayuda en cada sección', x: 'Si tienes dudas, toca este botón y te explicamos la sección en la que estés.' },
+  ],
+  'calendario-relevos': [
+    { sel: '', t: 'Tu calendario de relevos', x: 'Aquí ves qué turno tiene cada relevo cada día del año.' },
+    { sel: D('cal-relevos'), t: 'Elige el relevo', x: 'Toca una letra para ver ese relevo, o «Todos» para verlos juntos.' },
+    ...comunesCal,
+    { sel: D('rel-mes'), t: 'Tu mes', x: 'Arriba tienes tus noches, festivos y salidas del mes. Toca un día para ver quién trabaja y marcar un día libre, una salida o un cambio de turno.' },
+    { sel: D('rel-libres'), t: 'Mis días libres', x: 'Los días libres por exceso de jornada que te quedan este año y los cambios que has marcado.' },
+    notas,
+  ],
+  'calendario-oficina': [
+    { sel: '', t: 'Tu calendario de oficina', x: 'Trabajas de lunes a viernes de 8 a 17. Aquí apuntas tus vacaciones y tus horas extra.' },
+    { sel: D('cal-modo'), t: 'Tu calendario o los relevos', x: '«Mi calendario» es el tuyo. En «Relevos» puedes consultar qué turno hace cada relevo.' },
+    { sel: D('of-acciones'), t: 'Vacaciones y horas extra', x: 'Añade vacaciones (un día o un periodo) o apunta las horas extra de un día.' },
+    ...comunesCal,
+    { sel: D('of-mes'), t: 'Tu mes', x: 'Laborables, vacaciones y horas extra del mes. Toca un día para marcarlo de vacaciones o apuntar horas.' },
+    { sel: D('of-vacaciones'), t: 'Mis vacaciones', x: 'Cuántos días te quedan este año y los periodos que ya has elegido.' },
+    { sel: D('of-horas'), t: 'Horas extra', x: 'El total de horas extra del mes que elijas y la lista de días.' },
+    notas,
+  ],
+  'calendario-eventual': [
+    { sel: '', t: 'Tus días de trabajo', x: 'Apunta los días que te asignan o que ya has trabajado. La app sabe sola el relevo, si es noche y si es festivo.' },
+    { sel: D('cal-modo'), t: 'Tus días o los relevos', x: '«Mis días» es tu calendario. En «Relevos» ves qué turno hace cada relevo.' },
+    { sel: D('ev-anadir'), t: 'Añadir día trabajado', x: 'Elige la fecha (o varias), el turno y el puesto. También puedes tocar un día del calendario.' },
+    ...comunesCal,
+    { sel: D('ev-mes'), t: 'Tu mes', x: 'Los días con borde de rayas están pendientes; los rellenos, ya trabajados. Cambia solo según pasan los días.' },
+    { sel: D('ev-contador'), t: 'Mi contador', x: 'Elige un mes y ve cuántos días, mañanas, tardes, noches y festivos llevas.' },
+    { sel: D('ev-proximos'), t: 'Próximos días', x: 'Los días que tienes por delante. Toca el lápiz para cambiar la fecha o el turno si te lo cambian.' },
+    notas,
+  ],
+  agente: [
+    { sel: '', t: 'El agente', x: 'Pregunta con tus palabras sobre el calendario, tus días o cómo usar la app. Responde al momento, sin conexión.' },
+    { sel: D('ag-sugerencias'), t: 'Ejemplos', x: 'Toca una pregunta de ejemplo para probar.' },
+    { sel: D('ag-entrada'), t: 'Escribe aquí', x: 'Por ejemplo: «qué turno tiene el C el sábado» o «cómo cambio de relevo».' },
+  ],
+  documentacion: [
+    { sel: '', t: 'Documentación', x: 'Documentos importantes de la fábrica, disponibles aunque no tengas conexión.' },
+    { sel: D('doc-calendarios'), t: 'Calendarios', x: 'El calendario oficial de relevos. Puedes ampliarlo o descargar el PDF.' },
+    { sel: D('doc-nominas'), t: 'Mis nóminas', x: 'Guarda tus nóminas en este móvil. Nadie más puede verlas.' },
+  ],
+  ajustes: [
+    { sel: '', t: 'Ajustes', x: 'Tu perfil, tus datos y cómo se ve la app.' },
+    { sel: D('aj-perfil'), t: 'Mi perfil', x: 'Tu nombre, tipo de trabajador, zona y puesto. En «Cambio de puesto» cambias de relevo, de zona o de tipo.' },
+    { sel: D('aj-datos'), t: 'Mis datos', x: 'Descarga una copia en Excel de tus datos o cárgala de nuevo cuando la necesites.' },
+    { sel: D('aj-ayuda'), t: 'Ver otra vez la ayuda', x: 'Vuelve a mostrar estas explicaciones en todas las secciones.' },
+  ],
+};

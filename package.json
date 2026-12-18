@@ -1,1 +1,1 @@
-{ "name": "gsw-yourzone", "private": true, "type": "module", "scripts": { "test": "node test/bateria.mjs" } }
+{ "name": "gsw-yourzone", "private": true, "type": "module", "scripts": { "test": "node test/bateria.mjs && node test/perfiles.mjs" } }

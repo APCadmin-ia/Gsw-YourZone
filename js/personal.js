@@ -3,12 +3,13 @@
 //  - Mis notas (con fecha opcional y aviso al abrir la app)
 //  - Mis nóminas (archivos en IndexedDB)
 import * as D from './datos.js';
+import { LIMITES } from './config.js';
 
-const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
-const escribir = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+export const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
+export const escribir = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
 // ================= Cambios por día =================
-// gsw.cambios = { "2027-03-12": { relevo, tipo: 'libre'|'medio'|'salida'|'cambio', turno?, nota? } }
+// gsw2.cambios = { "2027-03-12": { relevo, tipo: 'libre'|'medio'|'salida'|'cambio', turno?, nota? } }
 export const TIPOS_CAMBIO = {
   libre: { nombre: 'Día libre', corto: 'Libre', desc: 'Día libre por exceso de jornada' },
   medio: { nombre: 'Medio día libre', corto: '½ libre', desc: 'Medio día de exceso de jornada' },
@@ -17,15 +18,15 @@ export const TIPOS_CAMBIO = {
 };
 export const MAX_SALIDAS = 2;
 
-export const cambios = () => leer('gsw.cambios', {});
+export const cambios = () => leer('gsw2.cambios', {});
 export function cambio(relevo, d) {
   const c = cambios()[D.iso(d)];
   return c && c.relevo === relevo ? c : null;
 }
 export function guardarCambio(relevo, d, datos) {
   const t = cambios();
-  if (datos) t[D.iso(d)] = { relevo, ...datos }; else delete t[D.iso(d)];
-  escribir('gsw.cambios', t);
+  if (datos) t[D.iso(d)] = { relevo, ...datos, ...(datos.nota ? { nota: String(datos.nota).slice(0, LIMITES.texto) } : {}) }; else delete t[D.iso(d)];
+  escribir('gsw2.cambios', t);
 }
 
 /** Turno real de un día teniendo en cuenta mis cambios */
@@ -79,15 +80,19 @@ export function diasLibresAnio(relevo, anio) {
 export const fmtNum = (n) => String(n).replace('.', ',');
 
 // ================= Notas =================
-// gsw.notas = [{ id, fecha: "2027-03-12" | "", texto, visto }]
-export const notas = () => leer('gsw.notas', []);
+// gsw2.notas = [{ id, fecha: "2027-03-12" | "", texto, visto }]
+export const notas = () => leer('gsw2.notas', []);
+/** Guarda una nota (recortada al máximo permitido). Devuelve false si ya hay demasiadas notas. */
 export function guardarNota(n) {
   const t = notas();
+  n = { ...n, texto: String(n.texto ?? '').slice(0, LIMITES.nota) };
+  if (!t.some((x) => x.id === n.id) && t.length >= LIMITES.notas) return false;
   const i = t.findIndex((x) => x.id === n.id);
   if (i >= 0) t[i] = { ...t[i], ...n, visto: t[i].fecha === n.fecha ? t[i].visto : false }; else t.unshift({ visto: false, ...n });
-  escribir('gsw.notas', t);
+  escribir('gsw2.notas', t);
+  return true;
 }
-export function borrarNota(id) { escribir('gsw.notas', notas().filter((x) => x.id !== id)); }
+export function borrarNota(id) { escribir('gsw2.notas', notas().filter((x) => x.id !== id)); }
 export const nuevaIdNota = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 export function notasDia(d) { const k = D.iso(d); return notas().filter((x) => x.fecha === k && x.texto.trim()); }
 /** Notas de hoy y de mañana que aún no se han visto */
@@ -97,7 +102,7 @@ export function avisosPendientes(hoy = D.hoy()) {
     .map((x) => ({ ...x, cuando: x.fecha === k0 ? 'Hoy' : 'Mañana' }))
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
-export function marcarVistas(ids) { escribir('gsw.notas', notas().map((x) => (ids.includes(x.id) ? { ...x, visto: true } : x))); }
+export function marcarVistas(ids) { escribir('gsw2.notas', notas().map((x) => (ids.includes(x.id) ? { ...x, visto: true } : x))); }
 
 // ================= Nóminas (IndexedDB, solo en este móvil) =================
 let dbP;
@@ -122,3 +127,9 @@ async function tx(modo, fn) {
 export const listarNominas = async () => ((await tx('readonly', (s) => s.getAll())) || []).sort((a, b) => b.mes.localeCompare(a.mes) || b.creada - a.creada);
 export const guardarNomina = (n) => tx('readwrite', (s) => s.put(n));
 export const borrarNomina = (id) => tx('readwrite', (s) => s.delete(id));
+
+/** Borra la base de datos de nóminas (reinicio completo de la app) */
+export async function borrarTodo() {
+  if (dbP) { try { (await dbP).close(); } catch { /* nada */ } dbP = null; }
+  await new Promise((ok) => { const r = indexedDB.deleteDatabase('gsw-yourzone'); r.onsuccess = r.onerror = r.onblocked = () => ok(); });
+}
