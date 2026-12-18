@@ -14,6 +14,7 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 
 ## Pendiente (para más adelante)
 - Comprobación automática de PR y revisión de seguridad periódica.
+- Seguridad (auditoría 18-dic, sin hallazgos críticos): `main` protegida con ruleset (sin borrar, sin force push, PR obligatoria con 0 aprobaciones). Pendiente, lo hace el propietario en el chat del proyecto: limitar tamaño y neutralizar textos que empiezan por `=` en el script de la hoja de Google (`apps-script/Code.gs`), y añadir una CSP en `index.html`.
 
 ## Historial (más reciente arriba, máx. 10 líneas)
 - 2026-12-16: añadido protocolo de coordinación Claude + Codex.
