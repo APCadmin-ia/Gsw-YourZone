@@ -14,7 +14,7 @@ export const ZONAS = [
 // Tipos de trabajador (perfiles). La clave es la que se guarda; el nombre es el que se ve.
 export const TIPOS = {
   relevos: { nombre: 'Relevos', corto: 'Relevos', desc: 'Trabajas a turnos con el calendario de relevos A–E' },
-  oficina: { nombre: 'Horario de oficina', corto: 'H. oficina', desc: 'De lunes a viernes, de 8 a 17 h' },
+  oficina: { nombre: 'Horario de oficina', corto: 'H. oficina', desc: 'De lunes a viernes, jornada partida de 8 a 17 h (según tu zona)' },
   eventual: { nombre: 'Eventual', corto: 'Eventual', desc: 'Trabajas los días que te asignan' },
 };
 export const esTipo = (t) => Object.prototype.hasOwnProperty.call(TIPOS, t);

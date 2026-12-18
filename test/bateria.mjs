@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 globalThis.fetch = async (u) => ({ json: async () => JSON.parse(readFileSync(new URL('../' + u, import.meta.url))) });
 const D = await import('../js/datos.js');
 const A = await import('../js/agente.js');
+const CV = await import('../js/convenio.js');
 await D.cargar();
 const J = JSON.parse(readFileSync(new URL('../data/calendario_2027.json', import.meta.url)));
 const ref = new Date(2027, 2, 10);
@@ -117,7 +118,7 @@ caso('cuando me toca de noche', contiene('noches'));
 
 let ok = 0; const fallos = [];
 for (const c of casos) {
-  let res; try { res = A.responder(c.q, perfil, new Date(ref)); } catch (e) { res = { texto: 'ERROR ' + e.message }; }
+  let res; try { const sn = CV.sinTildes(c.q); res = CV.permisos(sn) || CV.tema(sn) || A.responder(c.q, perfil, new Date(ref)); } catch (e) { res = { texto: 'ERROR ' + e.message }; }
   const r = c.check(res);
   if (r === true) ok++; else fallos.push(`✗ ${c.q}\n   → ${r}\n   ${(res?.texto || '(no entendido)').replace(/\n/g, '\n   ')}`);
 }

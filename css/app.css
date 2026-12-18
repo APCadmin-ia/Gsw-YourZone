@@ -617,3 +617,12 @@ label.etiqueta small { text-transform: none; letter-spacing: 0; font-weight: 600
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Bajas (incapacidad temporal) */
+.ci-ico.m-baja { background: color-mix(in srgb, var(--baja) 18%, var(--fondo)); color: var(--baja); }
+.dia.en-baja { background-image: repeating-linear-gradient(135deg, transparent 0 .3rem, color-mix(in srgb, var(--texto) 16%, transparent) .3rem .45rem); box-shadow: inset 0 0 0 .1rem color-mix(in srgb, var(--texto) 35%, transparent); }
+.dia .marca.m-baja { left: auto; right: .12rem; top: auto; bottom: .12rem; background: var(--texto); color: var(--fondo); box-shadow: none; }
+label.check-fila { display: flex !important; flex-direction: row !important; gap: .6rem; align-items: center; font-size: .95rem; margin: .4rem 0; }
+.check-fila input { flex: none; width: 1.2rem; height: 1.2rem; margin: 0; }
+.aviso-norma { font-size: .8rem; opacity: .75; margin: .4rem 0 0; line-height: 1.35; }
+:root { --baja: #C0392B; }

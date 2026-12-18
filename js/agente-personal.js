@@ -5,7 +5,8 @@ import * as D from './datos.js';
 import * as O from './oficina.js';
 import * as E from './eventual.js';
 import { normalizar, extraerFechas, extraerRelevos, extraerTurno } from './agente.js';
-import { HORARIO_OFICINA, VACACIONES_OFICINA } from './config.js';
+import * as B from './bajas.js';
+import { VACACIONES_OFICINA } from './config.js';
 import { TIPOS, ZONAS } from './zonas.js';
 
 const has = (s, re) => re.test(s);
@@ -27,6 +28,22 @@ function periodo(s, ref) {
   return { anio: a, mes: m, texto: `${D.MESES[m]} de ${a}` };
 }
 const unDia = (s, ref) => { const f = extraerFechas(s, ref); return f && D.mismoDia(f.desde, f.hasta) ? f.desde : null; };
+
+// ================= Bajas (relevos y oficina) =================
+function bajas(s, p, datos, ref) {
+  if (p.tipo === 'eventual') return null;
+  if (!has(s, / (baja|bajas|de baja|incapacidad|enfermo|enferma|it) /)) return null;
+  if (has(s, / (como|donde|puedo|se puede|quiero) /) && has(s, / (pongo|poner|anadir|apunto|apuntar|marcar|registrar|meto|empezar) /)) return null; // lo explica la FAQ
+  const lista = datos.bajas || [];
+  if (has(s, / (cobro|cobrar|pagan|pago|complemento|dinero|sueldo|salario|descuentan|descuento) /)) return null; // lo contesta el convenio
+  if (has(s, / (preaviso|voluntaria|dimision|dimitir|despido|permiso) /)) return null;
+  const per = periodo(s + ' en el ano ', ref);
+  const lab = p.tipo === 'relevos' ? (d) => D.trabaja(D.turno(p.relevo, d)) : (d) => O.laborable(d);
+  const r = B.resumenBajas(per.anio, lab, lista, ref);
+  if (!r.dias) return { texto: `No tienes bajas apuntadas en ${per.anio}. Puedes añadirlas en Calendario > Mis bajas.` };
+  const nombres = r.bajas.map((b) => `• ${B.periodoTexto(b)} · ${B.TIPOS_BAJA[b.tipo].corto}`).join('\n');
+  return { texto: `En ${per.anio} llevas ${plural(r.dias, 'día', 'días')} de baja, que son ${plural(r.jornadas, 'jornada', 'jornadas')} de trabajo (unas ${num(r.horas)} horas).\n\n${nombres}\n\nEs un apunte personal; lo que vale es el parte oficial. Sobre el complemento de la baja, pregúntame «complemento de baja del convenio».` };
+}
 
 // ================= Relevos =================
 function relevos(s, p, datos, ref) {
@@ -65,21 +82,25 @@ function oficina(s, p, datos, ref, original) {
   if (has(s, / (vacaciones|vacas) /)) {
     const per = periodo(s, ref);
     const anio = per.anio;
-    const r = O.resumenVacaciones(anio, vac);
+    const r = O.resumenVacaciones(anio, vac, datos.bajas || []);
     const lista = r.bloques.map((b) => `• ${D.rangoTexto(b)} (${plural(b.n, 'día', 'días')})`).join('\n');
-    return { texto: `Te quedan ${r.quedan} de ${r.total} días de vacaciones en ${anio} (has elegido ${r.usados}).` + (lista ? `\n\nTus vacaciones:\n${lista}` : '\n\nAún no has elegido ninguna. Puedes añadirlas en Calendario > Añadir vacaciones.') };
+    return { texto: `Te quedan ${r.quedan} de ${r.total} días laborables de vacaciones en ${anio} (has elegido ${r.usados}).${r.enBaja ? ` ${r.enBaja} de tus días elegidos coinciden con una baja y no se descuentan.` : ''}` + (lista ? `\n\nTus vacaciones:\n${lista}` : '\n\nAún no has elegido ninguna. Puedes añadirlas en Calendario > Añadir vacaciones.') };
   }
   // Horario
   if (has(s, / (a que hora|que hora|horario|entro|salgo|hora de entrada|hora de salida) /)) {
-    return { texto: `Tu horario es de lunes a viernes, de ${HORARIO_OFICINA.entrada} a ${HORARIO_OFICINA.salida}. Fines de semana y festivos no trabajas.` };
+    const d0 = unDia(s, ref) || ref, hd = O.horarioDia(d0, p), cuando = unDia(s, ref) ? `El ${D.fechaLarga(d0)}` : 'Hoy';
+    const hoy = O.laborable(d0) ? `${cuando} tu horario es de ${hd.texto}.` : `${cuando} no trabajas (fin de semana o festivo).`;
+    return { texto: `${hoy}\n\nHorario ${O.HORARIOS_NOMBRE[hd.grupo].toLowerCase()}: de lunes a viernes, de ${O.horarioResumen(p)}; en verano jornada continua (se aplica solo según la fecha). ${hd.nota}\n\nPuedes cambiarlo en Ajustes > Mi perfil > Horario de oficina.` };
   }
   // ¿Trabajo / libro tal día?
   const d = unDia(s, ref);
   if (d && has(s, / (trabajo|tengo|libro|me toca|curro|hago|estoy|voy) /) && !has(s, / (relevo|relevos|quien|quienes) /)) {
     const k = D.iso(d), hx = horas[k];
     const extra = hx ? ` Tienes apuntadas ${O.fmtHoras(hx.horas)} extra.` : '';
+    const bj = B.enBaja(d, datos.bajas || [], ref);
+    if (bj && O.laborable(d)) return { texto: `El ${D.fechaLarga(d)} estás de baja (${B.periodoTexto(bj)}).${extra}` };
     if (vac.includes(k)) return { texto: `El ${D.fechaLarga(d)} estás de vacaciones.${extra}` };
-    if (O.laborable(d)) return { texto: `El ${D.fechaLarga(d)} trabajas, de ${HORARIO_OFICINA.entrada} a ${HORARIO_OFICINA.salida}.${extra}` };
+    if (O.laborable(d)) return { texto: `El ${D.fechaLarga(d)} trabajas, de ${O.horarioDia(d, p).texto}.${extra}` };
     const f = D.festivo(d);
     return { texto: `El ${D.fechaLarga(d)} libras: es ${f ? D.TIPO_FESTIVO[f].toLowerCase() : 'fin de semana'}.${extra}` };
   }
@@ -88,10 +109,10 @@ function oficina(s, p, datos, ref, original) {
     const per = periodo(s, ref);
     if (per.mes === null) {
       let lab = 0, tr = 0;
-      for (let m = 0; m < 12; m++) { const x = O.resumenMesOficina(per.anio, m, vac, horas); lab += x.laborables; tr += x.trabajo; }
+      for (let m = 0; m < 12; m++) { const x = O.resumenMesOficina(per.anio, m, vac, horas, datos.bajas || []); lab += x.laborables; tr += x.trabajo; }
       return { texto: `En ${per.anio} hay ${lab} días laborables; quitando tus vacaciones, trabajas ${tr}.` };
     }
-    const x = O.resumenMesOficina(per.anio, per.mes, vac, horas);
+    const x = O.resumenMesOficina(per.anio, per.mes, vac, horas, datos.bajas || []);
     return { texto: `En ${per.texto} hay ${x.laborables} días laborables. Quitando tus vacaciones (${x.vacaciones}), trabajas ${x.trabajo}.` };
   }
   return null;
@@ -154,9 +175,11 @@ const FAQ = [
   { tipo: 'eventual', re: / (apunto|apuntar|anadir|anado|añadir|marco|marcar|meto|meter|registro|registrar) .*(dia|dias|turno|jornada|trabajado|asignado)/, texto: () => 'Pulsa «Añadir día trabajado» en el calendario (o toca el día). Elige la fecha (puedes añadir varias), el turno y el puesto. El relevo, la noche y el festivo se ponen solos.' },
   { tipo: 'eventual', re: / (cambiar|cambio|editar|modificar|borrar|quitar) .*(dia|turno|jornada)/, texto: () => 'Toca el día en el calendario (o en Próximos días) y pulsa el lápiz: puedes cambiar fecha, turno o puesto, o borrarlo.' },
   { tipo: 'eventual', re: / (pendiente|trabajado|rayas|discontinuo|relleno) /, texto: () => 'Un día pasado cuenta como trabajado (relleno). Hoy y los días que vienen están pendientes (borde de rayas). Cambia solo con la fecha.' },
-  { tipo: 'oficina', re: / (pongo|poner|anadir|añadir|marco|marcar|cojo|coger|pedir|apunto|apuntar) .*(vacaciones)/, texto: () => `Pulsa «Añadir vacaciones» en el calendario y elige un día o un periodo. Tienes ${VACACIONES_OFICINA.dias} días ${VACACIONES_OFICINA.computo} al año; los fines de semana y festivos no se descuentan.` },
+  { tipo: 'oficina', re: / (pongo|poner|anadir|añadir|marco|marcar|cojo|coger|pedir|apunto|apuntar) .*(vacaciones)/, texto: () => `Pulsa «Añadir vacaciones» en el calendario y elige un día o un periodo. Tienes ${VACACIONES_OFICINA.dias} días ${VACACIONES_OFICINA.computo} al año (convenio, art. 33); los fines de semana y festivos no se descuentan.` },
   { tipo: 'oficina', re: / (pongo|poner|anadir|añadir|marco|marcar|apunto|apuntar|meto) .*(horas|extra)/, texto: () => 'Pulsa «Horas extra» en el calendario, o toca el día. Elige las horas (enteras o medias) y, si quieres, añade una nota.' },
   { tipo: 'relevos', re: / (marco|marcar|pongo|poner|pedir|cojo|coger|apunto) .*(libre|salida|cambio|medio)/, texto: () => 'Toca el día en el calendario y elige: día libre, medio día libre, salida o cambio de turno.' },
+  { tipo: 'relevos', re: / (pongo|poner|anadir|añadir|marco|marcar|apunto|apuntar|registro|registrar|meto|empiezo) .*(baja)/, texto: () => 'En Calendario > Mis bajas > Añadir baja (o toca un día y «Empezar una baja»). Pon el inicio y el fin, o marca «Sigue de baja» hasta que tengas el alta. Esos días no cuentan como trabajados.' },
+  { tipo: 'oficina', re: / (pongo|poner|anadir|añadir|marco|marcar|apunto|apuntar|registro|registrar|meto|empiezo) .*(baja)/, texto: () => 'En Calendario > Mis bajas > Añadir baja (o toca un día y «Empezar una baja»). Pon el inicio y el fin, o marca «Sigue de baja» hasta que tengas el alta. Esos días no cuentan como trabajados ni gastan vacaciones.' },
   { tipo: 'relevos', re: / (que es una salida|salida que es|que son las salidas) /, texto: () => 'Una salida es media jornada en cualquier turno. Puedes hacer hasta 2 al mes y no cuenta como día libre.' },
 ];
 const PREGUNTA_APP = / (como|donde|puedo|se puede|quiero|para que|que es|que significa|sirve) /;
@@ -170,8 +193,8 @@ export function ayudaApp(s, p) {
 }
 
 export const SUGERENCIAS_PERFIL = {
-  relevos: ['¿Qué turno tengo el viernes?', '¿Cuántos días libres me quedan?', '¿Quién trabaja de noche el 15 de marzo?', '¿Cuándo son mis vacaciones?', '¿Cuántas noches y festivos trabajo en marzo?', '¿Cómo cambio de relevo?'],
-  oficina: ['¿Cuántas vacaciones me quedan?', '¿Cuántas horas extra llevo este mes?', '¿Trabajo el viernes?', '¿Qué turno tiene el relevo C el sábado?', '¿Qué festivos hay?', '¿Cómo pongo vacaciones?'],
+  relevos: ['¿Qué turno tengo el viernes?', '¿Cuántos días libres me quedan?', '¿Quién trabaja de noche el 15 de marzo?', '¿Cuándo son mis vacaciones?', '¿Cuántas noches y festivos trabajo en marzo?', '¿Cuántos días de baja llevo?', '¿Cuántos días me dan si muere mi padre?', '¿Cuánto preaviso tengo que dar para irme?'],
+  oficina: ['¿Cuántas vacaciones me quedan?', '¿Cuántas horas extra llevo este mes?', '¿Trabajo el viernes?', '¿Qué turno tiene el relevo C el sábado?', '¿Qué festivos hay?', '¿A qué hora entro el viernes?', '¿Cuántos días de baja llevo este año?', '¿Cuántos días de permiso tengo por mi boda?'],
   eventual: ['¿Cuántos días he trabajado este mes?', '¿Cuántas noches llevo este año?', '¿Cuándo trabajo?', '¿Quién trabaja de noche el sábado?', '¿Cómo apunto un día?', '¿Qué festivos hay?'],
 };
 
@@ -193,6 +216,7 @@ export function responderPersonal(q, p, datos = {}, ref = D.hoy()) {
   if (has(s, / (ayuda|que puedes|que sabes|que haces|ejemplos|que te puedo preguntar) /) && !has(s, / (seccion|tutorial|interrogacion) /))
     return { texto: textoAyuda(p) + ' Prueba con:', sugerencias: SUGERENCIAS_PERFIL[p.tipo] };
   if (PREGUNTA_APP.test(s)) { const r = ayudaApp(s, p); if (r) return r; }
+  const bj = bajas(s, p, datos, ref); if (bj) return bj;
   return p.tipo === 'oficina' ? oficina(s, p, datos, ref, q) : p.tipo === 'eventual' ? eventual(s, p, datos, ref, q) : relevos(s, p, datos, ref);
 }
 

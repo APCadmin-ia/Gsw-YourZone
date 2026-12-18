@@ -5,7 +5,7 @@ App web instalable (PWA) con el calendario de relevos de Global Steel Wire: cale
 ## Estructura
 - `index.html`, `css/app.css`, `js/app.js`: interfaz (secciones Calendario, Agente, Documentación, Ajustes). `js/ui.js`: utilidades comunes.
 - Perfiles (v2): Relevos, H. oficina y Eventual. `js/zonas.js` (lista interna de zonas y tipos), `js/usuario.js` (perfil y registro de uso).
-- `js/personal.js` (relevos: cambios, notas, nóminas), `js/oficina.js` + `js/vista-oficina.js` (vacaciones y horas extra), `js/eventual.js` + `js/vista-eventual.js` (días trabajados o asignados).
+- `js/personal.js` (relevos: cambios, notas, nóminas), `js/oficina.js` + `js/vista-oficina.js` (vacaciones y horas extra), `js/bajas.js` + `js/vista-bajas.js` (bajas), `js/convenio.js` + `data/convenio.json` (agente y convenio; se regenera con `tools/extraer_convenio.py`), `js/eventual.js` + `js/vista-eventual.js` (días trabajados o asignados).
 - `js/copia.js` + `js/excel.js`: descargar y cargar los datos del perfil en Excel.
 - `js/agente.js` (calendario) y `js/agente-personal.js` (datos de la persona y dudas de la app): agente por reglas, sin IA.
 - `js/recorrido.js` + `js/ayuda.js`: ayuda guiada «?» por sección.

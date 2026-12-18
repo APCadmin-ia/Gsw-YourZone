@@ -4,6 +4,7 @@ import * as D from './datos.js';
 import * as P from './personal.js';
 import * as O from './oficina.js';
 import * as E from './eventual.js';
+import * as B from './bajas.js';
 import { crearXlsx, leerXlsx } from './excel.js';
 import { normalizarPerfil } from './usuario.js';
 import { TIPOS } from './zonas.js';
@@ -11,8 +12,8 @@ import { VERSION, LIMITES } from './config.js';
 
 const HOJA_COPIA = 'Copia';
 const TROZO = 30000; // una celda de Excel admite hasta 32.767 caracteres
-const K_DATOS = { relevos: ['gsw2.cambios'], oficina: ['gsw2.vacaciones', 'gsw2.horasExtra'], eventual: ['gsw2.jornadas'] };
-const K_TODAS = ['gsw2.perfil', 'gsw2.notas', ...Object.values(K_DATOS).flat()];
+const K_DATOS = { relevos: ['gsw2.cambios', 'gsw2.bajas'], oficina: ['gsw2.vacaciones', 'gsw2.horasExtra', 'gsw2.bajas'], eventual: ['gsw2.jornadas'] };
+const K_TODAS = ['gsw2.perfil', 'gsw2.notas', ...new Set(Object.values(K_DATOS).flat())];
 const MAX_BYTES = LIMITES.archivoMB * 1024 * 1024;
 const MAX_JSON = Math.floor(MAX_BYTES / 2); // caracteres de la copia oculta
 
@@ -49,8 +50,8 @@ const siNo = (b) => (b ? 'Sí' : 'No');
 /** Datos del perfil actual (solo los de su tipo + notas) */
 export function datosActuales(tipo) {
   const d = { notas: P.notas() };
-  if (tipo === 'relevos') d.cambios = P.cambios();
-  if (tipo === 'oficina') { d.vacaciones = O.vacaciones(); d.horasExtra = O.horasExtra(); }
+  if (tipo === 'relevos') { d.cambios = P.cambios(); d.bajas = B.bajas(); }
+  if (tipo === 'oficina') { d.vacaciones = O.vacaciones(); d.horasExtra = O.horasExtra(); d.bajas = B.bajas(); }
   if (tipo === 'eventual') d.jornadas = E.jornadas();
   return d;
 }
@@ -69,10 +70,11 @@ export function nombreArchivo(p) {
 export function crearCopia(p, datos = datosActuales(p.tipo)) {
   const hoy = D.hoy();
   const copia = { app: 'gsw-yourzone', formato: 'copia-perfil', version: 1, appVersion: VERSION, exportado: new Date().toISOString(),
-    perfil: { nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, historialZonas: p.historialZonas || [] }, datos };
+    perfil: { nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, horario: p.horario || null, historialZonas: p.historialZonas || [] }, datos };
   const hojas = [{ nombre: 'Perfil', anchos: [26, 44], filas: [
     ['Dato', 'Valor'], ['Nombre', p.nombre], ['Tipo de trabajador', TIPOS[p.tipo].nombre], ['Zona', p.zona],
     ...(p.relevo ? [['Relevo', p.relevo]] : []), ['Puesto', p.puesto || ''],
+    ...(p.tipo === 'oficina' ? [['Horario de oficina', p.horario ? O.HORARIOS_NOMBRE[p.horario] : 'Según la zona']] : []),
     ...(p.historialZonas?.length > 1 ? [['Cambios de zona', p.historialZonas.map((x) => `${x.zona} desde ${fechaEs(x.desde)}`).join(' · ')]] : []),
     ['Fecha de la copia', fechaEs(D.iso(hoy))], ['Versión de la app', VERSION],
     ['Aviso', 'Para recuperar estos datos: Ajustes > Mis datos > Cargar datos. No modifiques la hoja oculta «Copia».'],
@@ -85,6 +87,10 @@ export function crearCopia(p, datos = datosActuales(p.tipo)) {
     hojas.push({ nombre: 'Vacaciones', anchos: [12, 11, 8], filas: [['Fecha', 'Día', 'Año'], ...(datos.vacaciones || []).map((k) => [fechaEs(k), diaSem(k), +k.slice(0, 4)])] });
     hojas.push({ nombre: 'Horas extra', anchos: [12, 11, 8, 40], filas: [['Fecha', 'Día', 'Horas', 'Nota'],
       ...Object.entries(datos.horasExtra || {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [fechaEs(k), diaSem(k), v.horas, v.nota || ''])] });
+  }
+  if (p.tipo !== 'eventual') {
+    hojas.push({ nombre: 'Bajas', anchos: [12, 12, 36], filas: [['Desde', 'Hasta', 'Motivo'],
+      ...(datos.bajas || []).map((b) => [fechaEs(b.desde), b.hasta ? fechaEs(b.hasta) : 'Sigue de baja', B.TIPOS_BAJA[b.tipo]?.nombre || b.tipo])] });
   }
   if (p.tipo === 'eventual') {
     const js = (datos.jornadas || []).map((j) => E.detalle(j, hoy));
@@ -122,8 +128,8 @@ export function validarCopia(c) {
   if (!perfil) throw new Error('El perfil de la copia no es válido');
   const d = c.datos && typeof c.datos === 'object' ? c.datos : {};
   const datos = { notas: limpiarNotas(d.notas) };
-  if (perfil.tipo === 'relevos') datos.cambios = limpiarCambios(d.cambios);
-  if (perfil.tipo === 'oficina') { datos.vacaciones = O.limpiarVacaciones(d.vacaciones); datos.horasExtra = O.limpiarHoras(d.horasExtra); }
+  if (perfil.tipo === 'relevos') { datos.cambios = limpiarCambios(d.cambios); datos.bajas = B.limpiarBajas(d.bajas); }
+  if (perfil.tipo === 'oficina') { datos.vacaciones = O.limpiarVacaciones(d.vacaciones); datos.horasExtra = O.limpiarHoras(d.horasExtra); datos.bajas = B.limpiarBajas(d.bajas); }
   if (perfil.tipo === 'eventual') datos.jornadas = E.limpiarJornadas(d.jornadas);
   return { perfil, datos, exportado: typeof c.exportado === 'string' ? c.exportado.slice(0, 30) : null };
 }
@@ -177,6 +183,7 @@ export function aplicarCopia(copia) {
   if (d.cambios) P.escribir('gsw2.cambios', d.cambios);
   if (d.vacaciones) O.guardarVacaciones(d.vacaciones);
   if (d.horasExtra) O.guardarTodasHoras(d.horasExtra);
+  if (d.bajas) B.guardarBajas(d.bajas);
   if (d.jornadas) E.guardarTodas(d.jornadas);
   if (nuevas.length) P.escribir('gsw2.notas', [...actuales, ...nuevas]);
   return { notasNuevas: nuevas.length };
@@ -188,6 +195,7 @@ export function resumenCopia(c) {
   if (d.cambios) partes.push(`${Object.keys(d.cambios).length} cambios de turno o días libres`);
   if (d.vacaciones) partes.push(`${d.vacaciones.length} días de vacaciones`);
   if (d.horasExtra) partes.push(`${Object.keys(d.horasExtra).length} días con horas extra`);
+  if (d.bajas?.length) partes.push(`${d.bajas.length} ${d.bajas.length === 1 ? 'baja' : 'bajas'}`);
   if (d.jornadas) partes.push(`${d.jornadas.length} días de trabajo`);
   partes.push(`${d.notas.length} notas`);
   return partes.join(', ');

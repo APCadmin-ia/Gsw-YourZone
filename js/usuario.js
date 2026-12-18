@@ -30,6 +30,7 @@ export function normalizarPerfil(p) {
     id: typeof p.id === 'string' && /^[\w-]{4,64}$/.test(p.id) ? p.id : null,
     nombre, tipo: p.tipo, zona: p.zona, relevo,
     puesto: limpiarTexto(p.puesto, LIMITES.puesto),
+    horario: p.tipo === 'oficina' && (p.horario === 'fabrica' || p.horario === 'generales') ? p.horario : null,
     alta: typeof p.alta === 'string' ? p.alta.slice(0, 30) : null,
     inicioTipo: typeof p.inicioTipo === 'string' ? p.inicioTipo.slice(0, 30) : null,
     historialZonas: hz,
@@ -59,6 +60,7 @@ export function guardarPerfil(datos) {
   if (!hz.length || hz[hz.length - 1].zona !== datos.zona) hz.push({ zona: datos.zona, desde: hoyIso() });
   const p = normalizarPerfil({
     ...datos,
+    horario: 'horario' in datos ? datos.horario : (tipoCambia ? null : previo?.horario ?? null),
     id: previo?.id || nuevoId(),
     alta: previo?.alta || new Date().toISOString(),
     inicioTipo: tipoCambia ? new Date().toISOString() : previo.inicioTipo,
