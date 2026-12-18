@@ -12,6 +12,21 @@ import { VERSION, LIMITES } from './config.js';
 const HOJA_COPIA = 'Copia';
 const TROZO = 30000; // una celda de Excel admite hasta 32.767 caracteres
 const K_DATOS = { relevos: ['gsw2.cambios'], oficina: ['gsw2.vacaciones', 'gsw2.horasExtra'], eventual: ['gsw2.jornadas'] };
+const K_TODAS = ['gsw2.perfil', 'gsw2.notas', ...Object.values(K_DATOS).flat()];
+const MAX_BYTES = LIMITES.archivoMB * 1024 * 1024;
+const MAX_JSON = Math.floor(MAX_BYTES / 2); // caracteres de la copia oculta
+
+/**
+ * Ejecuta cambios en el perfil y sus datos como un todo: si algo falla (por ejemplo, el móvil sin espacio),
+ * se deja todo exactamente como estaba y se vuelve a lanzar el error.
+ */
+export function transaccion(fn) {
+  const antes = K_TODAS.map((k) => [k, localStorage.getItem(k)]);
+  try { return fn(); } catch (err) {
+    for (const [k, v] of antes) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* nada más que hacer */ } }
+    throw err;
+  }
+}
 
 const diaSem = (k) => D.DIAS[D.deIso(k).getDay()];
 const fechaEs = (k) => k.split('-').reverse().join('/');
@@ -67,10 +82,15 @@ export function crearCopia(p, datos = datosActuales(p.tipo)) {
   }
   hojas.push({ nombre: 'Notas', anchos: [12, 60], filas: [['Fecha', 'Nota'], ...(datos.notas || []).map((n) => [n.fecha ? fechaEs(n.fecha) : '', n.texto])] });
   const json = JSON.stringify(copia);
+  // Comprobación: la copia se tiene que poder volver a cargar tal cual
+  if (json.length > MAX_JSON) throw new Error('Tienes demasiados datos para una sola copia: borra notas antiguas');
+  validarCopia(JSON.parse(json));
   const trozos = [];
   for (let i = 0; i < json.length; i += TROZO) trozos.push([json.slice(i, i + TROZO)]);
   hojas.push({ nombre: HOJA_COPIA, oculta: true, anchos: [30], filas: [['No modificar: copia de seguridad para volver a cargar en GSW YourZone'], ...trozos] });
-  return crearXlsx(hojas);
+  const blob = crearXlsx(hojas);
+  if (blob.size > MAX_BYTES) throw new Error('Tienes demasiados datos para una sola copia: borra notas antiguas');
+  return blob;
 }
 
 export function descargar(blob, nombre) {
@@ -109,20 +129,20 @@ function limpiarCambios(o) {
 }
 function limpiarNotas(l) {
   if (!Array.isArray(l)) return [];
-  return l.slice(0, 1000).filter((n) => n && typeof n.texto === 'string' && n.texto.trim())
-    .map((n) => ({ id: typeof n.id === 'string' && /^[\w-]{1,40}$/.test(n.id) ? n.id : P.nuevaIdNota(), fecha: fechaOk(n.fecha) ? n.fecha : '', texto: txt(n.texto, 2000), visto: !!n.visto }));
+  return l.slice(0, LIMITES.notas).filter((n) => n && typeof n.texto === 'string' && n.texto.trim())
+    .map((n) => ({ id: typeof n.id === 'string' && /^[\w-]{1,40}$/.test(n.id) ? n.id : P.nuevaIdNota(), fecha: fechaOk(n.fecha) ? n.fecha : '', texto: txt(n.texto, LIMITES.nota), visto: !!n.visto }));
 }
 
 /** Lee el archivo Excel elegido por la persona y devuelve la copia validada */
 export async function leerCopia(file) {
   if (!file) throw new Error('No se ha elegido ningún archivo');
-  if (file.size > LIMITES.archivoMB * 1024 * 1024) throw new Error(`El archivo es demasiado grande (máximo ${LIMITES.archivoMB} MB)`);
+  if (file.size > MAX_BYTES) throw new Error(`El archivo es demasiado grande (máximo ${LIMITES.archivoMB} MB)`);
   if (!/\.xlsx$/i.test(file.name)) throw new Error('Elige el archivo Excel (.xlsx) que descargaste de la app');
   const { hojas } = await leerXlsx(await file.arrayBuffer(), [HOJA_COPIA]);
   const filas = hojas[HOJA_COPIA];
   if (!filas) throw new Error('Este archivo no es una copia de GSW YourZone');
   const json = filas.slice(1).map((f) => (typeof f?.[0] === 'string' ? f[0] : '')).join('');
-  if (json.length > 2 * 1024 * 1024) throw new Error('La copia es demasiado grande');
+  if (json.length > MAX_JSON) throw new Error('La copia es demasiado grande');
   let c;
   try { c = JSON.parse(json); } catch { throw new Error('La copia está dañada o se ha modificado'); }
   return validarCopia(c);

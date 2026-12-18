@@ -122,6 +122,29 @@ t('rechaza relevo no válido', !!err);
 const vc = C.validarCopia({ app: 'gsw-yourzone', formato: 'copia-perfil', version: 1, perfil: { nombre: 'X Y', tipo: 'relevos', zona: 'Hornos', relevo: 'A' }, datos: { cambios: { '2027-03-01': { relevo: 'A', tipo: 'libre' }, '2027-03-02': { relevo: 'A', tipo: 'hackear' }, '2027-03-03': { relevo: 'A', tipo: 'cambio', turno: 'Q' } } } });
 t('limpia cambios', Object.keys(vc.datos.cambios).length === 1);
 
+// Copia grande: 1.000 notas de 2.000 caracteres acentuados se pueden descargar y volver a cargar
+const notasG = Array.from({ length: 1000 }, (_, i) => ({ id: 'n' + i, fecha: '', texto: 'á'.repeat(2000) }));
+const bG = C.crearCopia({ ...pCopia, puesto: '' }, { jornadas: js, notas: notasG });
+const bufG = await bG.arrayBuffer();
+const cG = await C.leerCopia({ name: 'g.xlsx', size: bufG.byteLength, arrayBuffer: async () => bufG });
+t('copia grande recuperable sin recortes', cG.datos.notas.length === 1000 && cG.datos.notas[999].texto.length === 2000, bufG.byteLength);
+
+// Transacción: si una escritura falla, todo vuelve como estaba
+const mem = new Map();
+globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+localStorage.setItem('gsw2.perfil', 'P1'); localStorage.setItem('gsw2.vacaciones', '["2027-03-01"]');
+let fallo = false;
+try { C.transaccion(() => { localStorage.removeItem('gsw2.vacaciones'); localStorage.setItem('gsw2.perfil', 'P2'); throw new Error('lleno'); }); } catch { fallo = true; }
+t('transacción restaura', fallo && localStorage.getItem('gsw2.perfil') === 'P1' && localStorage.getItem('gsw2.vacaciones') === '["2027-03-01"]');
+delete globalThis.localStorage;
+
+// XML manipulado (filas sin cerrar) no bloquea la lectura
+{
+  const t0 = Date.now();
+  const filas = (await X.leerXlsx(await X.crearXlsx([{ nombre: 'Copia', filas: [['<row>'.repeat(200000)]] }]).arrayBuffer())).hojas.Copia;
+  t('texto con <row> dentro de una celda se lee bien y rápido', filas[0][0].length === 1000000 && Date.now() - t0 < 3000, Date.now() - t0);
+}
+
 // ---------- Asignaciones (preparado) ----------
 const as = [{ id: 'a1', eventualId: 'ev1', fecha: '2027-04-05', turno: 'M', version: 1, estado: 'asignado' }];
 let f1 = AS.fusionarAsignaciones([], as, 'ev1');

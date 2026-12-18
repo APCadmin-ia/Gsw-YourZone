@@ -3,6 +3,7 @@
 //  - Mis notas (con fecha opcional y aviso al abrir la app)
 //  - Mis nóminas (archivos en IndexedDB)
 import * as D from './datos.js';
+import { LIMITES } from './config.js';
 
 export const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
 export const escribir = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -24,7 +25,7 @@ export function cambio(relevo, d) {
 }
 export function guardarCambio(relevo, d, datos) {
   const t = cambios();
-  if (datos) t[D.iso(d)] = { relevo, ...datos }; else delete t[D.iso(d)];
+  if (datos) t[D.iso(d)] = { relevo, ...datos, ...(datos.nota ? { nota: String(datos.nota).slice(0, LIMITES.texto) } : {}) }; else delete t[D.iso(d)];
   escribir('gsw2.cambios', t);
 }
 
@@ -81,11 +82,15 @@ export const fmtNum = (n) => String(n).replace('.', ',');
 // ================= Notas =================
 // gsw2.notas = [{ id, fecha: "2027-03-12" | "", texto, visto }]
 export const notas = () => leer('gsw2.notas', []);
+/** Guarda una nota (recortada al máximo permitido). Devuelve false si ya hay demasiadas notas. */
 export function guardarNota(n) {
   const t = notas();
+  n = { ...n, texto: String(n.texto ?? '').slice(0, LIMITES.nota) };
+  if (!t.some((x) => x.id === n.id) && t.length >= LIMITES.notas) return false;
   const i = t.findIndex((x) => x.id === n.id);
   if (i >= 0) t[i] = { ...t[i], ...n, visto: t[i].fecha === n.fecha ? t[i].visto : false }; else t.unshift({ visto: false, ...n });
   escribir('gsw2.notas', t);
+  return true;
 }
 export function borrarNota(id) { escribir('gsw2.notas', notas().filter((x) => x.id !== id)); }
 export const nuevaIdNota = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

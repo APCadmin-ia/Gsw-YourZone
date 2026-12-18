@@ -292,7 +292,7 @@ function tarjetaNota(n, nueva = false) {
   const t = h(`<div class="nota${nueva ? ' nueva' : ''}">
     <div class="nota-cab"><input type="date" class="nota-fecha" value="${n.fecha || ''}" min="${anios[0]}-01-01" max="${anios[anios.length - 1]}-12-31" aria-label="Fecha (opcional)">
       ${n.fecha ? '' : '<span class="nota-sinfecha">Sin fecha</span>'}</div>
-    <textarea rows="2" placeholder="Escribe tu nota…">${esc(n.texto || '')}</textarea>
+    <textarea rows="2" maxlength="${LIMITES.nota}" placeholder="Escribe tu nota…">${esc(n.texto || '')}</textarea>
     <div class="nota-acciones">
       <button class="mini principal" data-a="guardar" ${nueva ? '' : 'disabled'}>${nueva ? 'Guardar' : IC.check + ' Guardada'}</button>
       <button class="mini" data-a="borrar">${IC.basura} Borrar</button></div></div>`);
@@ -302,7 +302,7 @@ function tarjetaNota(n, nueva = false) {
   fecha.onchange = sucio;
   g.onclick = () => {
     if (!txt.value.trim()) { toast('Escribe algo en la nota'); return; }
-    P.guardarNota({ id: n.id, fecha: fecha.value, texto: txt.value.trim() });
+    if (!P.guardarNota({ id: n.id, fecha: fecha.value, texto: txt.value.trim() })) { toast(`Máximo ${LIMITES.notas} notas: borra alguna`); return; }
     n.fecha = fecha.value;
     t.classList.remove('nueva');
     g.disabled = true; g.innerHTML = IC.check + ' Guardada';
@@ -360,7 +360,7 @@ function detalleDia(f) {
       <div class="form-cambio" hidden>
         <div class="seccion-titulo">Nuevo turno</div>
         <div class="selector-turno">${['M', 'T', 'N', 'L'].map((t) => `<button data-n="${t}" class="turno ${t}${(c?.turno || '') === t ? ' on' : ''}">${D.NOMBRE_TURNO[t]}</button>`).join('')}</div>
-        <input class="campo" id="cambio-nota" placeholder="Nota (opcional), p. ej.: con José" value="${esc(c?.nota || '')}">
+        <input class="campo" id="cambio-nota" maxlength="${LIMITES.texto}" placeholder="Nota (opcional), p. ej.: con José" value="${esc(c?.nota || '')}">
         <button class="boton" id="cambio-ok">Guardar cambio</button></div></div>`);
     cont.append(caja);
     const rehacer = (msg) => { vibrar(); cerrarHoja(); toast(msg); pintarMeses(); pintarExtrasCal(); };
@@ -395,11 +395,11 @@ function detalleDia(f) {
   const nd = P.notasDia(f);
   const notasBox = h(`<div class="notas-dia"><div class="seccion-titulo">Notas</div>
     ${nd.map((n) => `<div class="nota-linea">${IC.nota}<span>${esc(n.texto)}</span></div>`).join('')}
-    <div class="nota-rapida"><input class="campo" placeholder="Añadir una nota a este día…"><button class="enviar" aria-label="Guardar nota">${IC.mas}</button></div></div>`);
+    <div class="nota-rapida"><input class="campo" maxlength="${LIMITES.nota}" placeholder="Añadir una nota a este día…"><button class="enviar" aria-label="Guardar nota">${IC.mas}</button></div></div>`);
   $('.nota-rapida button', notasBox).onclick = () => {
     const i = $('.nota-rapida input', notasBox);
     if (!i.value.trim()) { i.focus(); return; }
-    P.guardarNota({ id: P.nuevaIdNota(), fecha: D.iso(f), texto: i.value.trim() });
+    if (!P.guardarNota({ id: P.nuevaIdNota(), fecha: D.iso(f), texto: i.value.trim() })) { toast(`Máximo ${LIMITES.notas} notas: borra alguna`); return; }
     vibrar(); toast('Nota guardada'); pintarMeses(); pintarExtrasCal(); detalleDia(f);
   };
   cont.append(notasBox);
@@ -688,7 +688,7 @@ function pantallaRegistro() {
   };
   ok.onclick = () => {
     try { guardarPerfil({ nombre: nombre.value, tipo, zona: zona.value, relevo: tipo === 'relevos' ? relevo : null, puesto: $('#r-puesto', v).value }); } catch { toast('Revisa los datos'); return; }
-    C.borrarDatosTipo();
+    C.borrarDatosTipo(); // un registro nuevo nunca tiene datos de trabajo
     v.style.transition = 'opacity .3s'; v.style.opacity = 0;
     setTimeout(() => v.remove(), 300);
     empezarDeCero(esInstalada() ? null : () => setTimeout(ofrecerInstalacion, 500));
@@ -749,7 +749,7 @@ function tarjetaDatos(p) {
 
 function descargarCopia() {
   const p = perfil(); if (!p) return;
-  try { C.descargar(C.crearCopia(p), C.nombreArchivo(p)); vibrar(); toast('Copia descargada'); return true; } catch (err) { console.error(err); toast('No se ha podido crear el Excel'); return false; }
+  try { C.descargar(C.crearCopia(p), C.nombreArchivo(p)); vibrar(); toast('Copia descargada'); return true; } catch (err) { console.error(err); toast(err.message || 'No se ha podido crear el Excel'); return false; }
 }
 
 function hojaNombre() {
@@ -819,8 +819,9 @@ function hojaTipo() {
   };
   ok.onclick = () => {
     if (!descargada && ok.dataset.confirmar !== 'si') { ok.dataset.confirmar = 'si'; ok.textContent = 'No has descargado la copia. Pulsa otra vez para seguir'; return; }
-    C.borrarDatosTipo();
-    guardarPerfil({ ...perfil(), tipo, relevo: tipo === 'relevos' ? relevo : null });
+    // Primero se guarda el perfil nuevo; solo si sale bien se borran los datos (si algo falla, todo vuelve como estaba)
+    try { C.transaccion(() => { guardarPerfil({ ...perfil(), tipo, relevo: tipo === 'relevos' ? relevo : null }); C.borrarDatosTipo(); }); }
+    catch (err) { console.error(err); toast('No se ha podido cambiar: no se ha borrado nada'); return; }
     cerrarHoja();
     empezarDeCero();
     toast(`Ahora eres ${TIPOS[tipo].nombre}`);
@@ -839,8 +840,8 @@ function hojaCargar(copia) {
   $('#c-no', v).onclick = cerrarHoja;
   $('#c-ok', v).onclick = () => {
     const cp = copia.perfil;
-    guardarPerfil({ nombre: perfil().nombre, tipo: cp.tipo, zona: cp.zona, relevo: cp.relevo, puesto: cp.puesto, historialZonas: cp.historialZonas });
-    C.aplicarCopia(copia);
+    try { C.transaccion(() => { guardarPerfil({ nombre: perfil().nombre, tipo: cp.tipo, zona: cp.zona, relevo: cp.relevo, puesto: cp.puesto, historialZonas: cp.historialZonas }); C.aplicarCopia(copia); }); }
+    catch (err) { console.error(err); toast('No se han podido cargar: tus datos siguen como estaban'); return; }
     cerrarHoja(); vibrar();
     estadoCal.relevo = null;
     pintarTodo();

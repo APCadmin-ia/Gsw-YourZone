@@ -73,7 +73,7 @@ export function crearXlsx(hojas) {
 }
 
 // ---------- Leer .xlsx ----------
-const MAX_DESCOMPRIMIDO = 8 * 1024 * 1024; // 8 MB por parte, de sobra para una copia de datos
+const MAX_DESCOMPRIMIDO = 24 * 1024 * 1024; // 24 MB por parte, de sobra para una copia de datos
 
 async function inflar(bytes, esperado) {
   if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador no puede abrir archivos comprimidos');
@@ -131,7 +131,31 @@ const desEsc = (s) => s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-f]+);/gi, (m
   const cp = x[1] === 'x' || x[1] === 'X' ? parseInt(x.slice(2), 16) : parseInt(x.slice(1), 10);
   return cp > 0 && cp < 0x110000 ? String.fromCodePoint(cp) : '';
 });
-const textoDe = (xml) => [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => desEsc(m[1])).join('');
+/**
+ * Recorre los elementos <tag …>…</tag> o <tag …/> en orden y en tiempo lineal (sin expresiones regulares
+ * que vuelvan atrás: un XML manipulado no puede bloquear la app). Si encuentra uno sin cerrar, se detiene.
+ */
+function elementos(xml, tag, max = 200000) {
+  const out = [], abre = '<' + tag, cierra = '</' + tag + '>';
+  let pos = 0;
+  while (out.length < max) {
+    const i = xml.indexOf(abre, pos);
+    if (i < 0) break;
+    const sig = xml.charAt(i + abre.length);
+    if (!(sig === '>' || sig === '/' || sig === ' ' || sig === '\t' || sig === '\n' || sig === '\r')) { pos = i + abre.length; continue; }
+    const fin = xml.indexOf('>', i);
+    if (fin < 0) break;
+    const attrs = xml.slice(i + abre.length, fin).slice(0, 4000);
+    if (xml.charAt(fin - 1) === '/') { out.push({ attrs, dentro: '' }); pos = fin + 1; continue; }
+    const c = xml.indexOf(cierra, fin);
+    if (c < 0) break;
+    out.push({ attrs, dentro: xml.slice(fin + 1, c) });
+    pos = c + cierra.length;
+  }
+  return out;
+}
+const attr = (a, n) => { const m = a.match(new RegExp(`(?:^|\\s)${n}="([^"]{0,500})"`)); return m ? m[1] : undefined; };
+const textoDe = (xml) => elementos(xml, 't').map((e) => desEsc(e.dentro)).join('');
 
 /**
  * Lee un .xlsx y devuelve { hojas: { nombre: [[celda, ...], ...] } } con todo como texto o número.
@@ -143,39 +167,38 @@ export async function leerXlsx(buf, soloHojas = null) {
   const rels = await leer('xl/_rels/workbook.xml.rels');
   if (!wb || !rels) throw new Error('No es un archivo Excel válido');
   const ss = await leer('xl/sharedStrings.xml');
-  const compartidos = ss ? [...ss.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textoDe(m[1])) : [];
+  const compartidos = ss ? elementos(ss, 'si').map((e) => textoDe(e.dentro)) : [];
   const destino = {};
-  for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
-    const id = m[0].match(/Id="([^"]+)"/)?.[1], t = m[0].match(/Target="([^"]+)"/)?.[1];
+  for (const { attrs } of elementos(rels, 'Relationship')) {
+    const id = attr(attrs, 'Id'), t = attr(attrs, 'Target');
     if (id && t) destino[id] = t.replace(/^\/?(xl\/)?/, 'xl/');
   }
   const hojas = {};
-  for (const m of wb.matchAll(/<sheet\b[^>]*>/g)) {
-    const nombre = desEsc(m[0].match(/name="([^"]*)"/)?.[1] || '');
-    const rid = m[0].match(/r:id="([^"]+)"/)?.[1];
+  for (const { attrs } of elementos(wb, 'sheet')) {
+    const nombre = desEsc(attr(attrs, 'name') || '');
+    const rid = attr(attrs, 'r:id');
     if (soloHojas && !soloHojas.includes(nombre)) continue;
     const xml = rid && destino[rid] ? await leer(destino[rid]) : null;
     if (!xml) continue;
     const filas = [];
-    for (const f of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+    for (const f of elementos(xml, 'row', 20000)) {
       const fila = [];
-      for (const c of f[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-        const attrs = c[1], dentro = c[2] || '';
-        const ref = attrs.match(/r="([A-Z]+)\d+"/)?.[1];
+      for (const c of elementos(f.dentro, 'c', 60)) {
+        const ref = attr(c.attrs, 'r')?.match(/^([A-Z]{1,3})\d+$/)?.[1];
         let col = fila.length;
         if (ref) { col = 0; for (const ch of ref) col = col * 26 + ch.charCodeAt(0) - 64; col--; }
-        const t = attrs.match(/t="([^"]+)"/)?.[1];
-        const v = dentro.match(/<v>([\s\S]*?)<\/v>/)?.[1];
+        if (col > 50) continue;
+        const t = attr(c.attrs, 't');
+        const ve = elementos(c.dentro, 'v', 1)[0];
+        const v = ve ? ve.dentro : undefined;
         let val = '';
         if (t === 's') val = compartidos[+v] ?? '';
-        else if (t === 'inlineStr') val = textoDe(dentro);
+        else if (t === 'inlineStr') val = textoDe(c.dentro);
         else if (t === 'str' || t === 'e' || t === 'b') val = v != null ? desEsc(v) : '';
         else if (v != null) val = Number.isFinite(+v) ? +v : desEsc(v);
-        if (col > 50) continue;
         fila[col] = val;
       }
       filas.push(fila);
-      if (filas.length > 20000) break;
     }
     hojas[nombre] = filas;
   }

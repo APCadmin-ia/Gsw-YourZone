@@ -17,4 +17,6 @@ export const VACACIONES_OFICINA = { dias: 30, computo: 'laborables' };
 export const HORAS_EXTRA = { paso: 0.5, maxDia: 16 };
 
 // Límites de seguridad para los textos que escribe la persona y para cargar copias.
-export const LIMITES = { texto: 300, nombre: 80, puesto: 60, archivoMB: 3, registros: 5000 };
+// nota: largo máximo de una nota; notas: cuántas notas como mucho. archivoMB: tamaño máximo de una copia en Excel
+// (se comprueba al descargarla y al cargarla, así cualquier copia que haga la app se puede recuperar).
+export const LIMITES = { texto: 300, nombre: 80, puesto: 60, nota: 2000, notas: 1000, archivoMB: 15, registros: 5000 };
