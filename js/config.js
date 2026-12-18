@@ -1,5 +1,5 @@
 // Configuración general de la app
-export const VERSION = '2.0.1';
+export const VERSION = '2.0.2';
 
 // URL del script de Google (Apps Script) que guarda los usuarios en la hoja de Drive.
 // Mientras esté vacía, la app funciona igual pero no envía nada.

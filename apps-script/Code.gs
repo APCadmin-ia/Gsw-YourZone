@@ -31,8 +31,9 @@ function doPost(e) {
   if (!lock.tryLock(10000)) return respuesta('ocupado');
   try {
     for (var i = 0; i < eventos.length; i++) {
-      try { procesar(eventos[i]); } catch (err) { /* se ignora el evento con errores */ }
+      try { procesar(eventos[i]); } catch (err) { console.error('Evento ' + i + ': ' + err); }
     }
+    try { refrescarActivos(); } catch (err) { console.error('Activos: ' + err); }
   } finally {
     lock.releaseLock();
   }
@@ -105,5 +106,19 @@ function procesar(ev) {
   n = fila == -1 ? h.getLastRow() + 1 : fila + 2;
   h.getRange(n, 1, 1, 3).setValues([[nombre, perfil, zona]]);
   h.getRange(n, 5, 1, 2).setValues([[fecha, id]]);
-  h.getRange(n, 4).setFormula('=IF(TODAY()-INT(E' + n + ')<=7,"Sí","No")');
+  h.getRange(n, 4).setValue('Sí');
 }
+
+/** Activo = uso en los ultimos 7 dias. Se recalcula en cada envio (sin formulas: dependen del idioma de la hoja) */
+function refrescarActivos() {
+  var h = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(HOJA_USUARIOS);
+  if (!h || h.getLastRow() < 2) return;
+  var n = h.getLastRow() - 1;
+  var usos = h.getRange(2, 5, n, 1).getValues();
+  var lim = new Date().getTime() - 7 * 24 * 3600 * 1000;
+  var activos = usos.map(function (f) { var d = new Date(f[0]); return [!isNaN(d.getTime()) && d.getTime() >= lim ? 'Sí' : 'No']; });
+  h.getRange(2, 4, n, 1).setValues(activos);
+}
+
+/** Para comprobar desde el navegador que la implementacion esta viva */
+function doGet() { return respuesta('GSW YourZone: ok'); }
