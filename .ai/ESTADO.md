@@ -10,7 +10,7 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Pruebas: `npm test` → 92/92 batería del agente + 79/79 perfiles (18-dic).
 
 ## Estado actual
-- Versión 2.0.1 (perfiles Relevos / H. oficina / Eventual) PUBLICADA el 18-dic (PR #8). Empieza de cero: no migra datos de la v1.
+- Versión 2.0.2 (perfiles Relevos / H. oficina / Eventual) PUBLICADA el 18-dic (PR #8). Empieza de cero: no migra datos de la v1.
 - Apps Script desplegado por el propietario (18-dic) y `URL_REGISTRO` configurada en v2.0.1. Falta comprobar que llegan registros a la hoja. Opcional futuro: sección de administrador con clave comprobada en Apps Script.
 
 ## Pendiente (para más adelante)

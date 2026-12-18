@@ -469,7 +469,7 @@ function preguntar(q) {
 // ================= Documentación =================
 // Para añadir documentos: añade una entrada a la categoría que corresponda (o una categoría nueva).
 const DOCUMENTACION = [
-  { categoria: 'Calendarios', desc: 'Calendarios oficiales de relevos', icono: 'calendario', abierta: true, docs: [
+  { categoria: 'Calendarios', desc: 'Calendarios oficiales de relevos', icono: 'calendario', docs: [
     { titulo: 'Calendario de relevos 2027', desc: 'PDF · Relevos A–E · UGT-FICA', vista: 'docs/calendario_2027_vista.jpg', imagen: 'docs/calendario_2027.jpg', pdf: 'docs/calendario_relevos_2027.pdf' },
   ] },
   { categoria: 'Convenio colectivo', desc: 'Próximamente', icono: 'convenio', docs: [] }, // añadir aquí el PDF del convenio
