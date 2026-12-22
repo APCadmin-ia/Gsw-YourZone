@@ -126,6 +126,25 @@ t('basura no rompe', X.limpiarUsuario('hola').params.length === 0 && X.limpiarUs
   // marzo 2027 cubre oct 2026–mar 2027: u0 empieza en 2026-01, sí calculable
   t('paga de marzo calculable con datos desde 2026-01', X.pagaExtra('2027-03', u0, datos)?.desde === '2026-10');
 }
+// ---------- Puestos (escalón y categoría automáticos) ----------
+{
+  const PU = await import('../js/puestos.js');
+  const { ZONAS } = await import('../js/zonas.js');
+  const dp = JSON.parse(readFileSync(new URL('../data/puestos.json', import.meta.url)));
+  await PU.cargarPuestos(async () => dp);
+  t('puestos: todos válidos contra las tablas', PU.validarPuestos(dp, datos, ZONAS).length === 0, PU.validarPuestos(dp, datos, ZONAS).join('|'));
+  t('cada zona de la app tiene puestos', ZONAS.every((z) => PU.puestosDeZona(z).length > 0), ZONAS.filter((z) => !PU.puestosDeZona(z).length).join(','));
+  const op = PU.todosPuestos().find((p) => p.nombre === 'Operador/a panelista de colada continua');
+  t('panelista de colada: nivel 18 y Oficial 1 (como la nómina real)', op && op.nivel === 18 && op.categoria === 'Oficial 1');
+  const of1 = PU.todosPuestos().find((p) => p.nombre === 'Oficial de 1ª de mantenimiento mecánico');
+  t('oficial de 1ª de mantenimiento: nivel 18, Oficial 1', of1 && of1.nivel === 18 && of1.categoria === 'Oficial 1');
+  t('ids con caracteres válidos para guardar', PU.todosPuestos().every((p) => /^[\w-]{1,80}$/.test(p.id)));
+  t('el puestoId se conserva al guardar datos', X.limpiarUsuario({ params: [{ desde: '2026-01', escalon: 18, puestoId: op.id }] }).params[0].puestoId === op.id);
+  t('puestoId raro se descarta', X.limpiarUsuario({ params: [{ desde: '2026-01', escalon: 18, puestoId: '<x>' }] }).params[0].puestoId === '');
+  const malo = JSON.parse(JSON.stringify(dp)); malo.puestos[0].nivel = 99;
+  t('un puesto con nivel inexistente se detecta', PU.validarPuestos(malo, datos, ZONAS).length > 0);
+}
+
 // ---------- Copia: la transacción también restaura los datos económicos ----------
 {
   const C = await import('../js/copia.js');

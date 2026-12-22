@@ -52,7 +52,7 @@ export function tablaEn(ym, datos = DATOS) {
 }
 
 // ================= Datos del usuario (con fecha de efecto) =================
-// { params: [{ desde, escalon, categoria, antiguedad, tpp }], irpf: [{ desde, pct }], ss: [{ desde, pct }] }
+// { params: [{ desde, escalon, categoria, antiguedad, tpp, puestoId }], irpf: [{ desde, pct }], ss: [{ desde, pct }] }
 const num = (x) => (typeof x === 'string' ? Number(x.replace(',', '.')) : x);
 const pctValido = (x) => { const n = num(x); return typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 60 ? Math.round(n * 100) / 100 : null; };
 
@@ -71,6 +71,7 @@ export function limpiarUsuario(o) {
     return {
       desde: x.desde, escalon,
       categoria: typeof x.categoria === 'string' ? x.categoria.slice(0, 60) : '',
+      puestoId: typeof x.puestoId === 'string' && /^[\w-]{1,80}$/.test(x.puestoId) ? x.puestoId : '',
       antiguedad: typeof x.antiguedad === 'string' && FECHA_RE.test(x.antiguedad) ? x.antiguedad : '',
       tpp: Number.isFinite(tpp) && tpp >= 0 && tpp <= 3 ? tpp : 0,
     };

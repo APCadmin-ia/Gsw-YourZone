@@ -52,7 +52,7 @@ export const RECORRIDOS = {
     { sel: D('nom-mes'), t: 'Elige el mes', x: 'Cambia de mes para ver su desglose. Los meses que aún no han llegado son una previsión.' },
     { sel: D('nom-total'), t: 'El desglose', x: 'Cada línea dice cuánto es y cómo se ha calculado. Las que ponen «estimación» aún no están confirmadas con una nómina real.' },
     { sel: D('nom-irpf'), t: 'Neto (opcional)', x: 'Si escribes el IRPF que te retienen (y la Seguridad Social), verás una cifra aproximada de lo que te queda.' },
-    { sel: D('nom-datos'), t: 'Mis datos', x: 'Tu escalón, la categoría de tus quinquenios y tu fecha de antigüedad. Si cambian, añade el cambio desde su mes: los meses anteriores no se tocan.' },
+    { sel: D('nom-datos'), t: 'Mis datos', x: 'Con qué datos se ha calculado. Se piden una sola vez al registrarte; si cambian, los cambias en Ajustes.' },
   ],
   agente: [
     { sel: '', t: 'El agente', x: 'Pregunta con tus palabras sobre el calendario, tus días o cómo usar la app. Responde al momento, sin conexión.' },
@@ -67,6 +67,7 @@ export const RECORRIDOS = {
   ajustes: [
     { sel: '', t: 'Ajustes', x: 'Tu perfil, tus datos y cómo se ve la app.' },
     { sel: D('aj-perfil'), t: 'Mi perfil', x: 'Tu nombre, tipo de trabajador, zona y puesto. En «Cambio de puesto» cambias de relevo, de zona o de tipo.' },
+    { sel: D('aj-nomina'), t: 'Mis datos de nómina', x: 'Tu puesto, escalón, antigüedad y puntos TPP. Si cambian, cámbialos aquí desde el mes que toque.' },
     { sel: D('aj-datos'), t: 'Mis datos', x: 'Descarga una copia en Excel de tus datos o cárgala de nuevo cuando la necesites.' },
     { sel: D('aj-ayuda'), t: 'Ver otra vez la ayuda', x: 'Vuelve a mostrar estas explicaciones en todas las secciones.' },
   ],

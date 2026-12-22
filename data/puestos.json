@@ -1,0 +1,394 @@
+{
+ "formato": "puestos",
+ "version": 1,
+ "fuente": "Disposición adicional novena del IX Convenio (clasificación por grupos profesionales: subgrupo, nivel salarial y categoría) y Anexo 4. La zona de cada puesto es una propuesta nuestra. «revisar»: la categoría de quinquenios no figura tal cual en el convenio y se ha deducido; confirmar con una nómina. Los grupos 1-3 (direcciones, jefaturas y técnicos) y los puestos sin nivel («N.V.») no están: se eligen como «Otro puesto».",
+ "puestos": [
+  {
+   "id": "horn-primer-hornero-a-horno-de-fusion",
+   "zona": "Hornos",
+   "nombre": "Primer hornero/a (horno de fusión)",
+   "subgrupo": "5.10",
+   "nivel": 16,
+   "categoria": "Prof.Sider 1",
+   "revisar": false
+  },
+  {
+   "id": "horn-horno-cuchara",
+   "zona": "Hornos",
+   "nombre": "Horno cuchara",
+   "subgrupo": "5.10",
+   "nivel": 16,
+   "categoria": "Prof.Sider 1",
+   "revisar": false
+  },
+  {
+   "id": "horn-cabina-del-horno-de-fusion",
+   "zona": "Hornos",
+   "nombre": "Cabina del horno de fusión",
+   "subgrupo": "5.13",
+   "nivel": 15,
+   "categoria": "Prof.Sider 2",
+   "revisar": false
+  },
+  {
+   "id": "horn-segundo-hornero-a-horno-de-fusion",
+   "zona": "Hornos",
+   "nombre": "Segundo hornero/a (horno de fusión)",
+   "subgrupo": "5.15",
+   "nivel": 13,
+   "categoria": "Prof.Sider 2",
+   "revisar": false
+  },
+  {
+   "id": "horn-polivalente-de-hornos-y-gruas-aceria",
+   "zona": "Hornos",
+   "nombre": "Polivalente de hornos y grúas (acería)",
+   "subgrupo": "5.14",
+   "nivel": 14,
+   "categoria": "Prof.Sider 2",
+   "revisar": false
+  },
+  {
+   "id": "horn-contramaestria-de-turno-de-hornos",
+   "zona": "Hornos",
+   "nombre": "Contramaestría de turno de hornos",
+   "subgrupo": "4.8",
+   "nivel": 21,
+   "categoria": "Contramaestre",
+   "revisar": true
+  },
+  {
+   "id": "cola-primer-colador-a",
+   "zona": "Colada continua",
+   "nombre": "Primer colador/a",
+   "subgrupo": "5.10",
+   "nivel": 16,
+   "categoria": "Prof.Sider 1",
+   "revisar": false
+  },
+  {
+   "id": "cola-cabina-de-colada-continua-cmc",
+   "zona": "Colada continua",
+   "nombre": "Cabina de colada continua (CMC)",
+   "subgrupo": "5.10",
+   "nivel": 16,
+   "categoria": "Prof.Sider 1",
+   "revisar": false
+  },
+  {
+   "id": "cola-operador-a-panelista-de-colada-continua",
+   "zona": "Colada continua",
+   "nombre": "Operador/a panelista de colada continua",
+   "subgrupo": "5.5",
+   "nivel": 18,
+   "categoria": "Oficial 1",
+   "revisar": false
+  },
+  {
+   "id": "cola-colador-a-vigilante-de-lineas",
+   "zona": "Colada continua",
+   "nombre": "Colador/a vigilante de líneas",
+   "subgrupo": "5.14",
+   "nivel": 14,
+   "categoria": "Prof.Sider 2",
+   "revisar": false
+  },
+  {
+   "id": "cola-cierres-y-artesas",
+   "zona": "Colada continua",
+   "nombre": "Cierres y artesas",
+   "subgrupo": "5.14",
+   "nivel": 14,
+   "categoria": "Prof.Sider 2",
+   "revisar": false
+  },
+  {
+   "id": "cola-cucharas",
+   "zona": "Colada continua",
+   "nombre": "Cucharas",
+   "subgrupo": "5.14",
+   "nivel": 14,
+   "categoria": "Prof.Sider 2",
+   "revisar": false
+  },
+  {
+   "id": "cola-encargado-a-de-cucharas-artesa-y-cierres",
+   "zona": "Colada continua",
+   "nombre": "Encargado/a de cucharas, artesa y cierres",
+   "subgrupo": "4.6",
+   "nivel": 15,
+   "categoria": "Encargado",
+   "revisar": true
+  },
+  {
+   "id": "cola-contramaestria-de-colada-continua",
+   "zona": "Colada continua",
+   "nombre": "Contramaestría de colada continua",
+   "subgrupo": "4.8",
+   "nivel": 21,
+   "categoria": "Contramaestre",
+   "revisar": true
+  },
+  {
+   "id": "cont-operario-a-de-control-de-calidad-de-barr",
+   "zona": "Control de calidad",
+   "nombre": "Operario/a de control de calidad de barras",
+   "subgrupo": "5.14",
+   "nivel": 14,
+   "categoria": "Prof.Sider 2",
+   "revisar": false
+  },
+  {
+   "id": "cont-equipo-de-control-de-calidad-de-laminaci",
+   "zona": "Control de calidad",
+   "nombre": "Equipo de control de calidad de laminación",
+   "subgrupo": "5.14",
+   "nivel": 14,
+   "categoria": "Prof.Sider 2",
+   "revisar": false
+  },
+  {
+   "id": "cont-encargado-a-de-control-de-calidad",
+   "zona": "Control de calidad",
+   "nombre": "Encargado/a de control de calidad",
+   "subgrupo": "4.10",
+   "nivel": 16,
+   "categoria": "Encargado",
+   "revisar": true
+  },
+  {
+   "id": "labo-analista-de-turno-de-aceria",
+   "zona": "Laboratorio",
+   "nombre": "Analista de turno de acería",
+   "subgrupo": "5.7",
+   "nivel": 17,
+   "categoria": "Analista 2",
+   "revisar": true
+  },
+  {
+   "id": "labo-analista-de-laboratorio-metalografico",
+   "zona": "Laboratorio",
+   "nombre": "Analista de laboratorio metalográfico",
+   "subgrupo": "5.7",
+   "nivel": 17,
+   "categoria": "Analista 2",
+   "revisar": true
+  },
+  {
+   "id": "labo-analista-gsw",
+   "zona": "Laboratorio",
+   "nombre": "Analista GSW",
+   "subgrupo": "5.7",
+   "nivel": 17,
+   "categoria": "Analista 2",
+   "revisar": true
+  },
+  {
+   "id": "labo-coordinacion-de-laboratorio",
+   "zona": "Laboratorio",
+   "nombre": "Coordinación de laboratorio",
+   "subgrupo": "4.4",
+   "nivel": 17,
+   "categoria": "Analista 1",
+   "revisar": true
+  },
+  {
+   "id": "mant-oficial-de-1a-de-mantenimiento-electrico",
+   "zona": "Mantenimiento",
+   "nombre": "Oficial de 1ª de mantenimiento eléctrico",
+   "subgrupo": "5.5",
+   "nivel": 18,
+   "categoria": "Oficial 1",
+   "revisar": false
+  },
+  {
+   "id": "mant-oficial-de-1a-de-mantenimiento-mecanico",
+   "zona": "Mantenimiento",
+   "nombre": "Oficial de 1ª de mantenimiento mecánico",
+   "subgrupo": "5.5",
+   "nivel": 18,
+   "categoria": "Oficial 1",
+   "revisar": false
+  },
+  {
+   "id": "mant-oficial-de-1a-de-caldereria",
+   "zona": "Mantenimiento",
+   "nombre": "Oficial de 1ª de calderería",
+   "subgrupo": "5.5",
+   "nivel": 18,
+   "categoria": "Oficial 1",
+   "revisar": false
+  },
+  {
+   "id": "mant-oficial-de-2a-de-mantenimiento-electrico",
+   "zona": "Mantenimiento",
+   "nombre": "Oficial de 2ª de mantenimiento eléctrico",
+   "subgrupo": "5.6",
+   "nivel": 17,
+   "categoria": "Oficial 2",
+   "revisar": false
+  },
+  {
+   "id": "mant-oficial-de-2a-de-mantenimiento-mecanico",
+   "zona": "Mantenimiento",
+   "nombre": "Oficial de 2ª de mantenimiento mecánico",
+   "subgrupo": "5.6",
+   "nivel": 17,
+   "categoria": "Oficial 2",
+   "revisar": false
+  },
+  {
+   "id": "mant-oficial-de-2a-de-caldereria",
+   "zona": "Mantenimiento",
+   "nombre": "Oficial de 2ª de calderería",
+   "subgrupo": "5.6",
+   "nivel": 17,
+   "categoria": "Oficial 2",
+   "revisar": false
+  },
+  {
+   "id": "mant-oficial-de-3a-de-mantenimiento-electrico",
+   "zona": "Mantenimiento",
+   "nombre": "Oficial de 3ª de mantenimiento eléctrico",
+   "subgrupo": "5.9",
+   "nivel": 16,
+   "categoria": "Oficial 3",
+   "revisar": false
+  },
+  {
+   "id": "mant-oficial-de-3a-de-mantenimiento-mecanico",
+   "zona": "Mantenimiento",
+   "nombre": "Oficial de 3ª de mantenimiento mecánico",
+   "subgrupo": "5.9",
+   "nivel": 16,
+   "categoria": "Oficial 3",
+   "revisar": false
+  },
+  {
+   "id": "mant-oficial-de-3a-de-caldereria",
+   "zona": "Mantenimiento",
+   "nombre": "Oficial de 3ª de calderería",
+   "subgrupo": "5.9",
+   "nivel": 16,
+   "categoria": "Oficial 3",
+   "revisar": false
+  },
+  {
+   "id": "mant-tecnico-a-de-mantenimiento-preventivo",
+   "zona": "Mantenimiento",
+   "nombre": "Técnico/a de mantenimiento preventivo",
+   "subgrupo": "5.1",
+   "nivel": 16,
+   "categoria": "Oficial 1",
+   "revisar": true
+  },
+  {
+   "id": "mant-engrasador-a-y-ayudante-mecanico-a",
+   "zona": "Mantenimiento",
+   "nombre": "Engrasador/a y ayudante mecánico/a",
+   "subgrupo": "6.4",
+   "nivel": 12,
+   "categoria": "Especialista",
+   "revisar": false
+  },
+  {
+   "id": "mant-maestria-de-turno-de-mantenimiento",
+   "zona": "Mantenimiento",
+   "nombre": "Maestría de turno de mantenimiento",
+   "subgrupo": "4.7",
+   "nivel": 21,
+   "categoria": "Maestro taller",
+   "revisar": true
+  },
+  {
+   "id": "parq-clasificacion-de-parque-de-chatarra",
+   "zona": "Parque de chatarra",
+   "nombre": "Clasificación de parque de chatarra",
+   "subgrupo": "5.14",
+   "nivel": 14,
+   "categoria": "Prof.Sider 2",
+   "revisar": false
+  },
+  {
+   "id": "alma-operario-a-de-almacen",
+   "zona": "Almacén",
+   "nombre": "Operario/a de almacén",
+   "subgrupo": "6.1",
+   "nivel": 14,
+   "categoria": "Almacen",
+   "revisar": true
+  },
+  {
+   "id": "alma-equipo-de-almacen-de-refractario-y-aditi",
+   "zona": "Almacén",
+   "nombre": "Equipo de almacén de refractario y aditivos",
+   "subgrupo": "6.3",
+   "nivel": 13,
+   "categoria": "Especialista",
+   "revisar": false
+  },
+  {
+   "id": "alma-operario-a-de-almacen-de-barras",
+   "zona": "Almacén",
+   "nombre": "Operario/a de almacén de barras",
+   "subgrupo": "5.13",
+   "nivel": 15,
+   "categoria": "Prof.Sider 2",
+   "revisar": false
+  },
+  {
+   "id": "ofic-oficial-de-1a-administrativo-a",
+   "zona": "Oficinas",
+   "nombre": "Oficial de 1ª administrativo/a",
+   "subgrupo": "5.1",
+   "nivel": 16,
+   "categoria": "Adm Oficial1",
+   "revisar": true
+  },
+  {
+   "id": "ofic-administracion-de-bascula-y-apa",
+   "zona": "Oficinas",
+   "nombre": "Administración de báscula y APA",
+   "subgrupo": "5.2",
+   "nivel": 16,
+   "categoria": "Adm Oficial1",
+   "revisar": true
+  },
+  {
+   "id": "ofic-oficial-de-2a-administrativo-a",
+   "zona": "Oficinas",
+   "nombre": "Oficial de 2ª administrativo/a",
+   "subgrupo": "5.3",
+   "nivel": 15,
+   "categoria": "Adm Oficial2",
+   "revisar": false
+  },
+  {
+   "id": "ofic-oficial-de-3a-administrativo-a",
+   "zona": "Oficinas",
+   "nombre": "Oficial de 3ª administrativo/a",
+   "subgrupo": "5.4",
+   "nivel": 14,
+   "categoria": "Adm Auxiliar",
+   "revisar": true
+  },
+  {
+   "id": "ofic-delineante-de-1a",
+   "zona": "Oficinas",
+   "nombre": "Delineante de 1ª",
+   "subgrupo": "4.3",
+   "nivel": 18,
+   "categoria": "Delineante 1",
+   "revisar": false
+  },
+  {
+   "id": "ofic-administracion-de-cliente-nacional-y-exp",
+   "zona": "Oficinas",
+   "nombre": "Administración de cliente nacional y exportación",
+   "subgrupo": "4.5",
+   "nivel": 16,
+   "categoria": "Adm Oficial1",
+   "revisar": true
+  }
+ ]
+}

@@ -7,7 +7,10 @@ import * as O from './oficina.js';
 import * as E from './eventual.js';
 import * as X from './economico.js';
 import { perfil } from './usuario.js';
-import { $, h, esc, toast, abrirHoja, cerrarHoja, vibrar } from './ui.js';
+import * as PU from './puestos.js';
+import { camposEconomicos } from './campos-economicos.js';
+import { guardarPerfil } from './usuario.js';
+import { $, h, esc, toast, abrirHoja, cerrarHoja, vibrar, ICO } from './ui.js';
 
 let mesSel = null; // 'AAAA-MM'
 
@@ -56,14 +59,14 @@ export function pintarNomina() {
   sel.querySelector('select').onchange = (e) => { mesSel = e.target.value; pintarNomina(); };
   panel.append(sel);
 
-  if (!X.vigente(u.params, mesSel) && !u.params.length) {
-    panel.append(h(`<div class="tarjeta" data-id="nom-datos"><h2>Primero, tus datos</h2>
-      <p class="ayuda">Para calcular tu nómina necesito tu escalón y, si tienes antigüedad, la categoría de tus quinquenios y la fecha desde la que cuentan. Los encuentras en tu nómina. Se guardan solo en este móvil.</p>
-      <button class="boton" data-a="datos">Poner mis datos</button></div>`));
+  if (!u.params.length) {
+    panel.append(h(`<div class="tarjeta" data-id="nom-datos"><h2>Faltan tus datos de nómina</h2>
+      <p class="ayuda">Se piden una sola vez al registrarte. Complétalos para ver tu desglose; después los cambias en Ajustes.</p>
+      <button class="boton" data-a="datos">Completar mis datos</button></div>`));
   } else {
     const r = X.calcularMes(mesSel, usoDelMes(p, mesSel), u, datos);
     panel.append(tarjetaResultado(r, u, datos));
-    panel.append(tarjetaDatos(u, datos));
+    panel.append(tarjetaResumen(u));
   }
   panel.onclick = (e) => { if (e.target.closest('[data-a="datos"]')) { vibrar(); hojaDatos(); } };
 }
@@ -104,43 +107,65 @@ function tarjetaResultado(r, u, datos) {
   return card;
 }
 
-function tarjetaDatos(u, datos) {
-  const filas = u.params.map((x) => `<div class="cambio-item"><span class="fila-texto"><b>Desde ${esc(X.nombreMes(x.desde))}</b><small>Escalón ${x.escalon}${x.categoria ? ` · ${esc(x.categoria)}` : ''}${x.antiguedad ? ` · antigüedad ${esc(x.antiguedad.split('-').reverse().join('/'))}` : ''}${x.tpp ? ` · TPP ${String(x.tpp).replace('.', ',')}` : ''}</small></span>
-    <button class="icono-btn" data-quitar="${x.desde}" aria-label="Quitar">✕</button></div>`).join('');
-  const c = h(`<div class="tarjeta" data-id="nom-datos"><h2>Mis datos</h2><div class="lista-cambios">${filas}</div>
-    <button class="boton secundario pequeno" data-a="datos">Cambiar mis datos</button>
-    <p class="ayuda">Cada cambio (por ejemplo un nuevo escalón) vale desde el mes que indiques y no altera los meses anteriores.</p></div>`);
-  c.onclick = (e) => {
-    const q = e.target.closest('[data-quitar]');
-    if (q) { const n = X.limpiarUsuario(X.usuario()); n.params = n.params.filter((x) => x.desde !== q.dataset.quitar); X.guardarUsuario(n); vibrar(); pintarNomina(); }
-  };
+/** Frase corta con los datos que se están usando */
+export function resumenDatos(u, ym) {
+  const x = X.vigente(u.params, ym) || u.params[u.params.length - 1];
+  if (!x) return 'Sin datos';
+  const datos = X.datosEconomicos(), nq = datos ? X.quinquenios(x.antiguedad, ym, datos.reglas.años_por_quinquenio) : 0;
+  const pu = PU.puestoPorId(x.puestoId);
+  return [`Escalón ${x.escalon}`, x.categoria ? x.categoria : null, x.categoria && x.antiguedad ? `${nq} ${nq === 1 ? 'quinquenio' : 'quinquenios'}` : null, x.tpp ? `TPP ${String(x.tpp).replace('.', ',')}` : null].filter(Boolean).join(' · ') + (pu ? '' : '');
+}
+
+function tarjetaResumen(u) {
+  const c = h(`<div class="tarjeta" data-id="nom-datos"><div class="fila"><span class="fila-texto"><b>Calculado con tus datos</b><small>${esc(resumenDatos(u, mesSel))}</small></span><button class="chip" data-a="ajustes">Cambiar en Ajustes</button></div></div>`);
+  c.onclick = (e) => { if (e.target.closest('[data-a="ajustes"]')) document.dispatchEvent(new CustomEvent('gsw-ir', { detail: { seccion: 'ajustes', abrir: 'aj-nomina' } })); };
   return c;
 }
 
-function hojaDatos() {
-  const datos = X.datosEconomicos(), u = X.usuario();
-  const base = X.vigente(u.params, mesSel) || u.params[u.params.length - 1] || {};
-  const t = X.tablaEn(mesSel, datos) || datos.tablas[datos.tablas.length - 1];
-  const meses = ['2026-01', ...mesesLista()].filter((v, i, a) => a.indexOf(v) === i);
-  const grupos = [...new Set(t.quinquenios.map((x) => x.grupo))];
+/** Desplegable de Ajustes: datos de nómina (se piden una vez al registrarse; aquí se cambian) */
+export function tarjetaNominaAjustes() {
+  const u = X.usuario(), p = perfil();
+  const hoy = D.hoy(), ym = X.ymDe(hoy.getFullYear(), hoy.getMonth());
+  const filas = u.params.map((x) => `<div class="cambio-item"><span class="fila-texto"><b>Desde ${esc(X.nombreMes(x.desde))}</b><small>Escalón ${x.escalon}${x.categoria ? ` · ${esc(x.categoria)}` : ''}${x.antiguedad ? ` · antigüedad ${esc(x.antiguedad.split('-').reverse().join('/'))}` : ''}${x.tpp ? ` · TPP ${String(x.tpp).replace('.', ',')}` : ''}</small></span>
+    <button class="icono-btn" data-quitar="${x.desde}" aria-label="Quitar">✕</button></div>`).join('');
+  const irpf = X.vigente(u.irpf, ym), ss = X.vigente(u.ss, ym);
+  const det = h(`<details class="grupo" id="g-nomina-datos" data-id="aj-nomina">
+    <summary><span class="ico">${ICO.nomina}</span><span><b>Mis datos de nómina</b><small>${u.params.length ? esc(resumenDatos(u, ym)) : 'Sin completar'}</small></span>${ICO.flecha}</summary>
+    <div class="grupo-cuerpo">
+      <p class="ayuda">${esc(p?.puesto ? `Puesto: ${p.puesto}. ` : '')}Con estos datos se calcula «Mi nómina». Se piden al registrarse; cámbialos aquí si cambian en tu nómina (por ejemplo, un nuevo escalón o puesto).</p>
+      <div class="lista-cambios">${filas || '<div class="grupo-vacio">Aún no has puesto tus datos.</div>'}</div>
+      <button class="boton secundario pequeno" data-a="datos">${u.params.length ? 'Cambiar mis datos' : 'Poner mis datos'}</button>
+      <p class="ayuda">Cada cambio vale desde el mes que indiques y no altera los meses anteriores.${irpf ? ` Retención de IRPF puesta: ${String(irpf.pct).replace('.', ',')} %${ss ? ` · Seguridad Social: ${String(ss.pct).replace('.', ',')} %` : ''} (se cambia en Mi nómina).` : ''}</p>
+    </div></details>`);
+  det.onclick = (e) => {
+    if (e.target.closest('[data-a="datos"]')) { vibrar(); hojaDatos(); return; }
+    const q = e.target.closest('[data-quitar]');
+    if (q) { const n = X.limpiarUsuario(X.usuario()); n.params = n.params.filter((x) => x.desde !== q.dataset.quitar); X.guardarUsuario(n); vibrar(); refrescarTodo(true); }
+  };
+  return det;
+}
+
+const refrescarTodo = (reabrir = false) => {
+  pintarNomina();
+  document.dispatchEvent(new CustomEvent('gsw-ajustes', { detail: { abrir: reabrir ? 'aj-nomina' : null } }));
+};
+
+export function hojaDatos() {
+  const datos = X.datosEconomicos(), u = X.usuario(), p = perfil();
+  if (!datos || !p) return;
+  const hoy = D.hoy(), ahora = X.ymDe(hoy.getFullYear(), hoy.getMonth());
+  const desde = ahora < '2026-01' ? '2026-01' : ahora;
+  const base = X.vigente(u.params, desde) || u.params[u.params.length - 1] || {};
   const v = h(`<div class="form-hoja"><h3>Mis datos de nómina</h3><div class="sub">Míralos en tu nómina. Se guardan solo en este móvil.</div>
-    <label><span class="etiqueta-mini">Valen desde</span><select class="campo" id="d-desde">${meses.map((ym) => `<option value="${ym}" ${ym === mesSel ? 'selected' : ''}>${esc(X.nombreMes(ym))}</option>`).join('')}</select></label>
-    <label><span class="etiqueta-mini">Escalón</span><select class="campo" id="d-esc">${t.escalones.map((x) => `<option value="${x.escalon}" ${x.escalon === base.escalon ? 'selected' : ''}>Escalón ${x.escalon}</option>`).join('')}</select></label>
-    <label><span class="etiqueta-mini">Categoría de tus quinquenios (antigüedad)</span><select class="campo" id="d-cat"><option value="">No tengo antigüedad / no lo sé</option>
-      ${grupos.map((g) => `<optgroup label="${esc(g)}">${t.quinquenios.filter((x) => x.grupo === g).map((x) => `<option ${x.categoria === base.categoria ? 'selected' : ''}>${esc(x.categoria)}</option>`).join('')}</optgroup>`).join('')}</select></label>
-    <label><span class="etiqueta-mini">Fecha de antigüedad en la empresa</span><input type="date" class="campo" id="d-ant" min="1960-01-01" max="2030-12-31" value="${esc(base.antiguedad || '')}"></label>
-    <label><span class="etiqueta-mini">Puntos del plus TPP (tóxico, penoso, peligroso)</span><select class="campo" id="d-tpp"><option value="0">Ninguno / no lo sé</option>
-      ${(t.tpp || []).map((x) => `<option value="${x.puntos}" ${x.puntos === base.tpp ? 'selected' : ''}>${String(x.puntos).replace('.', ',')} ${x.puntos === 1 ? 'punto' : 'puntos'} (${eur(x.euros_hora)} la hora)</option>`).join('')}</select></label>
-    <p class="ayuda" id="d-aviso"></p>
-    <button class="boton" id="d-ok">Guardar</button></div>`);
-  const aviso = $('#d-aviso', v);
-  const cat = $('#d-cat', v), ant = $('#d-ant', v);
-  const revisa = () => { aviso.textContent = cat.value && !ant.value ? 'Pon también la fecha de antigüedad para contar los quinquenios.' : ''; };
-  cat.onchange = revisa; ant.onchange = revisa; revisa();
+    <div id="d-eco"></div><p class="ayuda" id="d-aviso"></p><button class="boton" id="d-ok">Guardar</button></div>`);
+  const eco = camposEconomicos({ tipo: p.tipo, zona: p.zona, base, mostrarAnt: true, mostrarDesde: true, desde, puestoTexto: p.puesto });
+  $('#d-eco', v).append(eco.el);
   $('#d-ok', v).onclick = () => {
-    const ent = { desde: $('#d-desde', v).value, escalon: +$('#d-esc', v).value, categoria: cat.value, antiguedad: ant.value, tpp: +$('#d-tpp', v).value };
-    X.guardarUsuario(X.ponerDato(X.usuario(), 'params', ent));
-    cerrarHoja(); vibrar(); toast('Datos guardados'); pintarNomina();
+    const lec = eco.leer();
+    if (!lec.entrada) { $('#d-aviso', v).textContent = 'Elige tu escalón (o tu puesto) para poder calcular.'; return; }
+    X.guardarUsuario(X.ponerDato(X.usuario(), 'params', lec.entrada));
+    if (lec.puestoNombre && lec.puestoNombre !== p.puesto) guardarPerfil({ ...perfil(), puesto: lec.puestoNombre });
+    cerrarHoja(); vibrar(); toast(lec.avisos[0] || 'Datos guardados'); refrescarTodo(true);
   };
   abrirHoja(v);
 }
