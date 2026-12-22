@@ -315,8 +315,8 @@
    "nombre": "Operario/a de almacén",
    "subgrupo": "6.1",
    "nivel": 14,
-   "categoria": "Almacen",
-   "revisar": true
+   "categoria": "Especialista",
+   "revisar": false
   },
   {
    "id": "alma-equipo-de-almacen-de-refractario-y-aditi",

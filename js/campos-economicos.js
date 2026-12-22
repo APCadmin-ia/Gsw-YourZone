@@ -48,20 +48,28 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
     else partes.push('Se rellenan solos al elegir tu puesto. Si no sale el tuyo, elige «Otro puesto» y ponlos tal como aparecen en tu nómina.');
     q('nota').textContent = partes.join(' ');
   };
+  // Se recuerda qué valores se rellenaron solos, para no pisar lo que la persona escribió a mano
+  let escAuto = false, catAuto = false;
   const aplicarPuesto = () => {
     const v = q('puesto').value;
     q('otro-fila').hidden = v !== OTRO;
     const p = PU.puestoPorId(v);
-    if (p) { if (tipoAct !== 'eventual') q('esc').value = String(p.nivel); q('cat').value = p.categoria; }
+    if (p) {
+      if (tipoAct !== 'eventual') { q('esc').value = String(p.nivel); escAuto = true; }
+      q('cat').value = p.categoria; catAuto = true;
+    }
     nota();
   };
   q('puesto').onchange = aplicarPuesto;
+  q('esc').addEventListener('change', () => { escAuto = false; });
+  q('cat').addEventListener('change', () => { catAuto = false; });
 
   // Valores iniciales
   const enLista = base.puestoId && PU.puestoPorId(base.puestoId);
   pintarPuestos(enLista ? base.puestoId : (puestoTexto && !base.puestoId ? OTRO : (base.puestoId ? OTRO : '')));
   if (q('puesto').value === OTRO) q('otro').value = puestoTexto || '';
   if (base.escalon) q('esc').value = String(base.escalon);
+  escAuto = false; catAuto = false;
   if (base.categoria) q('cat').value = base.categoria;
   if (base.tpp) q('tpp').value = String(base.tpp);
   if (mostrarAnt && base.antiguedad) q('ant').value = base.antiguedad;
@@ -70,8 +78,23 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
 
   return {
     el,
-    setZona(z) { zonaAct = z; pintarPuestos(''); nota(); },
-    setTipo(tp) { tipoAct = tp; nota(); },
+    /** Al cambiar de zona se conserva el puesto anterior como texto (si ya no está en la lista), con sus datos */
+    setZona(z) {
+      const actual = q('puesto').value, previo = PU.puestoPorId(actual);
+      const nombre = previo ? previo.nombre : actual === OTRO ? q('otro').value : '';
+      zonaAct = z;
+      if (previo && previo.zona === z) { pintarPuestos(actual); nota(); return; }
+      pintarPuestos(actual ? OTRO : '');
+      if (actual) q('otro').value = nombre;
+      nota();
+    },
+    setTipo(tp) {
+      tipoAct = tp;
+      const p = PU.puestoPorId(q('puesto').value);
+      if (tp === 'eventual') { if (escAuto) { q('esc').value = ''; escAuto = false; } }
+      else if (p && (escAuto || !q('esc').value)) { q('esc').value = String(p.nivel); escAuto = true; }
+      nota();
+    },
     /** Lee y comprueba lo escrito. entrada = null si no hay escalón (no se guardan datos de nómina) */
     leer() {
       const v = q('puesto').value, p = PU.puestoPorId(v);
