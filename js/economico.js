@@ -94,10 +94,10 @@ export function ponerDato(u, clave, entrada) {
 export function quinquenios(antiguedad, ym, años = 5) {
   if (!FECHA_RE.test(antiguedad || '')) return 0;
   const [a, m, d] = antiguedad.split('-').map(Number);
-  const finMes = new Date(+ym.slice(0, 4), +ym.slice(5), 0);
-  let n = finMes.getFullYear() - a;
-  if (finMes.getMonth() + 1 < m || (finMes.getMonth() + 1 === m && finMes.getDate() < d)) n--;
-  return Math.max(0, Math.floor(n / años));
+  // Art. 20: se devenga desde el día 1 del mes en que se cumple (días 1-15) o del mes siguiente (día 16 en adelante)
+  const inicio = a * 12 + (m - 1) + (d >= 16 ? 1 : 0);
+  const actual = +ym.slice(0, 4) * 12 + (+ym.slice(5) - 1);
+  return actual >= inicio ? Math.floor((actual - inicio) / (años * 12)) : 0;
 }
 
 const tablaDe = (datos, ym) => tablaEn(ym, datos);

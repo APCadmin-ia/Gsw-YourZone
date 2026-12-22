@@ -7,7 +7,7 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Entorno de Codex Cloud (necesario para encargarle programación): PENDIENTE. Pedírselo al propietario en el mensaje inicial si se va a delegar programación.
 
 ## Comandos
-- Pruebas: `npm test` → 92/92 batería del agente + 79/79 perfiles + 66/66 convenio/bajas/horario + 71/71 económico (22-dic).
+- Pruebas: `npm test` → 92/92 batería del agente + 79/79 perfiles + 66/66 convenio/bajas/horario + 75/75 económico (22-dic).
 
 ## Estado actual
 - Versión 2.2.0 EN PR (rama `claude/project-thread-qp1h28`), pendiente de OK de Adrián para integrar: menú lateral desplegable en móvil (3 rayas arriba a la izquierda; se abre también deslizando desde el borde izquierdo; ya NO se pasa de sección deslizando; en escritorio el menú sigue fijo) y sección nueva «Mi nómina» (`js/economico.js` motor puro, `js/vista-nomina.js` pantalla, `data/economico.json` tablas con vigencia). Los datos de la persona (escalón, categoría de quinquenios, fecha de antigüedad, puntos TPP, % IRPF y Seguridad Social opcionales) se guardan con «desde qué mes» y entran en la copia Excel. Confirmado con nómina real: salario del mes, antigüedad y paga extra. Marcado «estimación»: nocturnidad (noches × 8 h), plus festivo (días × 8 h), TPP, horas extra. NO incluido: descuento de salidas, pago en baja (art. 86), comparación con nómina subida (descartada por Adrián).

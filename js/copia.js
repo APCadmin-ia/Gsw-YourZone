@@ -14,7 +14,7 @@ import { VERSION, LIMITES } from './config.js';
 const HOJA_COPIA = 'Copia';
 const TROZO = 30000; // una celda de Excel admite hasta 32.767 caracteres
 const K_DATOS = { relevos: ['gsw2.cambios', 'gsw2.bajas'], oficina: ['gsw2.vacaciones', 'gsw2.horasExtra', 'gsw2.bajas'], eventual: ['gsw2.jornadas'] };
-const K_TODAS = ['gsw2.perfil', 'gsw2.notas', ...new Set(Object.values(K_DATOS).flat())];
+const K_TODAS = ['gsw2.perfil', 'gsw2.notas', 'gsw2.economico', ...new Set(Object.values(K_DATOS).flat())];
 const MAX_BYTES = LIMITES.archivoMB * 1024 * 1024;
 const MAX_JSON = Math.floor(MAX_BYTES / 2); // caracteres de la copia oculta
 

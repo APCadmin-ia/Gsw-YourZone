@@ -38,6 +38,9 @@ t('antigüedad 05/07/2017 → 1 quinquenio en dic 2026', X.quinquenios('2017-07-
 t('el mes anterior a cumplir 5 años → 0', X.quinquenios('2022-07-05', '2027-06') === 0);
 t('el mes en que cumple 5 años → 1 (se cuenta ese mes)', X.quinquenios('2022-07-05', '2027-07') === 1);
 t('10 años → 2', X.quinquenios('2017-01-01', '2027-06') === 2);
+t('aniversario el día 15 → ese mes', X.quinquenios('2022-07-15', '2027-07') === 1);
+t('aniversario el día 16 → mes siguiente (art. 20)', X.quinquenios('2022-07-16', '2027-07') === 0 && X.quinquenios('2022-07-16', '2027-08') === 1);
+t('aniversario el día 31 → mes siguiente', X.quinquenios('2022-07-31', '2027-07') === 0 && X.quinquenios('2022-07-31', '2027-08') === 1);
 t('sin fecha → 0', X.quinquenios('', '2027-06') === 0);
 
 // ---------- Datos del usuario ----------
@@ -122,6 +125,13 @@ t('basura no rompe', X.limpiarUsuario('hola').params.length === 0 && X.limpiarUs
   t('abril no tiene paga', X.pagaExtra('2027-04', u0, datos) === undefined);
   // marzo 2027 cubre oct 2026–mar 2027: u0 empieza en 2026-01, sí calculable
   t('paga de marzo calculable con datos desde 2026-01', X.pagaExtra('2027-03', u0, datos)?.desde === '2026-10');
+}
+// ---------- Copia: la transacción también restaura los datos económicos ----------
+{
+  const C = await import('../js/copia.js');
+  X.guardarUsuario(u0);
+  try { C.transaccion(() => { X.guardarUsuario(X.ponerDato(u0, 'params', { desde: '2026-02', escalon: 21, categoria: '', antiguedad: '', tpp: 0 })); throw new Error('fallo simulado'); }); } catch { /* esperado */ }
+  t('fallo posterior: se restaura el historial económico original', X.usuario().params.length === 1 && X.usuario().params[0].escalon === 18);
 }
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);
