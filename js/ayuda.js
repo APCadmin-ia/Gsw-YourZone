@@ -13,7 +13,8 @@ const notas = { sel: D('cal-notas'), t: 'Mis notas', x: 'Apunta recordatorios. S
 export const RECORRIDOS = {
   inicio: [
     { sel: '', t: 'Bienvenido a GSW YourZone', x: 'Te enseñamos lo básico en unos pocos pasos. Toca la pantalla para seguir.' },
-    { sel: D('nav'), t: 'Las secciones', x: 'Calendario, Agente, Documentación y Ajustes. También puedes pasar de una a otra deslizando el dedo.' },
+    { sel: D('menu-btn'), t: 'El menú', x: 'Toca las tres rayas para abrir el menú con las secciones: Calendario, Mi nómina, Agente, Documentación y Ajustes. También puedes abrirlo deslizando el dedo desde el borde izquierdo de la pantalla.' },
+    { sel: D('nav'), t: 'Las secciones', x: 'Calendario, Mi nómina, Agente, Documentación y Ajustes. Toca una para ir a ella.' },
     { sel: D('ayuda-btn'), t: 'Ayuda en cada sección', x: 'Si tienes dudas, toca este botón y te explicamos la sección en la que estés.' },
   ],
   'calendario-relevos': [
@@ -45,6 +46,13 @@ export const RECORRIDOS = {
     { sel: D('ev-contador'), t: 'Mi contador', x: 'Elige un mes y ve cuántos días, mañanas, tardes, noches y festivos llevas.' },
     { sel: D('ev-proximos'), t: 'Próximos días', x: 'Los días que tienes por delante. Toca el lápiz para cambiar la fecha o el turno si te lo cambian.' },
     notas,
+  ],
+  nomina: [
+    { sel: '', t: 'Mi nómina', x: 'Aquí ves lo que te correspondería cobrar cada mes, concepto a concepto, y por qué.' },
+    { sel: D('nom-mes'), t: 'Elige el mes', x: 'Cambia de mes para ver su desglose. Los meses que aún no han llegado son una previsión.' },
+    { sel: D('nom-total'), t: 'El desglose', x: 'Cada línea dice cuánto es y cómo se ha calculado. Las que ponen «estimación» aún no están confirmadas con una nómina real.' },
+    { sel: D('nom-irpf'), t: 'Neto (opcional)', x: 'Si escribes el IRPF que te retienen (y la Seguridad Social), verás una cifra aproximada de lo que te queda.' },
+    { sel: D('nom-datos'), t: 'Mis datos', x: 'Tu escalón, la categoría de tus quinquenios y tu fecha de antigüedad. Si cambian, añade el cambio desde su mes: los meses anteriores no se tocan.' },
   ],
   agente: [
     { sel: '', t: 'El agente', x: 'Pregunta con tus palabras sobre el calendario, tus días o cómo usar la app. Responde al momento, sin conexión.' },

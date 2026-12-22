@@ -5,6 +5,7 @@ import * as P from './personal.js';
 import * as O from './oficina.js';
 import * as E from './eventual.js';
 import * as B from './bajas.js';
+import * as X from './economico.js';
 import { crearXlsx, leerXlsx } from './excel.js';
 import { normalizarPerfil } from './usuario.js';
 import { TIPOS } from './zonas.js';
@@ -49,7 +50,7 @@ const siNo = (b) => (b ? 'Sí' : 'No');
 
 /** Datos del perfil actual (solo los de su tipo + notas) */
 export function datosActuales(tipo) {
-  const d = { notas: P.notas() };
+  const d = { notas: P.notas(), economico: X.usuario() };
   if (tipo === 'relevos') { d.cambios = P.cambios(); d.bajas = B.bajas(); }
   if (tipo === 'oficina') { d.vacaciones = O.vacaciones(); d.horasExtra = O.horasExtra(); d.bajas = B.bajas(); }
   if (tipo === 'eventual') d.jornadas = E.jornadas();
@@ -127,7 +128,7 @@ export function validarCopia(c) {
   const perfil = normalizarPerfil({ ...c.perfil, id: 'copia' });
   if (!perfil) throw new Error('El perfil de la copia no es válido');
   const d = c.datos && typeof c.datos === 'object' ? c.datos : {};
-  const datos = { notas: limpiarNotas(d.notas) };
+  const datos = { notas: limpiarNotas(d.notas), economico: X.limpiarUsuario(d.economico) };
   if (perfil.tipo === 'relevos') { datos.cambios = limpiarCambios(d.cambios); datos.bajas = B.limpiarBajas(d.bajas); }
   if (perfil.tipo === 'oficina') { datos.vacaciones = O.limpiarVacaciones(d.vacaciones); datos.horasExtra = O.limpiarHoras(d.horasExtra); datos.bajas = B.limpiarBajas(d.bajas); }
   if (perfil.tipo === 'eventual') datos.jornadas = E.limpiarJornadas(d.jornadas);
@@ -180,6 +181,7 @@ export function aplicarCopia(copia) {
     throw new ErrorCopia(`Con esta copia tendrías ${actuales.length + nuevas.length} notas y el máximo es ${LIMITES.notas}: borra algunas antes de cargarla`);
   }
   borrarDatosTipo();
+  if (d.economico && (d.economico.params.length || d.economico.irpf.length || d.economico.ss.length)) X.guardarUsuario(d.economico);
   if (d.cambios) P.escribir('gsw2.cambios', d.cambios);
   if (d.vacaciones) O.guardarVacaciones(d.vacaciones);
   if (d.horasExtra) O.guardarTodasHoras(d.horasExtra);

@@ -1,0 +1,449 @@
+{
+ "formato": "economico",
+ "version": 1,
+ "aviso": "Datos económicos de GSW YourZone. Para actualizarlos basta con añadir una tabla nueva a «tablas» con su fecha «desde» (formato AAAA-MM); la app usa la vigente en cada mes. Las tablas anteriores se conservan para los meses pasados.",
+ "tablas": [
+  {
+   "id": "2026+0,5",
+   "desde": "2026-01",
+   "hasta": null,
+   "fuente": "Hoja «TABLA SALARIAL 2026+0,5» y reverso «TABLA QUINQUENIOS» (USO GSW). Verificadas contra el Anexo 1 y 3 del IX Convenio x 1,0631 y contra una nómina real de paga extra.",
+   "escalones": [
+    {
+     "escalon": 6,
+     "salario_base_dia": 73.05,
+     "salario_hora": 14.06,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2214.23,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1525.19
+    },
+    {
+     "escalon": 7,
+     "salario_base_dia": 74.6,
+     "salario_hora": 14.36,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2261.35,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1558.29
+    },
+    {
+     "escalon": 8,
+     "salario_base_dia": 75.96,
+     "salario_hora": 14.62,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2302.66,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1592.99
+    },
+    {
+     "escalon": 9,
+     "salario_base_dia": 77.33,
+     "salario_hora": 14.89,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2343.99,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1624.9
+    },
+    {
+     "escalon": 10,
+     "salario_base_dia": 78.93,
+     "salario_hora": 15.19,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2392.57,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1658.41
+    },
+    {
+     "escalon": 11,
+     "salario_base_dia": 80.52,
+     "salario_hora": 15.5,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2440.82,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1692.7
+    },
+    {
+     "escalon": 12,
+     "salario_base_dia": 82.07,
+     "salario_hora": 15.8,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2487.71,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1726.59
+    },
+    {
+     "escalon": 13,
+     "salario_base_dia": 83.61,
+     "salario_hora": 16.1,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2534.45,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1762.46
+    },
+    {
+     "escalon": 14,
+     "salario_base_dia": 85.21,
+     "salario_hora": 16.4,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2582.97,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1789.33
+    },
+    {
+     "escalon": 15,
+     "salario_base_dia": 86.76,
+     "salario_hora": 16.7,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2629.79,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1830.62
+    },
+    {
+     "escalon": 16,
+     "salario_base_dia": 88.36,
+     "salario_hora": 17.01,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2678.31,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1865.69
+    },
+    {
+     "escalon": 17,
+     "salario_base_dia": 90.55,
+     "salario_hora": 17.43,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2744.77,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1913.38
+    },
+    {
+     "escalon": 18,
+     "salario_base_dia": 92.69,
+     "salario_hora": 17.84,
+     "nocturno_hora": 4.46,
+     "mes_y_pagas": 2809.79,
+     "plus_sdf_hora": 9.76,
+     "calculo_horas_extra_mes": 1961.07
+    },
+    {
+     "escalon": 19,
+     "salario_base_dia": 94.84,
+     "salario_hora": 18.26,
+     "nocturno_hora": 4.56,
+     "mes_y_pagas": 2874.87,
+     "plus_sdf_hora": 9.99,
+     "calculo_horas_extra_mes": 2008.78
+    },
+    {
+     "escalon": 20,
+     "salario_base_dia": 96.98,
+     "salario_hora": 18.67,
+     "nocturno_hora": 4.67,
+     "mes_y_pagas": 2939.83,
+     "plus_sdf_hora": 10.21,
+     "calculo_horas_extra_mes": 2056.45
+    },
+    {
+     "escalon": 21,
+     "salario_base_dia": 99.18,
+     "salario_hora": 19.09,
+     "nocturno_hora": 4.77,
+     "mes_y_pagas": 3006.35,
+     "plus_sdf_hora": 10.44,
+     "calculo_horas_extra_mes": 2103.35
+    }
+   ],
+   "quinquenios": [
+    {
+     "categoria": "Especialista",
+     "grupo": "Personal obrero",
+     "fijo_mes": 60.21,
+     "valor_hora": 0.38
+    },
+    {
+     "categoria": "Oficial 1",
+     "grupo": "Personal obrero",
+     "fijo_mes": 61.13,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Oficial 2",
+     "grupo": "Personal obrero",
+     "fijo_mes": 60.73,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Oficial 3",
+     "grupo": "Personal obrero",
+     "fijo_mes": 60.33,
+     "valor_hora": 0.38
+    },
+    {
+     "categoria": "Prof.Sider 1",
+     "grupo": "Personal obrero",
+     "fijo_mes": 60.91,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Prof.Sider 2",
+     "grupo": "Personal obrero",
+     "fijo_mes": 60.62,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Prof.Sider 3",
+     "grupo": "Personal obrero",
+     "fijo_mes": 60.3,
+     "valor_hora": 0.38
+    },
+    {
+     "categoria": "Almacen",
+     "grupo": "Personal obrero",
+     "fijo_mes": 60.85,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Adm Jefe1",
+     "grupo": "Personal administrativo",
+     "fijo_mes": 64.41,
+     "valor_hora": 0.41
+    },
+    {
+     "categoria": "Adm Jefe2",
+     "grupo": "Personal administrativo",
+     "fijo_mes": 63.46,
+     "valor_hora": 0.4
+    },
+    {
+     "categoria": "Adm Oficial1",
+     "grupo": "Personal administrativo",
+     "fijo_mes": 62.18,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Adm Oficial2",
+     "grupo": "Personal administrativo",
+     "fijo_mes": 61.32,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Adm Auxiliar",
+     "grupo": "Personal administrativo",
+     "fijo_mes": 60.26,
+     "valor_hora": 0.38
+    },
+    {
+     "categoria": "Jefe taller",
+     "grupo": "Técnico no titulado",
+     "fijo_mes": 64.31,
+     "valor_hora": 0.41
+    },
+    {
+     "categoria": "Maestro taller",
+     "grupo": "Técnico no titulado",
+     "fijo_mes": 62.44,
+     "valor_hora": 0.4
+    },
+    {
+     "categoria": "Maestro 2",
+     "grupo": "Técnico no titulado",
+     "fijo_mes": 62.11,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Contramaestre",
+     "grupo": "Técnico no titulado",
+     "fijo_mes": 62.44,
+     "valor_hora": 0.4
+    },
+    {
+     "categoria": "Encargado",
+     "grupo": "Técnico no titulado",
+     "fijo_mes": 61.17,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Delineante proyectista",
+     "grupo": "Técnicos de oficina",
+     "fijo_mes": 63.75,
+     "valor_hora": 0.4
+    },
+    {
+     "categoria": "Delineante 1",
+     "grupo": "Técnicos de oficina",
+     "fijo_mes": 62.18,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Delineante 2",
+     "grupo": "Técnicos de oficina",
+     "fijo_mes": 61.32,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Ofic Auxiliar",
+     "grupo": "Técnicos de oficina",
+     "fijo_mes": 60.26,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Org Jefe1",
+     "grupo": "Técnicos de organización",
+     "fijo_mes": 63.75,
+     "valor_hora": 0.4
+    },
+    {
+     "categoria": "Org Jefe2",
+     "grupo": "Técnicos de organización",
+     "fijo_mes": 63.46,
+     "valor_hora": 0.4
+    },
+    {
+     "categoria": "Tecn Org 1",
+     "grupo": "Técnicos de organización",
+     "fijo_mes": 62.18,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Tecn Org 2",
+     "grupo": "Técnicos de organización",
+     "fijo_mes": 61.31,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Lab Jefe1",
+     "grupo": "Técnicos de laboratorio",
+     "fijo_mes": 64.84,
+     "valor_hora": 0.41
+    },
+    {
+     "categoria": "Lab Jefe2",
+     "grupo": "Técnicos de laboratorio",
+     "fijo_mes": 63.34,
+     "valor_hora": 0.4
+    },
+    {
+     "categoria": "Analista 1",
+     "grupo": "Técnicos de laboratorio",
+     "fijo_mes": 61.89,
+     "valor_hora": 0.39
+    },
+    {
+     "categoria": "Analista 2",
+     "grupo": "Técnicos de laboratorio",
+     "fijo_mes": 60.82,
+     "valor_hora": 0.38
+    },
+    {
+     "categoria": "Lab Auxiliar",
+     "grupo": "Técnicos de laboratorio",
+     "fijo_mes": 60.26,
+     "valor_hora": 0.38
+    },
+    {
+     "categoria": "Ingenieria",
+     "grupo": "Técnicos titulados",
+     "fijo_mes": 67.97,
+     "valor_hora": 0.43
+    },
+    {
+     "categoria": "Perito",
+     "grupo": "Técnicos titulados",
+     "fijo_mes": 67.22,
+     "valor_hora": 0.43
+    },
+    {
+     "categoria": "Ayte Ing",
+     "grupo": "Técnicos titulados",
+     "fijo_mes": 65.9,
+     "valor_hora": 0.42
+    },
+    {
+     "categoria": "Grado Social",
+     "grupo": "Técnicos titulados",
+     "fijo_mes": 64.31,
+     "valor_hora": 0.41
+    },
+    {
+     "categoria": "ATS",
+     "grupo": "Técnicos titulados",
+     "fijo_mes": 67.22,
+     "valor_hora": 0.43
+    }
+   ],
+   "tpp": [
+    {
+     "puntos": 1,
+     "euros_hora": 0.33
+    },
+    {
+     "puntos": 1.5,
+     "euros_hora": 0.49
+    },
+    {
+     "puntos": 2,
+     "euros_hora": 0.69
+    },
+    {
+     "puntos": 2.5,
+     "euros_hora": 1.37
+    },
+    {
+     "puntos": 3,
+     "euros_hora": 1.63
+    }
+   ]
+  }
+ ],
+ "reglas": {
+  "pagas_al_año": 16,
+  "horas_año": 1696,
+  "recargo_hora_extra": 0.75,
+  "horas_jornada": 8,
+  "años_por_quinquenio": 5,
+  "pagas_extra": {
+   "3": {
+    "desde": [
+     -1,
+     10
+    ],
+    "hasta": [
+     0,
+     3
+    ]
+   },
+   "7": {
+    "desde": [
+     0,
+     1
+    ],
+    "hasta": [
+     0,
+     6
+    ]
+   },
+   "10": {
+    "desde": [
+     0,
+     4
+    ],
+    "hasta": [
+     0,
+     9
+    ]
+   },
+   "12": {
+    "desde": [
+     0,
+     7
+    ],
+    "hasta": [
+     0,
+     12
+    ]
+   }
+  },
+  "pagas_extra_nota": "Art. 21: marzo (oct-mar), julio (ene-jun), octubre (abr-sep), diciembre (jul-dic). Formato [desplazamiento de año, mes]."
+ }
+}

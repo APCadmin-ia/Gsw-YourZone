@@ -12,7 +12,7 @@ const RELEVOS = ['A', 'B', 'C', 'D', 'E'];
 /** Borra una sola vez los datos de prueba de la versión 1 (se conservan tema, tamaño de texto y vista). */
 export function limpiarV1() {
   if (localStorage.getItem('gsw2.iniciada')) return;
-  ['gsw.perfil', 'gsw.cambios', 'gsw.notas', 'gsw.cola', 'gsw.ultimoPing', 'gsw.seccion'].forEach((k) => localStorage.removeItem(k));
+  ['gsw.perfil', 'gsw.cambios', 'gsw.notas', 'gsw.cola', 'gsw.ultimoPing', 'gsw.seccion', 'gsw.sec'].forEach((k) => localStorage.removeItem(k));
   localStorage.setItem('gsw2.iniciada', new Date().toISOString());
 }
 
