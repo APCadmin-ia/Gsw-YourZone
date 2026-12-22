@@ -14,6 +14,8 @@ import * as O from './oficina.js';
 import * as E from './eventual.js';
 import * as AP from './agente-personal.js';
 import * as VE from './vista-eventual.js';
+import { pintarNomina } from './vista-nomina.js';
+import { cargarEconomico } from './economico.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1, seg, activarSeg, centrarChip, bajarA } from './ui.js';
 
 
@@ -26,9 +28,12 @@ function aplicarTema(t) {
 }
 
 
-// ================= Navegación con deslizamiento =================
-const PANELES = ['calendario', 'agente', 'documentacion', 'ajustes'];
+// ================= Navegación: menú lateral =================
+// El menú se abre con el botón de 3 rayas o deslizando desde el borde izquierdo (móvil).
+// Ya no se pasa de una sección a otra deslizando por la pantalla.
+const PANELES = ['calendario', 'nomina', 'agente', 'documentacion', 'ajustes'];
 let actual = 0;
+const esEscritorio = () => matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px)').matches;
 function irA(i, animar = true) {
   actual = Math.max(0, Math.min(PANELES.length - 1, i));
   const track = $('#track');
@@ -40,41 +45,72 @@ function irA(i, animar = true) {
   const titulo = $('#titulo-seccion');
   titulo.style.opacity = 0;
   setTimeout(() => { titulo.textContent = document.querySelectorAll('.panel')[actual].dataset.titulo; titulo.style.opacity = 1; }, 120);
-  localStorage.setItem('gsw.seccion', actual);
+  localStorage.setItem('gsw.sec', PANELES[actual]);
+  if (PANELES[actual] === 'nomina') pintarNomina();
   if (PANELES[actual] === 'agente') setTimeout(() => $('#panel-agente').scrollTo({ top: 1e6 }), 50);
   // Ayuda guiada: sale sola la primera vez en cada sección
   const sec = PANELES[actual];
   clearTimeout(irA.t);
   irA.t = setTimeout(() => { if (PANELES[actual] === sec) R.lanzarSeccion(sec); }, 650);
 }
-function activarDeslizamiento() {
-  const vp = $('#viewport'), track = $('#track');
+
+const menuAbierto = () => $('#tabbar').classList.contains('abierto');
+function menu(abrir, enfocar = true) {
+  if (esEscritorio()) return;
+  const nav = $('#tabbar'), fondo = $('#menu-fondo'), btn = $('#menu-btn');
+  nav.classList.remove('arrastrando'); nav.style.removeProperty('--menu-x'); fondo.style.opacity = '';
+  nav.classList.toggle('abierto', abrir);
+  btn.setAttribute('aria-expanded', String(abrir));
+  btn.setAttribute('aria-label', abrir ? 'Cerrar el menú' : 'Abrir el menú');
+  if (abrir) { fondo.hidden = false; requestAnimationFrame(() => fondo.classList.add('visible')); if (enfocar) (nav.querySelector('.tab.activo') || nav.querySelector('.tab'))?.focus(); }
+  else { fondo.classList.remove('visible'); setTimeout(() => { if (!menuAbierto()) fondo.hidden = true; }, 320); if (enfocar) btn.focus(); }
+}
+
+function activarMenu() {
+  const vp = $('#viewport'), nav = $('#tabbar'), fondo = $('#menu-fondo');
   vp.addEventListener('scroll', () => { if (vp.scrollLeft) vp.scrollLeft = 0; });
-  let x0, y0, dx, decidido, horizontal, ancho;
-  vp.addEventListener('touchstart', (e) => {
-    if (e.target.closest('.chips, input, .no-swipe')) { x0 = null; return; }
-    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; decidido = false; horizontal = false; ancho = vp.clientWidth;
-  }, { passive: true });
-  vp.addEventListener('touchmove', (e) => {
-    if (x0 == null) return;
-    const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
-    if (!decidido && (Math.abs(mx) > 8 || Math.abs(my) > 8)) { decidido = true; horizontal = Math.abs(mx) > Math.abs(my) * 1.2; }
-    if (!horizontal) return;
-    dx = mx;
-    if ((actual === 0 && dx > 0) || (actual === PANELES.length - 1 && dx < 0)) dx /= 3; // resistencia en los extremos
-    track.classList.add('arrastrando');
-    track.style.transform = `translateX(calc(${-actual * 100}% + ${dx}px))`;
-  }, { passive: true });
-  vp.addEventListener('touchend', () => {
-    if (x0 == null || !horizontal) return;
-    const umbral = ancho * 0.22;
-    if (dx < -umbral) irA(actual + 1); else if (dx > umbral) irA(actual - 1); else irA(actual);
-    x0 = null;
-  });
-  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => irA(+t.dataset.i)));
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { irA(+t.dataset.i); if (menuAbierto()) menu(false, false); }));
+  $('#menu-btn').addEventListener('click', () => { vibrar(); menu(!menuAbierto()); });
+  fondo.addEventListener('click', () => menu(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuAbierto()) menu(false); });
+  matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px)').addEventListener('change', () => menu(false, false));
   $('#ayuda-btn').addEventListener('click', () => { vibrar(); if (!R.lanzarSeccion(PANELES[actual], true)) toast('Cierra la ventana abierta para ver la ayuda'); });
   // Ordenador: rueda horizontal del panel táctil desactivada para no mover el carrusel
   vp.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) e.preventDefault(); }, { passive: false });
+
+  // Gesto: abrir desde el borde izquierdo y cerrar deslizando hacia la izquierda
+  let modo = null, x0 = 0, y0 = 0, ancho = 0, decidido = false, horizontal = false, prog = 0;
+  const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  document.addEventListener('touchstart', (e) => {
+    modo = null;
+    if (esEscritorio() || e.touches.length !== 1 || document.querySelector('.bienvenida, .visor') || !document.getElementById('hoja').hidden) return;
+    const t = e.touches[0];
+    if (menuAbierto()) modo = 'cerrar';
+    else if (t.clientX <= rem() * 1.6) modo = 'abrir';
+    else return;
+    x0 = t.clientX; y0 = t.clientY; ancho = nav.offsetWidth; decidido = false; horizontal = false; prog = menuAbierto() ? 1 : 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!modo) return;
+    const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
+    if (!decidido && (Math.abs(mx) > 8 || Math.abs(my) > 8)) {
+      decidido = true; horizontal = Math.abs(mx) > Math.abs(my) * 1.2 && (modo === 'abrir' ? mx > 0 : mx < 0);
+      if (horizontal) { nav.classList.add('arrastrando'); fondo.hidden = false; }
+    }
+    if (!horizontal) return;
+    prog = Math.max(0, Math.min(1, (modo === 'abrir' ? 0 : 1) + mx / ancho));
+    nav.style.setProperty('--menu-x', `${(prog - 1) * 100}%`);
+    fondo.style.opacity = prog;
+  }, { passive: true });
+  const fin = () => {
+    if (!modo) return;
+    const m = modo; modo = null;
+    if (!horizontal) return;
+    const abrir = m === 'abrir' ? prog > 0.35 : prog > 0.65;
+    menu(abrir, false);
+  };
+  document.addEventListener('touchend', fin);
+  document.addEventListener('touchcancel', fin);
 }
 
 // ================= Calendario =================
@@ -953,17 +989,18 @@ function registrarSW() {
 }
 
 // ================= Inicio =================
-function pintarTodo() { pintarCalendario(); pintarAgente(); pintarDocumentacion(); pintarAjustes(); }
+function pintarTodo() { pintarCalendario(); pintarNomina(); pintarAgente(); pintarDocumentacion(); pintarAjustes(); }
 
 async function iniciar() {
   limpiarV1();
   aplicarTema(localStorage.getItem('gsw.tema') || 'auto');
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => aplicarTema(localStorage.getItem('gsw.tema') || 'auto'));
   const errores = await D.cargar();
+  try { await cargarEconomico(); } catch (e) { console.warn(e); }
   if (errores.length) { console.warn(errores); toast('Revisa el archivo del calendario: ' + errores[0]); }
   pintarTodo();
-  activarDeslizamiento();
-  irA(+(localStorage.getItem('gsw.seccion') || 0), false);
+  activarMenu();
+  irA(Math.max(0, PANELES.indexOf(localStorage.getItem('gsw.sec') || 'calendario')), false);
   if (!perfil()) pantallaRegistro(); else { pingDiario(); setTimeout(mostrarAvisos, 700); }
   registrarSW();
 }

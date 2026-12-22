@@ -1,0 +1,137 @@
+// Pruebas de la versión 2.2: datos económicos y motor de «Mi nómina».
+// Uso: node test/economico.mjs
+import { readFileSync } from 'node:fs';
+const mem = new Map();
+globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+const X = await import('../js/economico.js');
+const datos = JSON.parse(readFileSync(new URL('../data/economico.json', import.meta.url)));
+await X.cargarEconomico(async () => datos);
+
+let ok = 0, ko = 0;
+const t = (nombre, cond, info = '') => { if (cond) ok++; else { ko++; console.log('✗', nombre, info); } };
+const casi = (a, b, tol = 0.011) => Math.abs(a - b) <= tol;
+const T = datos.tablas[0];
+
+// ---------- Datos ----------
+t('datos válidos', X.validarDatos(datos).length === 0, X.validarDatos(datos).join('|'));
+t('16 escalones (6 a 21)', T.escalones.length === 16 && T.escalones[0].escalon === 6 && T.escalones[15].escalon === 21);
+t('36 categorías de quinquenios', T.quinquenios.length === 36);
+t('5 tramos de TPP', T.tpp.length === 5);
+for (const e of T.escalones) {
+  t(`escalón ${e.escalon}: base día × 30,3125 ≈ mes y pagas`, casi(e.salario_base_dia * 30.3125, e.mes_y_pagas, 0.6), `${e.salario_base_dia * 30.3125} vs ${e.mes_y_pagas}`);
+}
+t('escalón 14: horas extra 1789,33 (confirmado)', T.escalones.find((e) => e.escalon === 14).calculo_horas_extra_mes === 1789.33);
+t('auxiliar de oficina: 0,39 la hora (confirmado)', T.quinquenios.find((x) => x.categoria === 'Ofic Auxiliar').valor_hora === 0.39);
+t('SDF = 54,69 % de la hora (escalón 21)', casi(T.escalones.find((e) => e.escalon === 21).salario_hora * 0.5469, 10.44, 0.02));
+t('tabla vigente en 2027-03', X.tablaEn('2027-03')?.id === '2026+0,5');
+t('sin tabla antes de 2026', X.tablaEn('2025-12') === null);
+{
+  const malo = JSON.parse(JSON.stringify(datos)); malo.tablas.push({ ...malo.tablas[0], id: 'x', desde: '2026-06' });
+  t('tablas solapadas se detectan', X.validarDatos(malo).some((m) => /solapan/.test(m)));
+  const sin = JSON.parse(JSON.stringify(datos)); delete sin.tablas[0].escalones[0].mes_y_pagas;
+  t('escalón incompleto se detecta', X.validarDatos(sin).length > 0);
+  t('formato malo se detecta', X.validarDatos({}).length > 0);
+}
+
+// ---------- Quinquenios ----------
+t('antigüedad 05/07/2017 → 1 quinquenio en dic 2026', X.quinquenios('2017-07-05', '2026-12') === 1);
+t('el mes anterior a cumplir 5 años → 0', X.quinquenios('2022-07-05', '2027-06') === 0);
+t('el mes en que cumple 5 años → 1 (se cuenta ese mes)', X.quinquenios('2022-07-05', '2027-07') === 1);
+t('10 años → 2', X.quinquenios('2017-01-01', '2027-06') === 2);
+t('aniversario el día 15 → ese mes', X.quinquenios('2022-07-15', '2027-07') === 1);
+t('aniversario el día 16 → mes siguiente (art. 20)', X.quinquenios('2022-07-16', '2027-07') === 0 && X.quinquenios('2022-07-16', '2027-08') === 1);
+t('aniversario el día 31 → mes siguiente', X.quinquenios('2022-07-31', '2027-07') === 0 && X.quinquenios('2022-07-31', '2027-08') === 1);
+t('sin fecha → 0', X.quinquenios('', '2027-06') === 0);
+
+// ---------- Datos del usuario ----------
+const u0 = X.limpiarUsuario({ params: [{ desde: '2026-01', escalon: 18, categoria: 'Oficial 1', antiguedad: '2017-07-05', tpp: 0 }] });
+t('usuario válido', u0.params.length === 1 && u0.params[0].escalon === 18);
+t('escalón fuera de rango se descarta', X.limpiarUsuario({ params: [{ desde: '2026-01', escalon: 30 }] }).params.length === 0);
+t('mes mal escrito se descarta', X.limpiarUsuario({ params: [{ desde: '2026-13', escalon: 10 }] }).params.length === 0);
+t('IRPF > 60 se descarta', X.limpiarUsuario({ irpf: [{ desde: '2026-01', pct: 80 }] }).irpf.length === 0);
+t('IRPF con coma', X.limpiarUsuario({ irpf: [{ desde: '2026-01', pct: '15,5' }] }).irpf[0].pct === 15.5);
+t('basura no rompe', X.limpiarUsuario('hola').params.length === 0 && X.limpiarUsuario(null).irpf.length === 0);
+
+// ---------- Cálculo con la nómina real de la paga de diciembre (escalón 18, Oficial 1, 1 quinquenio) ----------
+{
+  const r = X.calcularMes('2026-12', { tipo: 'relevos', trabajados: 0, noches: 0, festivos: 0 }, u0, datos, { fraccionPaga: 0.9912 });
+  const paga = r.lineas.find((x) => x.id === 'paga');
+  t('nómina real: paga de diciembre = 2785,05 + 60,59 = 2845,64', paga && casi(paga.importe, 2845.64, 0.02), paga?.importe);
+  t('mensualidad del escalón 18 = 2809,79', r.lineas.find((x) => x.id === 'salario').importe === 2809.79);
+  t('antigüedad de 1 quinquenio oficial 1 = 61,13', r.lineas.find((x) => x.id === 'antiguedad').importe === 61.13);
+  const conIrpf = X.calcularMes('2026-12', { tipo: 'relevos', trabajados: 0, noches: 0, festivos: 0 }, { ...u0, irpf: [{ desde: '2026-01', pct: 23.95 }] }, datos, { fraccionPaga: 0.9912 });
+  const extraNeto = paga.importe - paga.importe * 0.2395;
+  t('IRPF 23,95 % sobre la paga = 681,53 y líquido 2164,11', casi(paga.importe * 0.2395, 681.53, 0.02) && casi(extraNeto, 2164.11, 0.02));
+  t('neto aparece solo con IRPF', r.neto === null && conIrpf.neto !== null && conIrpf.irpf > 0);
+}
+
+// ---------- Meses sin paga y con pluses ----------
+{
+  const r = X.calcularMes('2027-02', { tipo: 'relevos', trabajados: 15, noches: 5, festivos: 4, salidas: 1, bajas: 2 }, u0, datos);
+  t('febrero: sin paga extra', !r.lineas.some((x) => x.id === 'paga'));
+  const noc = r.lineas.find((x) => x.id === 'nocturno'), sdf = r.lineas.find((x) => x.id === 'festivo');
+  t('nocturnidad = noches × 8 h × 4,46 (estimación)', noc.importe === 5 * 8 * 4.46 && noc.estimado, noc.importe);
+  t('plus festivo = días × 8 h × 9,76 (estimación)', casi(sdf.importe, 4 * 8 * 9.76) && sdf.estimado);
+  t('el salario y la antigüedad no son estimación', !r.lineas.find((x) => x.id === 'salario').estimado && !r.lineas.find((x) => x.id === 'antiguedad').estimado);
+  t('avisos de salidas y bajas', r.avisos.length === 2);
+  t('total = suma de líneas', casi(r.bruto, r.lineas.reduce((s, x) => s + x.importe, 0)));
+}
+{
+  const u = { ...u0, params: [{ ...u0.params[0], tpp: 2 }] };
+  const r = X.calcularMes('2027-02', { tipo: 'relevos', trabajados: 10, noches: 0, festivos: 0 }, u, datos);
+  t('TPP 2 puntos = días × 8 × 0,69', casi(r.lineas.find((x) => x.id === 'tpp').importe, 10 * 8 * 0.69));
+}
+{
+  const r = X.calcularMes('2027-02', { tipo: 'oficina', trabajados: 20, noches: 0, festivos: 0, horasExtra: 3 }, u0, datos);
+  const ex = r.lineas.find((x) => x.id === 'extras');
+  const valor = (1961.07 + 61.13) * 16 / 1696 * 1.75;
+  t('horas extra = (base + antigüedad) × 16 ÷ 1696 × 1,75', ex && casi(ex.importe, 3 * valor, 0.02), ex?.importe);
+  t('sin noches ni festivos para oficina', !r.lineas.some((x) => x.id === 'nocturno' || x.id === 'festivo'));
+}
+{
+  const r = X.calcularMes('2027-02', { tipo: 'eventual', trabajados: 6, noches: 2, festivos: 1, pendientes: 3 }, u0, datos);
+  t('eventual: salario por días × base día', casi(r.lineas.find((x) => x.id === 'salario').importe, 6 * 92.69) && r.lineas.find((x) => x.id === 'salario').estimado);
+  t('eventual: sin paga extra en la lista', !r.lineas.some((x) => x.id === 'paga'));
+  t('eventual: aviso de días asignados', r.avisos.some((a) => /asignados/.test(a)));
+}
+
+// ---------- Historial: un cambio de escalón no altera los meses anteriores ----------
+{
+  const u = X.ponerDato(u0, 'params', { desde: '2027-03', escalon: 19, categoria: 'Oficial 1', antiguedad: '2017-07-05', tpp: 0 });
+  const feb = X.calcularMes('2027-02', { tipo: 'relevos', trabajados: 0, noches: 0, festivos: 0 }, u, datos);
+  const abr = X.calcularMes('2027-04', { tipo: 'relevos', trabajados: 0, noches: 0, festivos: 0 }, u, datos);
+  t('febrero sigue con el escalón 18', feb.lineas[0].importe === 2809.79);
+  t('abril usa el escalón 19', abr.lineas[0].importe === T.escalones.find((e) => e.escalon === 19).mes_y_pagas);
+  // Paga de julio 2027 cubre ene-jun: dos meses con 19 y... marzo ya con 19
+  const jul = X.pagaExtra('2027-07', u, datos);
+  const e18 = 2809.79, e19 = T.escalones.find((e) => e.escalon === 19).mes_y_pagas;
+  t('paga de julio = media de enero-junio con cada escalón', casi(jul.salario, (2 * e18 + 4 * e19) / 6, 0.02), jul?.salario);
+  const re = X.ponerDato(u, 'params', { desde: '2027-03', escalon: 20, categoria: '', antiguedad: '', tpp: 0 });
+  t('misma fecha de efecto sustituye, no duplica', re.params.filter((x) => x.desde === '2027-03').length === 1 && re.params.length === 2);
+}
+{
+  const u = X.limpiarUsuario({ params: [{ desde: '2027-06', escalon: 18, categoria: 'Oficial 1', antiguedad: '2017-07-05' }] });
+  t('paga sin historial de todo el semestre = no calculable', X.pagaExtra('2027-07', u, datos) === null);
+  const r = X.calcularMes('2027-07', { tipo: 'relevos', trabajados: 0, noches: 0, festivos: 0 }, u, datos);
+  const l = r.lineas.find((x) => x.id === 'paga');
+  t('la línea de paga avisa y no inventa importe', l && l.importe === null);
+  t('el total ignora la paga no calculable', r.bruto === r.lineas.filter((x) => x.id !== 'paga').reduce((s, x) => s + x.importe, 0));
+  t('mes sin datos del usuario → faltan datos', X.calcularMes('2027-01', { tipo: 'relevos' }, u, datos).faltan === 'datos');
+  t('mes sin tabla → faltan tabla', X.calcularMes('2025-01', { tipo: 'relevos' }, u, datos).faltan === 'tabla');
+}
+{
+  const meses = { '03': 'oct–mar', '07': 'ene–jun', '10': 'abr–sep', '12': 'jul–dic' };
+  for (const m of Object.keys(meses)) t(`paga de ${meses[m]} existe en el mes ${m}`, X.pagaExtra(`2027-${m}`, u0, datos) !== undefined);
+  t('abril no tiene paga', X.pagaExtra('2027-04', u0, datos) === undefined);
+  // marzo 2027 cubre oct 2026–mar 2027: u0 empieza en 2026-01, sí calculable
+  t('paga de marzo calculable con datos desde 2026-01', X.pagaExtra('2027-03', u0, datos)?.desde === '2026-10');
+}
+// ---------- Copia: la transacción también restaura los datos económicos ----------
+{
+  const C = await import('../js/copia.js');
+  X.guardarUsuario(u0);
+  try { C.transaccion(() => { X.guardarUsuario(X.ponerDato(u0, 'params', { desde: '2026-02', escalon: 21, categoria: '', antiguedad: '', tpp: 0 })); throw new Error('fallo simulado'); }); } catch { /* esperado */ }
+  t('fallo posterior: se restaura el historial económico original', X.usuario().params.length === 1 && X.usuario().params[0].escalon === 18);
+}
+console.log(`${ok} correctas, ${ko} fallos`);
+process.exit(ko ? 1 : 0);
