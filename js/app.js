@@ -14,8 +14,10 @@ import * as O from './oficina.js';
 import * as E from './eventual.js';
 import * as AP from './agente-personal.js';
 import * as VE from './vista-eventual.js';
-import { pintarNomina } from './vista-nomina.js';
-import { cargarEconomico } from './economico.js';
+import { pintarNomina, tarjetaNominaAjustes } from './vista-nomina.js';
+import { camposEconomicos } from './campos-economicos.js';
+import * as X from './economico.js';
+import { cargarPuestos } from './puestos.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1, seg, activarSeg, centrarChip, bajarA } from './ui.js';
 
 
@@ -70,6 +72,8 @@ function activarMenu() {
   const vp = $('#viewport'), nav = $('#tabbar'), fondo = $('#menu-fondo');
   vp.addEventListener('scroll', () => { if (vp.scrollLeft) vp.scrollLeft = 0; });
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { irA(+t.dataset.i); if (menuAbierto()) menu(false, false); }));
+  document.addEventListener('gsw-ir', (e) => { irA(PANELES.indexOf(e.detail.seccion)); if (e.detail.abrir) setTimeout(() => { const d = document.querySelector(`[data-id="${e.detail.abrir}"]`); if (d) { d.open = true; d.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 450); });
+  document.addEventListener('gsw-ajustes', (e) => { pintarAjustes(); if (e.detail?.abrir) { const d = document.querySelector(`[data-id="${e.detail.abrir}"]`); if (d) d.open = true; } });
   $('#menu-btn').addEventListener('click', () => { vibrar(); menu(!menuAbierto()); });
   fondo.addEventListener('click', () => menu(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuAbierto()) menu(false); });
@@ -523,7 +527,9 @@ const DOCUMENTACION = [
   { categoria: 'Calendarios', desc: 'Calendarios oficiales de relevos', icono: 'calendario', docs: [
     { titulo: 'Calendario de relevos 2027', desc: 'PDF · Relevos A–E · UGT-FICA', vista: 'docs/calendario_2027_vista.jpg', imagen: 'docs/calendario_2027.jpg', pdf: 'docs/calendario_relevos_2027.pdf' },
   ] },
-  { categoria: 'Convenio colectivo', desc: 'Próximamente', icono: 'convenio', docs: [] }, // añadir aquí el PDF del convenio
+  { categoria: 'Convenio colectivo', desc: 'IX Convenio de Global Steel Wire', icono: 'convenio', docs: [
+    { titulo: 'IX Convenio colectivo de Global Steel Wire', desc: 'PDF · BOC 30-01-2025 · 65 páginas', vista: 'docs/convenio_vista.jpg', pdf: 'docs/convenio_colectivo_gsw_2024_2026.pdf' },
+  ] },
 ];
 function pintarDocumentacion() {
   const panel = $('#panel-documentacion');
@@ -544,8 +550,9 @@ function pintarDocumentacion() {
             <button class="doc-accion principal" data-a="ver">${ICO.ver} Ver</button>
             <a class="doc-accion" href="${d.pdf}" download target="_blank" rel="noopener">${ICO.pdf} PDF</a>
           </div></div>`);
-      $('.doc-vista', c).onclick = () => abrirVisor(d);
-      $('[data-a="ver"]', c).onclick = () => abrirVisor(d);
+      const ver = () => (d.imagen ? abrirVisor(d) : window.open(d.pdf, '_blank', 'noopener'));
+      $('.doc-vista', c).onclick = ver;
+      $('[data-a="ver"]', c).onclick = ver;
       cuerpo.append(c);
     }
     panel.append(det);
@@ -668,7 +675,7 @@ function pintarAjustes() {
       <div class="fila"><span class="fila-texto"><b>Ver otra vez la ayuda</b><small>Vuelve a salir la explicación de cada sección (botón «?» de arriba)</small></span><button class="chip" id="aj-repetir">Repetir</button></div></div>`);
   const pruebasCard = h(`<div class="tarjeta pruebas"><h2>Pruebas (temporal)</h2>
       <div class="fila"><span class="fila-texto"><b>Reiniciar la app</b><small>Borra todo lo guardado en este móvil y vuelve al registro, como recién instalada</small></span><button class="chip peligro" id="aj-reiniciar">Reiniciar</button></div></div>`);
-  panel.append(perfilCard, datosCard, aparienciaCard, calCard, sugCard, ayudaCard, appCard, pruebasCard, h(`<p class="version"><img class="logo logo-claro" src="img/logo_azul.png" alt=""><img class="logo logo-oscuro" src="img/logo_blanco.png" alt="">GSW YourZone · versión ${VERSION}</p>`));
+  panel.append(perfilCard, tarjetaNominaAjustes(), datosCard, aparienciaCard, calCard, sugCard, ayudaCard, appCard, pruebasCard, h(`<p class="version"><img class="logo logo-claro" src="img/logo_azul.png" alt=""><img class="logo logo-oscuro" src="img/logo_blanco.png" alt="">GSW YourZone · versión ${VERSION}</p>`));
   let sugTipo = 'sugerencia';
   activarSeg($('#sug-tipo', sugCard), (b) => { sugTipo = b.dataset.t; $('#sug-texto', sugCard).placeholder = sugTipo === 'error' ? '¿Qué ha fallado? ¿En qué pantalla?' : 'Escribe aquí…'; });
   const sugTxt = $('#sug-texto', sugCard), sugBtn = $('#sug-enviar', sugCard);
@@ -716,18 +723,21 @@ function pantallaRegistro() {
         <div class="r-relevo" hidden><label class="etiqueta">Tu relevo</label>${selectorRelevo(null)}</div>
         <label class="etiqueta" for="r-zona">Zona de trabajo</label>
         ${selectorZona('r-zona', '')}
-        <label class="etiqueta" for="r-puesto">Puesto <small>(opcional)</small></label>
-        <input class="campo" id="r-puesto" maxlength="${LIMITES.puesto}" placeholder="Ej.: primer hornero">
+        <label class="etiqueta">Tus datos de nómina <small>(opcional, se piden una sola vez)</small></label>
+        <div id="r-eco"></div>
       </div>
       <div class="pie"><button class="boton" id="r-ok" disabled>Empezar</button></div>
     </div>`);
   const ok = $('#r-ok', v), nombre = $('#r-nombre', v), zona = $('#r-zona', v);
+  const eco = X.datosEconomicos() ? camposEconomicos({ tipo: null, zona: '', mostrarAnt: true }) : null;
+  if (eco) $('#r-eco', v).append(eco.el); else $('#r-eco', v).closest('label')?.remove();
   const validar = () => { ok.disabled = !(nombre.value.trim().split(/\s+/).length >= 2 && tipo && zona.value && (tipo !== 'relevos' || relevo)); };
-  nombre.oninput = validar; zona.onchange = validar;
+  nombre.oninput = validar; zona.onchange = () => { eco?.setZona(zona.value); validar(); };
   $('.tipos', v).onclick = (e) => {
     const b = e.target.closest('[data-tipo]'); if (!b) return;
     tipo = b.dataset.tipo; vibrar(5);
     v.querySelectorAll('.opcion-tipo').forEach((x) => x.classList.toggle('on', x === b));
+    eco?.setTipo(tipo);
     $('.r-relevo', v).hidden = tipo !== 'relevos';
     validar();
   };
@@ -738,8 +748,10 @@ function pantallaRegistro() {
     validar();
   };
   ok.onclick = () => {
-    try { guardarPerfil({ nombre: nombre.value, tipo, zona: zona.value, relevo: tipo === 'relevos' ? relevo : null, puesto: $('#r-puesto', v).value }); } catch { toast('Revisa los datos'); return; }
+    const lec = eco ? eco.leer() : { puestoNombre: '', entrada: null };
+    try { guardarPerfil({ nombre: nombre.value, tipo, zona: zona.value, relevo: tipo === 'relevos' ? relevo : null, puesto: lec.puestoNombre }); } catch { toast('Revisa los datos'); return; }
     C.borrarDatosTipo(); // un registro nuevo nunca tiene datos de trabajo
+    X.guardarUsuario(lec.entrada ? X.ponerDato(null, 'params', lec.entrada) : null); // datos de nómina nuevos (o vacíos)
     v.style.transition = 'opacity .3s'; v.style.opacity = 0;
     setTimeout(() => v.remove(), 300);
     empezarDeCero(esInstalada() ? null : () => setTimeout(ofrecerInstalacion, 500));
@@ -843,17 +855,25 @@ function hojaRelevo() {
 
 function hojaZona() {
   const p = perfil();
+  const hoy = D.hoy(), ahora = X.ymDe(hoy.getFullYear(), hoy.getMonth());
+  const desde = ahora < '2026-01' ? '2026-01' : ahora;
+  const base = X.vigente(X.usuario().params, desde) || {};
   const v = h(`<div class="form-hoja"><h3>Cambiar de puesto o zona</h3>
-    <div class="sub">${p.tipo === 'eventual' ? 'Tus días apuntados se conservan; el cambio de zona queda anotado.' : 'El resto de tus datos se mantiene.'}</div>
+    <div class="sub">${p.tipo === 'eventual' ? 'Tus días apuntados se conservan; el cambio de zona queda anotado.' : 'El resto de tus datos se mantiene.'} Los datos de nómina del puesto nuevo valdrán desde este mes.</div>
     <label><span class="etiqueta-mini">Zona</span>${selectorZona('z-zona', p.zona)}</label>
-    <label><span class="etiqueta-mini">Puesto</span><input class="campo" id="z-puesto" maxlength="${LIMITES.puesto}" value="${esc(p.puesto || '')}" placeholder="Ej.: primer hornero"></label>
+    <div id="z-eco"></div>
     <button class="boton" id="z-ok">Guardar</button></div>`);
+  const eco = X.datosEconomicos() ? camposEconomicos({ tipo: p.tipo, zona: p.zona, base, mostrarAnt: false, desde, puestoTexto: p.puesto }) : null;
+  if (eco) $('#z-eco', v).append(eco.el);
+  $('#z-zona', v).onchange = (e) => eco?.setZona(e.target.value);
   $('#z-ok', v).onclick = () => {
     const zona = $('#z-zona', v).value;
     if (!zona) { toast('Elige la zona'); return; }
     const cambiaZona = zona !== p.zona;
-    guardarPerfil({ ...perfil(), zona, puesto: $('#z-puesto', v).value });
-    cerrarHoja(); vibrar(); pintarAjustes();
+    const lec = eco ? eco.leer() : { puestoNombre: p.puesto, entrada: null };
+    guardarPerfil({ ...perfil(), zona, puesto: lec.puestoNombre });
+    if (lec.entrada) X.guardarUsuario(X.ponerDato(X.usuario(), 'params', { ...lec.entrada, antiguedad: base.antiguedad || lec.entrada.antiguedad }));
+    cerrarHoja(); vibrar(); pintarAjustes(); pintarNomina();
     toast(cambiaZona ? `Zona cambiada a ${zona}` : 'Puesto guardado');
   };
   abrirHoja(v);
@@ -996,7 +1016,7 @@ async function iniciar() {
   aplicarTema(localStorage.getItem('gsw.tema') || 'auto');
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => aplicarTema(localStorage.getItem('gsw.tema') || 'auto'));
   const errores = await D.cargar();
-  try { await cargarEconomico(); } catch (e) { console.warn(e); }
+  try { await X.cargarEconomico(); await cargarPuestos(); } catch (e) { console.warn(e); }
   if (errores.length) { console.warn(errores); toast('Revisa el archivo del calendario: ' + errores[0]); }
   pintarTodo();
   activarMenu();

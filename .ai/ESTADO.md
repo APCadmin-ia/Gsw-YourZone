@@ -7,10 +7,11 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Entorno de Codex Cloud (necesario para encargarle programación): PENDIENTE. Pedírselo al propietario en el mensaje inicial si se va a delegar programación.
 
 ## Comandos
-- Pruebas: `npm test` → 92/92 batería del agente + 79/79 perfiles + 66/66 convenio/bajas/horario + 75/75 económico (22-dic).
+- Pruebas: `npm test` → 92/92 batería del agente + 79/79 perfiles + 66/66 convenio/bajas/horario + 83/83 económico (22-dic).
 
 ## Estado actual
-- Versión 2.2.0 EN PR (rama `claude/project-thread-qp1h28`), pendiente de OK de Adrián para integrar: menú lateral desplegable en móvil (3 rayas arriba a la izquierda; se abre también deslizando desde el borde izquierdo; ya NO se pasa de sección deslizando; en escritorio el menú sigue fijo) y sección nueva «Mi nómina» (`js/economico.js` motor puro, `js/vista-nomina.js` pantalla, `data/economico.json` tablas con vigencia). Los datos de la persona (escalón, categoría de quinquenios, fecha de antigüedad, puntos TPP, % IRPF y Seguridad Social opcionales) se guardan con «desde qué mes» y entran en la copia Excel. Confirmado con nómina real: salario del mes, antigüedad y paga extra. Marcado «estimación»: nocturnidad (noches × 8 h), plus festivo (días × 8 h), TPP, horas extra. NO incluido: descuento de salidas, pago en baja (art. 86), comparación con nómina subida (descartada por Adrián).
+- Versión 2.3.0 EN PR (rama `claude/project-thread-qp1h28`), pendiente de OK de Adrián para integrar: los datos de nómina se piden UNA vez en el registro (puesto de una lista por zona, antigüedad, puntos TPP) y se cambian en Ajustes → «Mis datos de nómina» (y en «Cambiar de puesto o zona»). Al elegir el puesto se rellenan solos el escalón y la categoría de quinquenios (`data/puestos.json` sale de la disposición novena del convenio: nivel + categoría; las marcadas `revisar` son propuestas). Los quinquenios se cuentan solos por la antigüedad. TPP solo con el número. PDF del convenio en Documentación (`docs/convenio_colectivo_gsw_2024_2026.pdf`). Mi nómina ya no pide datos: avisa si faltan.
+- Versión 2.2.0 PUBLICADA el 22-dic (PR #12): menú lateral y «Mi nómina» (`js/economico.js` motor puro, `js/vista-nomina.js`, `data/economico.json` con vigencias). Confirmado con nómina real: salario, antigüedad y paga extra. «Estimación»: nocturnidad, plus festivo, TPP, horas extra. No incluido: descuento de salidas, pago en baja (art. 86).
 - Versión 2.1.0 PUBLICADA el 18-dic (PR #11): 25 días de oficina, horario por zona, bajas, agente con convenio sin IA, avisos arts. 23/31/34. El PDF del convenio NO se ha añadido a Documentación (pendiente de confirmar con Adrián).
 - Versión 2.0.2 (perfiles Relevos / H. oficina / Eventual) PUBLICADA el 18-dic (PR #8). Empieza de cero: no migra datos de la v1.
 - Apps Script desplegado por el propietario (18-dic) y `URL_REGISTRO` configurada en v2.0.1. Falta comprobar que llegan registros a la hoja. Opcional futuro: sección de administrador con clave comprobada en Apps Script.
@@ -26,9 +27,10 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 2. Lista de puestos con puntos TPP y categoría de quinquenios de cada uno (hasta entonces el usuario los elige).
 3. Escala de eventuales (art. 24) a validar.
 4. Sistema sencillo para actualizar las tablas (cuando todo esté cerrado; hoy basta añadir una tabla con «desde» en `data/economico.json`).
-5. Otros: sección de administrador (aplazada), quitar «Reiniciar la app», PDF del convenio en Documentación, lectura de PDF de nómina (aparcada).
+5. Automatizar retención de IRPF y Seguridad Social (hoy las pone el usuario). Otros: sección de administrador (aplazada), quitar «Reiniciar la app», lectura de PDF de nómina (aparcada).
 
 ## Historial (más reciente arriba, máx. 10 líneas)
+- 2026-12-22: v2.3.0 preparada (datos de nómina en el registro, puestos con escalón y categoría, convenio en Documentación).
 - 2026-12-22: v2.2.0 preparada (menú lateral y «Mi nómina»); plan en `.ai/PLAN_2_2.md`.
 - 2026-12-18: v2.1.0 publicada (convenio, bajas, 25 días, horario por zona).
 - 2026-12-18: versión 2 (perfiles) publicada (PR #8); 3 revisiones de Codex, 6 fallos corregidos.
