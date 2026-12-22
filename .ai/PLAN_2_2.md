@@ -15,7 +15,11 @@ Motor común a los tres perfiles; cambian las entradas:
 - H. oficina: laborables, horas extra (ya apuntadas), vacaciones, bajas. Sin nocturnos ni festivos.
 - Eventual: días apuntados (turno, noche, festivo).
 Datos económicos del usuario (guardados solo en el móvil, en Ajustes > Datos económicos): escalón, categoría de quinquenios, fecha de antigüedad (los quinquenios salen de ahí), puntos del plus TPP, y opcionalmente % de IRPF y % de Seguridad Social. Así no se depende de tener la lista completa de puestos; con ella más adelante se podrán proponer automáticamente.
+**Historial de parámetros del usuario:** escalón, categoría, puntos TPP y % de IRPF se guardan como una lista con fecha de efecto («desde tal mes»), y cada mes se calcula con los valores vigentes en ese mes. Prueba obligatoria: cambiar de escalón no altera los meses anteriores. (Hallazgo de la revisión de Codex.)
 Neto estimado solo si el usuario ha escrito su % de IRPF (campo junto al selector de mes, con aviso de que es orientativo). Sin ese dato se muestra el bruto.
+
+### Pagas extraordinarias (art. 21)
+Cuatro pagas (marzo, julio, octubre y diciembre; se abonan el día 15) con ventanas de devengo propias: marzo (1 oct – 31 mar), julio (1 ene – 30 jun), octubre (1 abr – 30 sep), diciembre (1 jul – 31 dic). Importe = precio × % de tiempo devengado, sin contar ausencias por sanción, huelga, permiso no retribuido (salidas) ni faltas injustificadas; más la antigüedad. La app solo puede calcular el % si tiene el historial del semestre (altas, salidas, bajas): si falta, la paga se muestra como **no calculable** (con el importe completo como referencia), nunca como cifra firme. (Hallazgo de la revisión de Codex; confirmado por una nómina real de paga de diciembre con 99,12 %.)
 
 ## 3. Comparar con la nómina real
 - Fase 1 (propuesta): formulario corto donde el usuario escribe 4-6 importes de su nómina (devengos totales, nocturnidad, festivos, horas extra…) y la app dice dónde hay diferencia y la posible causa. Sin leer documentos.
