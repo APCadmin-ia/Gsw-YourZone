@@ -642,3 +642,155 @@ label.check-fila { display: flex !important; flex-direction: row !important; gap
 .check-fila input { flex: none; width: 1.2rem; height: 1.2rem; margin: 0; }
 .aviso-norma { font-size: .8rem; opacity: .75; margin: .4rem 0 0; line-height: 1.35; }
 :root { --baja: #C0392B; }
+
+/* ================= Tema visual 2.4 (ciclo 1): relieve, sombras y movimiento =================
+   Todo lo de este bloque son retoques encima de los estilos anteriores: mismos colores, más profundidad.
+   Se anima solo transform y opacity; con «reducir movimiento» se apaga todo (final del bloque). */
+:root {
+  --luz: inset 0 1px 0 rgba(255, 255, 255, .85);
+  --sombra-1: 0 1px 2px rgba(16, 30, 60, .07), 0 .2rem .6rem rgba(16, 30, 60, .06);
+  --sombra-2: 0 1px 2px rgba(16, 30, 60, .06), 0 .5rem 1.2rem rgba(16, 30, 60, .11);
+  --sombra-3: 0 .25rem .5rem rgba(16, 30, 60, .08), 0 1.2rem 2.6rem rgba(16, 30, 60, .22);
+  --bisel: inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 -.14rem 0 rgba(0, 0, 0, .13), 0 .12rem .3rem rgba(16, 30, 60, .18);
+  --brillo: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 60%);
+  --grad-sup: linear-gradient(180deg, color-mix(in srgb, var(--superficie) 30%, var(--fondo)) 0%, var(--superficie) 100%);
+  --grad-acento: linear-gradient(180deg, #2b4778 0%, var(--azul) 100%);
+  --grad-neutro: linear-gradient(180deg, color-mix(in srgb, var(--superficie-2) 55%, var(--fondo)) 0%, var(--superficie-2) 100%);
+  --borde-luz: color-mix(in srgb, var(--borde) 55%, transparent);
+  --resplandor: 0 .3rem .8rem color-mix(in srgb, var(--azul) 32%, transparent);
+  --ease: cubic-bezier(.22, .9, .24, 1);
+  interpolate-size: allow-keywords;
+}
+:root[data-tema="oscuro"] {
+  --luz: inset 0 1px 0 rgba(255, 255, 255, .08);
+  --sombra-1: 0 1px 2px rgba(0, 0, 0, .7), 0 .2rem .6rem rgba(0, 0, 0, .55);
+  --sombra-2: 0 1px 2px rgba(0, 0, 0, .7), 0 .5rem 1.2rem rgba(0, 0, 0, .65);
+  --sombra-3: 0 .25rem .5rem rgba(0, 0, 0, .6), 0 1.2rem 2.6rem rgba(0, 0, 0, .8);
+  --bisel: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -.14rem 0 rgba(0, 0, 0, .35), 0 .12rem .3rem rgba(0, 0, 0, .6);
+  --brillo: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 60%);
+  --grad-sup: linear-gradient(180deg, #1b1b21 0%, #121215 100%);
+  --grad-acento: linear-gradient(180deg, #ffffff 0%, #d9dce4 100%);
+  --grad-neutro: linear-gradient(180deg, #2a2a31 0%, #1f1f24 100%);
+  --borde-luz: rgba(255, 255, 255, .08);
+  --resplandor: 0 .3rem .9rem rgba(255, 255, 255, .16);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-tema="auto"] {
+    --luz: inset 0 1px 0 rgba(255, 255, 255, .08);
+    --sombra-1: 0 1px 2px rgba(0, 0, 0, .7), 0 .2rem .6rem rgba(0, 0, 0, .55);
+    --sombra-2: 0 1px 2px rgba(0, 0, 0, .7), 0 .5rem 1.2rem rgba(0, 0, 0, .65);
+    --sombra-3: 0 .25rem .5rem rgba(0, 0, 0, .6), 0 1.2rem 2.6rem rgba(0, 0, 0, .8);
+    --bisel: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -.14rem 0 rgba(0, 0, 0, .35), 0 .12rem .3rem rgba(0, 0, 0, .6);
+    --brillo: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 60%);
+    --grad-sup: linear-gradient(180deg, #1b1b21 0%, #121215 100%);
+    --grad-acento: linear-gradient(180deg, #ffffff 0%, #d9dce4 100%);
+    --grad-neutro: linear-gradient(180deg, #2a2a31 0%, #1f1f24 100%);
+    --borde-luz: rgba(255, 255, 255, .08);
+    --resplandor: 0 .3rem .9rem rgba(255, 255, 255, .16);
+  }
+}
+
+/* Barra superior y títulos */
+.topbar { box-shadow: 0 .15rem .9rem rgba(16, 30, 60, .06); }
+:root[data-tema="oscuro"] .topbar { box-shadow: 0 .15rem .9rem rgba(0, 0, 0, .6); }
+.cabecera-seccion h2::after { content: ""; display: block; width: 2.4rem; height: .3rem; margin-top: .5rem; border-radius: 1rem; background: var(--grad-acento); animation: barra .6s var(--ease) both; transform-origin: left; }
+@keyframes barra { from { transform: scaleX(0); } }
+.menu-btn:active { background: var(--acento-suave); }
+
+/* Tarjetas y desplegables con relieve */
+.tarjeta, .grupo, .relevo-mes { background: var(--grad-sup); border: 1px solid var(--borde-luz); box-shadow: var(--luz), var(--sombra-1); transition: box-shadow .3s var(--ease), transform .3s var(--ease); }
+.relevo-mes.mio { box-shadow: var(--luz), var(--sombra-2), 0 0 0 1.5px var(--acento-suave); }
+.grupo[open] { box-shadow: var(--luz), var(--sombra-2); }
+.grupo .ico { background: var(--grad-acento); box-shadow: var(--resplandor), inset 0 1px 0 rgba(255, 255, 255, .28); transition: transform .3s var(--ease); }
+.grupo[open] .ico { transform: scale(1.06) rotate(-4deg); }
+.grupo .flecha { transition: transform .35s var(--ease); }
+.grupo summary { transition: background .2s; }
+.grupo-cuerpo { animation: despliega .4s var(--ease) both; }
+@keyframes despliega { from { opacity: 0; transform: translateY(-.5rem); } }
+@supports selector(::details-content) {
+  .grupo::details-content { block-size: 0; overflow: clip; transition: block-size .4s var(--ease), content-visibility .4s allow-discrete; }
+  .grupo[open]::details-content { block-size: auto; }
+}
+.cambio-item, .nomina, .cambio-actual, .doc { box-shadow: var(--luz), var(--sombra-1); }
+.aviso-suave { box-shadow: var(--luz), var(--sombra-1); border: 1px solid var(--borde-luz); }
+
+/* Botones, chips y campos */
+.boton { background: var(--grad-acento); box-shadow: var(--resplandor), inset 0 1px 0 rgba(255, 255, 255, .22); transition: transform .18s var(--ease), box-shadow .2s, opacity .2s; }
+.boton:active { transform: translateY(.06rem) scale(.98); box-shadow: 0 .1rem .3rem color-mix(in srgb, var(--azul) 25%, transparent), inset 0 1px 2px rgba(0, 0, 0, .2); }
+.boton.secundario { background: var(--grad-neutro); box-shadow: var(--luz), var(--sombra-1); }
+.boton.peligro { background: linear-gradient(180deg, #ef5a5f, var(--festivo)); color: #fff; }
+.chip { box-shadow: var(--luz), var(--sombra-1); transition: transform .2s var(--ease), box-shadow .2s, background .2s, color .2s, border-color .2s; }
+.chip.on { background: var(--grad-acento); box-shadow: var(--resplandor), inset 0 1px 0 rgba(255, 255, 255, .22); }
+.chip:active { box-shadow: none; }
+.segmentado { box-shadow: inset 0 .08rem .25rem rgba(16, 30, 60, .12); }
+:root[data-tema="oscuro"] .segmentado { box-shadow: inset 0 .08rem .3rem rgba(0, 0, 0, .7); }
+.segmentado::before { box-shadow: var(--luz), var(--sombra-1); }
+.campo { box-shadow: inset 0 .06rem .22rem rgba(16, 30, 60, .07); transition: border-color .2s, background .2s, box-shadow .2s; }
+.campo:focus { box-shadow: 0 0 0 .22rem var(--acento-suave); }
+.opcion, .opcion-tipo, .selector-relevo button, .sugerencia { box-shadow: var(--luz), var(--sombra-1); }
+.opcion.on, .opcion-tipo.on { box-shadow: var(--luz), var(--sombra-1), 0 0 0 1px var(--acento); }
+.selector-relevo button.on { background: var(--grad-acento); box-shadow: var(--resplandor); }
+.doc-accion.principal { background: var(--grad-acento); box-shadow: var(--resplandor), inset 0 1px 0 rgba(255, 255, 255, .22); }
+.doc-vista { box-shadow: inset 0 -.6rem 1rem -.6rem rgba(16, 30, 60, .35); }
+.ayuda-btn { box-shadow: var(--luz), var(--sombra-1); transition: transform .2s var(--ease); }
+:focus-visible { outline: .18rem solid var(--acento); outline-offset: .15rem; }
+.campo:focus-visible { outline: none; }
+
+/* Calendario: celdas con bisel y mosaicos con relieve */
+.dia:not(.vacio):not(.pendiente):not(.en-baja) { box-shadow: var(--bisel); background-image: var(--brillo); }
+.dia.turno.L:not(.en-baja) { background-image: none; box-shadow: var(--luz), 0 .08rem .3rem rgba(16, 30, 60, .12), inset 0 0 0 1px var(--borde-luz); }
+.dia.cambiado.L { box-shadow: inset 0 0 0 1.5px #19A58A, 0 .08rem .3rem rgba(16, 30, 60, .12); }
+.dia { transition: transform .2s var(--ease), box-shadow .2s; }
+.dia.hoy { z-index: 1; box-shadow: var(--bisel), 0 0 .9rem color-mix(in srgb, var(--acento) 40%, transparent); }
+.dia.festivo::after { box-shadow: 0 0 0 1.5px var(--fondo), 0 0 .4rem var(--festivo); }
+.stat { background: var(--grad-sup); border: 1px solid var(--borde-luz); box-shadow: var(--luz), var(--sombra-1); }
+.leyenda i { box-shadow: var(--luz), 0 1px 2px rgba(16, 30, 60, .25); }
+.mes { animation: mesEntra .5s var(--ease) both; }
+@keyframes mesEntra { from { opacity: 0; transform: translateX(1.2rem); } }
+
+/* Menú lateral: capa con profundidad y entrada en cascada */
+.menu-fondo { backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.tabbar.abierto { box-shadow: var(--sombra-3); }
+.tab-indicador { box-shadow: var(--luz), 0 .15rem .6rem color-mix(in srgb, var(--acento) 14%, transparent); }
+.tab { transition: color .25s, background .2s, transform .2s var(--ease); }
+.tab:active { transform: scale(.97); }
+.tab.activo svg { filter: drop-shadow(0 .1rem .25rem color-mix(in srgb, var(--acento) 35%, transparent)); }
+.tabbar.abierto .tab { animation: tabEntra .45s var(--ease) both; animation-delay: calc(var(--k, 0) * 45ms + 90ms); }
+.tab:nth-of-type(1) { --k: 0; } .tab:nth-of-type(2) { --k: 1; } .tab:nth-of-type(3) { --k: 2; } .tab:nth-of-type(4) { --k: 3; } .tab:nth-of-type(5) { --k: 4; }
+@keyframes tabEntra { from { opacity: 0; transform: translateX(-1.2rem); } }
+
+/* Hoja inferior, avisos y notificaciones */
+.hoja { box-shadow: var(--sombra-3); animation-duration: .45s; animation-timing-function: cubic-bezier(.2, 1.1, .3, 1); }
+.hoja-fondo { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.hoja::before { background: var(--superficie-2); box-shadow: inset 0 .06rem .12rem rgba(0, 0, 0, .15); }
+.toast, .aviso { box-shadow: var(--sombra-3); }
+
+/* Agente */
+.burbuja.bot { background: var(--grad-sup); border: 1px solid var(--borde-luz); box-shadow: var(--luz), var(--sombra-1); }
+.burbuja.yo { background: var(--grad-acento); box-shadow: var(--resplandor), inset 0 1px 0 rgba(255, 255, 255, .2); }
+.enviar { background: var(--grad-acento); box-shadow: var(--resplandor), inset 0 1px 0 rgba(255, 255, 255, .22); transition: transform .2s var(--ease); }
+.entrada { box-shadow: 0 -.4rem 1rem -.6rem rgba(16, 30, 60, .18); }
+
+/* Mi nómina: el total destaca */
+.nom-total { margin: .7rem -.1rem 0; padding: .95rem 1.1rem; border: 0; border-radius: .95rem; background: var(--grad-acento); color: var(--acento-texto); box-shadow: var(--resplandor), inset 0 1px 0 rgba(255, 255, 255, .22); }
+.nom-total b { font-size: 1.65rem; letter-spacing: -.02em; }
+.nom-neto { background: var(--grad-neutro); color: var(--texto); box-shadow: var(--luz), var(--sombra-1); }
+.nom-linea { transition: background .2s; }
+
+/* Registro y bienvenida */
+.bienvenida .cuerpo > * { animation: aparecer .6s var(--ease) both; }
+.bienvenida .cuerpo > *:nth-child(2) { animation-delay: .06s; } .bienvenida .cuerpo > *:nth-child(3) { animation-delay: .12s; } .bienvenida .cuerpo > *:nth-child(4) { animation-delay: .18s; }
+.bienvenida .cuerpo > *:nth-child(n+5) { animation-delay: .24s; }
+
+/* Escritorio: elevación al pasar el ratón */
+@media (hover: hover) and (pointer: fine) {
+  .tarjeta:hover, .relevo-mes:hover { box-shadow: var(--luz), var(--sombra-2); }
+  .boton:hover { box-shadow: 0 .4rem 1rem color-mix(in srgb, var(--azul) 38%, transparent), inset 0 1px 0 rgba(255, 255, 255, .22); }
+  .chip:hover:not(.on) { transform: translateY(-.1rem); }
+  .grupo summary:hover { background: var(--acento-suave); }
+}
+
+/* Reducir movimiento: sin animaciones ni transiciones */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
