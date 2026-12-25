@@ -26,7 +26,6 @@ export function panelBajas(refrescar, p) {
       <div class="lista-cambios">${lista.length ? lista.map((b) => `<div class="cambio-item"><span class="ci-ico m-baja">${IC.baja}</span>
         <span class="fila-texto"><b>${esc(B.periodoTexto(b))}</b><small>${esc(B.TIPOS_BAJA[b.tipo].corto)}</small></span>
         <button class="icono-btn" data-editar="${b.id}" aria-label="Editar">${IC.lapiz}</button></div>`).join('') : '<div class="grupo-vacio">No has apuntado ninguna baja.</div>'}</div>
-      <p class="ayuda">Los días de baja no cuentan como trabajados (ni noches, festivos o pluses) y no gastan vacaciones. Si sigues de baja, deja «Sigue de baja» marcado y cuando te den el alta pon la fecha. Es un apunte personal: lo que cuenta es el parte oficial. Convenio (art. 86): el complemento depende de las horas de baja y del absentismo de la fábrica; pregunta al agente.</p>
     </div></details>`);
   det.onclick = (e) => {
     if (e.target.closest('[data-a="nueva"]')) { hojaBaja(null, refrescar, p); return; }

@@ -18,7 +18,7 @@ import { pintarNomina, tarjetaNominaAjustes } from './vista-nomina.js';
 import { camposEconomicos } from './campos-economicos.js';
 import * as X from './economico.js';
 import { cargarPuestos } from './puestos.js';
-import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1, seg, activarSeg, centrarChip, bajarA, comportamiento } from './ui.js';
+import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1, seg, activarSeg, centrarChip, bajarA, comportamiento, rueda } from './ui.js';
 
 
 // ================= Tema =================
@@ -147,12 +147,11 @@ function pintarCalendario() {
       ${tipo !== 'relevos' ? `<div class="segmentado modo-cal" id="f-modo" data-id="cal-modo">
         <button data-m="mio" class="${propio ? 'on' : ''}">${tipo === 'eventual' ? 'Mis días' : 'Mi calendario'}</button>
         <button data-m="relevos" class="${propio ? '' : 'on'}">Relevos</button></div>` : ''}
-      <div class="filtro-fila" data-id="cal-relevos" ${propio ? 'hidden' : ''}><span class="filtro-etq">Relevo</span>
-        <div class="chips" id="f-relevos">${D.RELEVOS.map((r) => `<button class="chip relevo-chip ${estadoCal.relevo === r ? 'on' : ''}" data-r="${r}">${r}</button>`).join('')}
-        <button class="chip ${estadoCal.relevo === 'todos' ? 'on' : ''}" data-r="todos">Todos</button></div></div>
-      <div class="filtro-fila" data-id="cal-meses"><span class="filtro-etq">Mes</span>
-        <div class="chips" id="f-meses">${mesesDisponibles().map((x) => `<button class="chip ${estadoCal.mes === x.k ? 'on' : ''}" data-k="${x.k}">${MESES_CORTOS[x.m]}${D.ANIOS.length > 1 ? ' ' + String(x.a).slice(2) : ''}</button>`).join('')}
-        <button class="chip ${estadoCal.mes === 'todos' ? 'on' : ''}" data-k="todos">Todos</button></div></div>
+      <div class="filtros-cab"><b>Filtros</b></div>
+      <div class="filtros-cajas">
+        <button type="button" class="filtro-caja" id="f-relevos" data-id="cal-relevos" aria-haspopup="dialog" ${propio ? 'hidden' : ''}><span class="filtro-etq">Relevo</span><b class="filtro-valor"></b><svg class="flecha" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button type="button" class="filtro-caja" id="f-meses" data-id="cal-meses" aria-haspopup="dialog"><span class="filtro-etq">Mes</span><b class="filtro-valor"></b><svg class="flecha" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
       <div class="segmentado" id="f-vista" data-id="cal-vista">
         <button data-v="mes" class="${estadoCal.vista === 'mes' ? 'on' : ''}">Calendario</button>
         <button data-v="lista" class="${estadoCal.vista === 'lista' ? 'on' : ''}">Lista</button>
@@ -166,27 +165,36 @@ function pintarCalendario() {
   panel.append(contenido, extras);
   if (tipo !== 'relevos') activarSeg($('#f-modo', filtros), (b) => {
     estadoCal.modo = b.dataset.m; localStorage.setItem('gsw2.modoCal', b.dataset.m);
-    $('[data-id="cal-relevos"]', filtros).hidden = b.dataset.m === 'mio';
+    $('#f-relevos', filtros).hidden = b.dataset.m === 'mio';
     pintarMeses();
   });
 
-  const elegir = (cont, attr, clave) => (e) => {
-    const b = e.target.closest('.chip'); if (!b || b.classList.contains('on')) return;
-    cont.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b));
-    estadoCal[clave] = b.dataset[attr];
-    vibrar();
-    centrarChip(b);
-    pintarMeses();
+  const etqRelevo = () => (estadoCal.relevo === 'todos' ? 'Todos' : estadoCal.relevo);
+  const etqMes = () => {
+    if (estadoCal.mes === 'todos') return 'Todos';
+    const x = mesesDisponibles().find((q) => q.k === estadoCal.mes) || mesesDisponibles()[0];
+    return MESES_CORTOS[x.m] + (D.ANIOS.length > 1 ? ' ' + x.a : '');
   };
-  $('#f-relevos', filtros).onclick = elegir($('#f-relevos', filtros), 'r', 'relevo');
-  $('#f-meses', filtros).onclick = elegir($('#f-meses', filtros), 'k', 'mes');
+  const pintarCajas = () => { $('#f-relevos .filtro-valor', filtros).textContent = etqRelevo(); $('#f-meses .filtro-valor', filtros).textContent = etqMes(); };
+  pintarCajas();
+  const abrirRuedas = (cual) => {
+    const solo = $('#f-relevos', filtros).hidden;
+    const rRel = rueda([...D.RELEVOS.map((r) => ({ v: r, t: r })), { v: 'todos', t: 'Todos' }], estadoCal.relevo, (v) => { estadoCal.relevo = v; pintarCajas(); pintarMeses(); }, 'Relevo');
+    const rMes = rueda([...mesesDisponibles().map((x) => ({ v: x.k, t: MESES_CORTOS[x.m] + (D.ANIOS.length > 1 ? ' ' + x.a : '') })), { v: 'todos', t: 'Todos' }], estadoCal.mes, (v) => { estadoCal.mes = v; pintarCajas(); pintarMeses(); }, 'Mes');
+    const c = h(`<div class="hoja-ruedas"><h3>Filtros</h3>
+      <div class="ruedas ${solo ? 'una' : ''}">${solo ? '' : '<div class="rueda-col" data-col="r"><span class="filtro-etq">Relevo</span></div>'}<div class="rueda-col" data-col="m"><span class="filtro-etq">Mes</span></div></div>
+      <button class="boton" id="r-listo">Listo</button></div>`);
+    if (!solo) $('[data-col="r"]', c).append(rRel);
+    $('[data-col="m"]', c).append(rMes);
+    $('#r-listo', c).onclick = cerrarHoja;
+    abrirHoja(c);
+    requestAnimationFrame(() => (cual === 'r' && !solo ? rRel : rMes).focus({ preventScroll: true }));
+  };
+  $('#f-relevos', filtros).onclick = () => abrirRuedas('r');
+  $('#f-meses', filtros).onclick = () => abrirRuedas('m');
   activarSeg($('#f-vista', filtros), (b) => { estadoCal.vista = b.dataset.v; localStorage.setItem('gsw.vista', b.dataset.v); pintarMeses(); const av = $('#aj-vista'); if (av) { av.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === b.dataset.v)); seg(av); } });
   pintarMeses();
   pintarExtrasCal();
-  requestAnimationFrame(() => ['#f-meses', '#f-relevos'].forEach((sel) => {
-    const b = $(sel + ' .chip.on'), c = $(sel); if (!b || !c) return;
-    if (b.offsetLeft + b.offsetWidth > c.clientWidth + c.scrollLeft) centrarChip(b, false);
-  }));
 }
 
 function stats(r, a, m, mio) {
@@ -298,7 +306,6 @@ function panelDiasLibres(r) {
     <summary><span class="ico">${IC.libre}</span><span><b>Mis días libres</b><small>Te quedan <strong>${P.fmtNum(x.quedan)}</strong> de ${P.fmtNum(x.total)} · ${anio}</small></span>${ICO.flecha}</summary>
     <div class="grupo-cuerpo">
       <div class="progreso"><span style="width:${pct}%"></span></div>
-      <p class="ayuda">Días libres por exceso de jornada del relevo ${r}. Convenio, art. 34: se programan antes del 1 de noviembre; se piden con 7 días laborables de antelación y solo se puede coger 1 en diciembre. Para marcar un día libre, una salida o un cambio de turno, toca ese día en el calendario.</p>
       <div class="lista-cambios">${todos.length ? todos.map(([k, c]) => {
         const f = D.deIso(k);
         return `<div class="cambio-item"><span class="ci-ico m-${c.tipo}">${IC[c.tipo === 'salida' ? 'salida' : c.tipo]}</span>
@@ -321,7 +328,6 @@ function panelNotas() {
     <div class="grupo-cuerpo">
       <button class="boton secundario pequeno" id="nota-nueva">${IC.mas} Nueva nota</button>
       <div class="notas"></div>
-      <p class="ayuda">Si pones fecha, el día se marca en el calendario y te avisamos al abrir la app el día antes y ese mismo día. Las notas se guardan solo en este móvil.</p>
     </div></details>`);
   const lista = $('.notas', det);
   ns.forEach((n) => lista.append(tarjetaNota(n)));
@@ -536,7 +542,7 @@ const DOCUMENTACION = [
 function pintarDocumentacion() {
   const panel = $('#panel-documentacion');
   panel.innerHTML = '';
-  panel.append(h(`<div class="cabecera-seccion"><h2>Documentación</h2><p>Documentos importantes de la fábrica, siempre a mano y disponibles sin conexión.</p></div>`));
+  panel.append(h(`<div class="cabecera-seccion"><h2>Documentación</h2></div>`));
   for (const g of DOCUMENTACION) {
     const n = g.docs.length;
     const det = h(`<details class="grupo" ${g.abierta ? 'open' : ''} data-id="doc-${g.icono === 'calendario' ? 'calendarios' : g.icono}">
@@ -640,7 +646,7 @@ function pintarAjustes() {
   const tam = localStorage.getItem('gsw.texto') || 'mediano';
   const panel = $('#panel-ajustes');
   panel.innerHTML = '';
-  panel.append(h(`<div class="cabecera-seccion"><h2>Ajustes</h2><p>Personaliza la app a tu gusto.</p></div>`));
+  panel.append(h(`<div class="cabecera-seccion"><h2>Ajustes</h2></div>`));
 
   const perfilCard = tarjetaPerfil(p);
   const datosCard = tarjetaDatos(p);
@@ -669,7 +675,6 @@ function pintarAjustes() {
       <div class="fila"><span class="fila-texto"><b>Buscar actualizaciones</b><small>Versión ${VERSION}</small></span><button class="chip" id="aj-actualizar">Buscar</button></div>
       <div class="fila"><span class="fila-texto"><b>Calendario cargado</b><small>Año ${D.ANIOS.join(', ')}</small></span></div></div>`);
   const sugCard = h(`<div class="tarjeta"><h2>Sugerencias y errores</h2>
-      <p class="ayuda" style="margin-top:0">¿Se te ocurre una mejora o has visto algo que falla? Cuéntanoslo.</p>
       <div class="segmentado" id="sug-tipo"><button data-t="sugerencia" class="on">Sugerencia</button><button data-t="error">Error</button></div>
       <textarea class="campo" id="sug-texto" rows="4" placeholder="Escribe aquí…" style="margin-top:.75rem;resize:none"></textarea>
       <button class="boton" id="sug-enviar" style="margin-top:.75rem" disabled>Enviar</button></div>`);
@@ -802,7 +807,6 @@ function tarjetaPerfil(p) {
 
 function tarjetaDatos(p) {
   const card = h(`<div class="tarjeta" data-id="aj-datos"><h2>Mis datos</h2>
-      <p class="ayuda" style="margin-top:0">Todo se guarda solo en este móvil. Descarga una copia en Excel para guardarla o para recuperarla más adelante.</p>
       <div class="dos-botones"><button class="boton secundario pequeno" id="aj-descargar">${IC.descargar} Descargar</button>
       <label class="boton secundario pequeno subir">${IC.cargar} Cargar<input type="file" class="solo-lectores" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label></div></div>`);
   $('#aj-descargar', card).onclick = () => descargarCopia();

@@ -104,3 +104,41 @@ export const ICO = {
   candado: '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>',
   subir: '<svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>',
 };
+
+/** Rueda para elegir (estilo selector del móvil): se desliza arriba/abajo y se ajusta sola al valor del centro.
+ *  opciones: [{v, t}]; devuelve el elemento y un método fijar(v). */
+export function rueda(opciones, valor, alCambiar, etiqueta = '') {
+  const el = h(`<div class="rueda" role="listbox" tabindex="0" aria-label="${esc(etiqueta)}"><div class="rueda-lista">${
+    opciones.map((o) => `<button type="button" role="option" class="rueda-op" data-v="${esc(String(o.v))}">${esc(o.t)}</button>`).join('')}</div></div>`);
+  const lista = $('.rueda-lista', el), ops = [...lista.children];
+  let actual = Math.max(0, opciones.findIndex((o) => String(o.v) === String(valor))), t = null, fijando = false;
+  const alto = () => ops[0]?.offsetHeight || 1;
+  const pintar = () => {
+    const c = lista.scrollTop / alto();
+    ops.forEach((b, i) => {
+      const d = Math.min(3, Math.abs(i - c));
+      b.style.opacity = String(Math.max(0.18, 1 - d * 0.32));
+      b.style.transform = `scale(${1 - d * 0.1})`;
+      b.classList.toggle('sel', d < 0.5);
+      b.setAttribute('aria-selected', d < 0.5 ? 'true' : 'false');
+    });
+  };
+  const ir = (i, suave = true) => {
+    i = Math.max(0, Math.min(ops.length - 1, i));
+    lista.scrollTo({ top: i * alto(), behavior: suave ? comportamiento() : 'auto' });
+  };
+  const asentar = () => {
+    const i = Math.max(0, Math.min(ops.length - 1, Math.round(lista.scrollTop / alto())));
+    if (i !== actual) { actual = i; vibrar(); alCambiar(opciones[i].v); }
+  };
+  lista.addEventListener('scroll', () => { pintar(); clearTimeout(t); t = setTimeout(asentar, 110); }, { passive: true });
+  ops.forEach((b, i) => b.addEventListener('click', () => { ir(i); }));
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); ir(actual + (e.key === 'ArrowDown' ? 1 : -1)); }
+    if (e.key === 'Home') { e.preventDefault(); ir(0); } if (e.key === 'End') { e.preventDefault(); ir(ops.length - 1); }
+  });
+  el.fijar = (v) => { const i = opciones.findIndex((o) => String(o.v) === String(v)); if (i >= 0) { actual = i; ir(i, false); pintar(); } };
+  // al estar en pantalla se coloca sin animar en el valor actual
+  requestAnimationFrame(() => requestAnimationFrame(() => { ir(actual, false); pintar(); }));
+  return el;
+}
