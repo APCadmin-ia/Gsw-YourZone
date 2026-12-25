@@ -5,7 +5,7 @@
 const D = (id) => `[data-id="${id}"]`;
 
 const comunesCal = [
-  { sel: D('cal-meses'), t: 'Elige el mes', x: 'Toca un mes para verlo. Con «Todos» ves el año entero.' },
+  { sel: D('cal-meses'), t: 'Elige el mes', x: 'Toca «Mes» y desliza la rueda hasta el mes que quieras. Con «Todos» ves el año entero.' },
   { sel: D('cal-vista'), t: 'Calendario o lista', x: 'Cambia entre la cuadrícula del mes y una lista día a día.' },
 ];
 const notas = { sel: D('cal-notas'), t: 'Mis notas', x: 'Apunta recordatorios. Si les pones fecha, te avisamos el día antes y ese mismo día.' };
@@ -19,7 +19,7 @@ export const RECORRIDOS = {
   ],
   'calendario-relevos': [
     { sel: '', t: 'Tu calendario de relevos', x: 'Aquí ves qué turno tiene cada relevo cada día del año.' },
-    { sel: D('cal-relevos'), t: 'Elige el relevo', x: 'Toca una letra para ver ese relevo, o «Todos» para verlos juntos.' },
+    { sel: D('cal-relevos'), t: 'Elige el relevo', x: 'Toca «Relevo» y desliza la rueda hasta la letra que quieras, o «Todos» para verlos juntos.' },
     ...comunesCal,
     { sel: D('rel-mes'), t: 'Tu mes', x: 'Arriba tienes tus noches, festivos y salidas del mes. Toca un día para ver quién trabaja y marcar un día libre, una salida o un cambio de turno.' },
     { sel: D('rel-libres'), t: 'Mis días libres', x: 'Los días libres por exceso de jornada que te quedan este año y los cambios que has marcado.' },

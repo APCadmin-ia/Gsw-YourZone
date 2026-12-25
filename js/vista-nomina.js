@@ -54,7 +54,7 @@ export function pintarNomina() {
   const p = perfil();
   const datos = X.datosEconomicos();
   panel.innerHTML = '';
-  panel.append(h('<div class="cabecera-seccion"><h2>Mi nómina</h2><p>Lo que te correspondería cobrar cada mes y por qué. Es una ayuda para que lo compruebes con tu nómina.</p></div>'));
+  panel.append(h('<div class="cabecera-seccion"><h2>Mi nómina</h2></div>'));
   if (!p || !datos) { panel.append(h('<div class="tarjeta"><p class="ayuda">Los datos económicos no están disponibles ahora mismo.</p></div>')); return; }
   const u = X.usuario();
   const lista = mesesLista();
@@ -95,8 +95,7 @@ function tarjetaResultado(r, u, datos) {
     ${r.avisos.map((a) => `<p class="ayuda nom-aviso">${esc(a)}</p>`).join('')}
     <div class="nom-impuestos" data-id="nom-irpf"><span class="etiqueta-mini">Para ver el neto (opcional): lo que te retienen, desde ${esc(nombre)}</span>
       <div class="dos-campos"><label><span class="etiqueta-mini">IRPF %</span><input class="campo" id="nom-irpf" inputmode="decimal" placeholder="Ej. 15,5" value="${X.vigente(u.irpf, r.ym) ? pctTxt(X.vigente(u.irpf, r.ym).pct) : ''}"></label>
-      <label><span class="etiqueta-mini">Seg. Social %</span><input class="campo" id="nom-ss" inputmode="decimal" placeholder="Ej. 6,5" value="${X.vigente(u.ss, r.ym) ? pctTxt(X.vigente(u.ss, r.ym).pct) : ''}"></label></div>
-      <small class="nom-nota">Lo escribes tú, tal como aparece en tu nómina. Solo es una ayuda orientativa.</small></div>
+      <label><span class="etiqueta-mini">Seg. Social %</span><input class="campo" id="nom-ss" inputmode="decimal" placeholder="Ej. 6,5" value="${X.vigente(u.ss, r.ym) ? pctTxt(X.vigente(u.ss, r.ym).pct) : ''}"></label></div></div>
     </div>`);
   contar($('.nom-total:not(.nom-neto) b', card), r.bruto);
   if (r.neto !== null) contar($('.nom-neto b', card), r.neto);
@@ -141,10 +140,9 @@ export function tarjetaNominaAjustes() {
   const det = h(`<details class="grupo" id="g-nomina-datos" data-id="aj-nomina">
     <summary><span class="ico">${ICO.nomina}</span><span><b>Mis datos de nómina</b><small>${u.params.length ? esc(resumenDatos(u, ym)) : 'Sin completar'}</small></span>${ICO.flecha}</summary>
     <div class="grupo-cuerpo">
-      <p class="ayuda">${esc(p?.puesto ? `Puesto: ${p.puesto}. ` : '')}Con estos datos se calcula «Mi nómina». Se piden al registrarse; cámbialos aquí si cambian en tu nómina (por ejemplo, un nuevo escalón o puesto).</p>
       <div class="lista-cambios">${filas || '<div class="grupo-vacio">Aún no has puesto tus datos.</div>'}</div>
       <button class="boton secundario pequeno" data-a="datos">${u.params.length ? 'Cambiar mis datos' : 'Poner mis datos'}</button>
-      <p class="ayuda">Cada cambio vale desde el mes que indiques y no altera los meses anteriores.${irpf ? ` Retención de IRPF puesta: ${String(irpf.pct).replace('.', ',')} %${ss ? ` · Seguridad Social: ${String(ss.pct).replace('.', ',')} %` : ''} (se cambia en Mi nómina).` : ''}</p>
+      ${irpf ? `<p class="ayuda">Retención de IRPF: ${String(irpf.pct).replace('.', ',')} %${ss ? ` · Seguridad Social: ${String(ss.pct).replace('.', ',')} %` : ''}</p>` : ''}
     </div></details>`);
   det.onclick = (e) => {
     if (e.target.closest('[data-a="datos"]')) { vibrar(); hojaDatos(); return; }

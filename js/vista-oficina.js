@@ -82,7 +82,6 @@ function panelVacaciones(refrescar) {
       <div class="lista-cambios">${r.bloques.length ? r.bloques.map((b) => `<div class="cambio-item"><span class="ci-ico m-vac">${IC.sol}</span>
         <span class="fila-texto"><b>${cap1(D.rangoTexto(b))}</b><small>${b.n} ${b.n === 1 ? 'día' : 'días'}</small></span>
         <button class="icono-btn" data-quitar="${D.iso(b.desde)}|${D.iso(b.hasta)}" aria-label="Quitar">${IC.basura}</button></div>`).join('') : '<div class="grupo-vacio">Aún no has elegido vacaciones este año.</div>'}</div>
-      <p class="ayuda">Tienes ${r.total} días ${textoComputo()} por año natural. ${VACACIONES_OFICINA.computo === 'naturales' ? '' : 'Los fines de semana y festivos no se descuentan. '}También puedes tocar un día en el calendario para marcarlo.</p>
     </div></details>`);
   det.onclick = (e) => {
     if (e.target.closest('[data-a="nueva"]')) { hojaVacaciones(refrescar); return; }
@@ -108,7 +107,6 @@ function panelHoras(refrescar) {
       <div class="lista-cambios">${r.dias.length ? r.dias.map((x) => `<div class="cambio-item"><span class="ci-ico m-horas">${IC.reloj}</span>
         <span class="fila-texto"><b>${cap1(D.fechaLarga(x.fecha))}</b><small>${esc(O.fmtHoras(x.horas))}${x.nota ? ' · ' + esc(x.nota) : ''}</small></span>
         <button class="icono-btn" data-editar="${D.iso(x.fecha)}" aria-label="Editar">${IC.lapiz}</button></div>`).join('') : '<div class="grupo-vacio">No hay horas extra apuntadas en este periodo.</div>'}</div>
-      <p class="ayuda">Apunta las horas (enteras o medias) del día que las hiciste. Solo se cuentan horas, no importes.</p>
     </div></details>`);
   $('select', det).onchange = (e) => { sessionStorage.setItem('gsw2.mesHoras', e.target.value); refrescar(); };
   det.onclick = (e) => {

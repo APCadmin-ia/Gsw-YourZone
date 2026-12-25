@@ -82,7 +82,6 @@ function panelContador(refrescar) {
         ${caja(c.M, 'Mañanas', 'c-M')}${caja(c.T, 'Tardes', 'c-T')}${caja(c.N, 'Noches', 'c-N')}
       </div>
       <p class="ayuda" style="margin-top:0">Ya hechos: <b>${c.nochesTrabajadas}</b> ${c.nochesTrabajadas === 1 ? 'noche' : 'noches'} y <b>${c.festivosTrabajados}</b> ${c.festivosTrabajados === 1 ? 'festivo' : 'festivos'}.</p>
-      <p class="ayuda">Festivos = sábados, domingos y festivos oficiales. Un día pasado cuenta como trabajado; hoy y los días que vienen, como pendientes.</p>
     </div></details>`);
   $('select', det).onchange = (e) => { sessionStorage.setItem('gsw2.mesContador', e.target.value); refrescar(); };
   return det;
