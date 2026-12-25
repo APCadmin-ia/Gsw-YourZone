@@ -39,6 +39,13 @@ export function usoDelMes(p, ym) {
 }
 
 const eur = X.euros;
+/** Los totales «cuentan» hasta su valor (solo si no se pide reducir el movimiento) */
+function contar(el, hasta) {
+  if (!el || !Number.isFinite(hasta) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const t0 = performance.now(), dur = 700;
+  const paso = (t) => { const k = Math.min(1, (t - t0) / dur); el.textContent = eur(hasta * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(paso); else el.textContent = eur(hasta); };
+  requestAnimationFrame(paso);
+}
 const pctTxt = (n) => String(n).replace('.', ',');
 
 export function pintarNomina() {
@@ -91,6 +98,8 @@ function tarjetaResultado(r, u, datos) {
       <label><span class="etiqueta-mini">Seg. Social %</span><input class="campo" id="nom-ss" inputmode="decimal" placeholder="Ej. 6,5" value="${X.vigente(u.ss, r.ym) ? pctTxt(X.vigente(u.ss, r.ym).pct) : ''}"></label></div>
       <small class="nom-nota">Lo escribes tú, tal como aparece en tu nómina. Solo es una ayuda orientativa.</small></div>
     </div>`);
+  contar($('.nom-total:not(.nom-neto) b', card), r.bruto);
+  if (r.neto !== null) contar($('.nom-neto b', card), r.neto);
   const guardar = (clave, el) => {
     const t = el.value.trim();
     let nuevo = X.limpiarUsuario(X.usuario());

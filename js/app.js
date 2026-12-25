@@ -40,7 +40,8 @@ function irA(i, animar = true) {
   actual = Math.max(0, Math.min(PANELES.length - 1, i));
   const track = $('#track');
   $('#viewport').scrollLeft = 0;
-  document.querySelectorAll('.panel').forEach((pn, j) => { pn.inert = j !== actual; });
+  document.querySelectorAll('.panel').forEach((pn, j) => { pn.inert = j !== actual; pn.classList.toggle('entra', false); });
+  if (animar) { const pa = document.querySelectorAll('.panel')[actual]; void pa.offsetWidth; pa.classList.add('entra'); }
   track.classList.toggle('arrastrando', !animar);
   track.style.transform = `translateX(${-actual * 100}%)`;
   document.querySelectorAll('.tab').forEach((t, j) => t.classList.toggle('activo', j === actual));

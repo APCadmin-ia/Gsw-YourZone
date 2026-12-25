@@ -805,3 +805,20 @@ label.subir:focus-within { outline: .18rem solid var(--acento); outline-offset: 
 
 /* Noche: texto blanco, así que en vez de aclarar la celda se oscurece un poco hacia abajo (contraste AA) */
 .dia.turno.N:not(.vacio):not(.pendiente):not(.en-baja) { background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, .14)); }
+
+/* ================= Ciclo 2: fondo con luz, entrada de secciones y detalles ================= */
+:root { --luz-fondo: radial-gradient(60rem 22rem at 50% -6rem, color-mix(in srgb, var(--azul) 7%, transparent), transparent 70%); }
+:root[data-tema="oscuro"] { --luz-fondo: radial-gradient(60rem 22rem at 50% -6rem, rgba(255, 255, 255, .06), transparent 70%); }
+@media (prefers-color-scheme: dark) { :root[data-tema="auto"] { --luz-fondo: radial-gradient(60rem 22rem at 50% -6rem, rgba(255, 255, 255, .06), transparent 70%); } }
+.viewport { background: var(--luz-fondo); }
+/* Al cambiar de sección, el contenido entra en cascada (solo opacity y transform) */
+.panel.entra > * { animation: entraSec .5s var(--ease) both; }
+.panel.entra > *:nth-child(2) { animation-delay: .05s; } .panel.entra > *:nth-child(3) { animation-delay: .1s; }
+.panel.entra > *:nth-child(4) { animation-delay: .15s; } .panel.entra > *:nth-child(n+5) { animation-delay: .2s; }
+@keyframes entraSec { from { opacity: 0; transform: translateY(.9rem); } }
+#titulo-seccion { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Tarjetas pulsables: se hunden un poco al tocar */
+.grupo summary:active .ico { transform: scale(.94); }
+.sugerencia:active, .opcion:active, .opcion-tipo:active { box-shadow: var(--luz); }
+.stat { transition: transform .25s var(--ease); }
+.nom-total b { font-variant-numeric: tabular-nums; }
