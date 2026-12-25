@@ -739,7 +739,7 @@ label.check-fila { display: flex !important; flex-direction: row !important; gap
 /* Calendario: celdas con bisel y mosaicos con relieve */
 .dia:not(.vacio):not(.pendiente):not(.en-baja) { box-shadow: var(--bisel); background-image: var(--brillo); }
 .dia.turno.L:not(.en-baja) { background-image: none; box-shadow: var(--luz), 0 .08rem .3rem rgba(16, 30, 60, .12), inset 0 0 0 1px var(--borde-luz); }
-.dia.cambiado.L { box-shadow: inset 0 0 0 1.5px #19A58A, 0 .08rem .3rem rgba(16, 30, 60, .12); }
+.dia.turno.L.cambiado:not(.en-baja) { box-shadow: inset 0 0 0 1.5px #19A58A, 0 .08rem .3rem rgba(16, 30, 60, .12); }
 .dia { transition: transform .2s var(--ease), box-shadow .2s; }
 .dia.hoy { z-index: 1; box-shadow: var(--bisel), 0 0 .9rem color-mix(in srgb, var(--acento) 40%, transparent); }
 .dia.festivo::after { box-shadow: 0 0 0 1.5px var(--fondo), 0 0 .4rem var(--festivo); }
@@ -802,3 +802,6 @@ label.subir:focus-within { outline: .18rem solid var(--acento); outline-offset: 
 .hoja:focus { outline: none; }
 .dia .num { opacity: 1; }
 .dia.turno.T .num, .dia.turno.V .num { opacity: 1; }
+
+/* Noche: texto blanco, así que en vez de aclarar la celda se oscurece un poco hacia abajo (contraste AA) */
+.dia.turno.N:not(.vacio):not(.pendiente):not(.en-baja) { background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, .14)); }
