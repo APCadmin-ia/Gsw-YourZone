@@ -21,9 +21,9 @@
   --ancho-max: 40rem;
 
   --t-M: #F4B400;  --t-M-txt: #3b2a00;
-  --t-T: #E8743B;  --t-T-txt: #ffffff;
+  --t-T: #E8743B;  --t-T-txt: #2a1000;
   --t-N: #6A4BC4;  --t-N-txt: #ffffff;
-  --t-V: #19A58A;  --t-V-txt: #ffffff;
+  --t-V: #19A58A;  --t-V-txt: #032a22;
   --festivo: #E5484D;
   color-scheme: light;
   font-size: calc(16px * var(--esc));
@@ -794,3 +794,11 @@ label.check-fila { display: flex !important; flex-direction: row !important; gap
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Accesibilidad (ciclo 1): selector de archivos enfocable con teclado y foco visible en su etiqueta */
+.solo-lectores { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip-path: inset(50%); }
+label.subir { position: relative; cursor: pointer; }
+label.subir:focus-within { outline: .18rem solid var(--acento); outline-offset: .15rem; }
+.hoja:focus { outline: none; }
+.dia .num { opacity: 1; }
+.dia.turno.T .num, .dia.turno.V .num { opacity: 1; }

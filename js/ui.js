@@ -18,13 +18,25 @@ export function abrirHoja(contenido) {
   hoja.innerHTML = ''; hoja.append(contenido);
   hoja.hidden = false; fondo.hidden = false;
   fondo.onclick = cerrarHoja;
+  if (!hoja.contains(document.activeElement)) previoFoco = document.activeElement;
+  document.querySelector('#viewport')?.setAttribute('inert', ''); document.querySelector('#tabbar')?.setAttribute('inert', ''); document.querySelector('.topbar')?.setAttribute('inert', '');
+  hoja.tabIndex = -1; hoja.focus({ preventScroll: true });
+  document.removeEventListener('keydown', escHoja); document.addEventListener('keydown', escHoja);
   // arrastrar hacia abajo para cerrar
   let y0 = null;
   hoja.ontouchstart = (e) => { if (hoja.scrollTop <= 0) y0 = e.touches[0].clientY; };
   hoja.ontouchmove = (e) => { if (y0 === null) return; const dy = e.touches[0].clientY - y0; if (dy > 0) hoja.style.transform = `translateY(${dy}px)`; };
   hoja.ontouchend = (e) => { if (y0 === null) return; const dy = e.changedTouches[0].clientY - y0; hoja.style.transform = ''; y0 = null; if (dy > 90) cerrarHoja(); };
 }
-export function cerrarHoja() { $('#hoja').hidden = true; $('#hoja-fondo').hidden = true; }
+let previoFoco = null;
+function escHoja(e) { if (e.key === 'Escape') cerrarHoja(); }
+export function cerrarHoja() {
+  $('#hoja').hidden = true; $('#hoja-fondo').hidden = true;
+  document.removeEventListener('keydown', escHoja);
+  ['#viewport', '#tabbar', '.topbar'].forEach((q) => document.querySelector(q)?.removeAttribute('inert'));
+  if (previoFoco?.isConnected) previoFoco.focus({ preventScroll: true });
+  previoFoco = null;
+}
 
 export const IC = {
   reloj: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -69,14 +81,17 @@ export function activarSeg(el, alCambiar) {
   };
 }
 
+/** Desplazamiento suave salvo que el usuario pida reducir el movimiento */
+export const comportamiento = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+
 /** Desplazamientos sin mover el carrusel de secciones (scrollIntoView movería también #viewport) */
 export function centrarChip(b, suave = true) {
   const c = b?.parentElement; if (!c) return;
-  c.scrollTo({ left: b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2, behavior: suave ? 'smooth' : 'auto' });
+  c.scrollTo({ left: b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2, behavior: suave ? comportamiento() : 'auto' });
 }
 export function bajarA(el, panelSel = '#panel-calendario') {
   const pn = $(panelSel); if (!el || !pn) return;
-  pn.scrollTo({ top: el.getBoundingClientRect().top - pn.getBoundingClientRect().top + pn.scrollTop - 8, behavior: 'smooth' });
+  pn.scrollTo({ top: el.getBoundingClientRect().top - pn.getBoundingClientRect().top + pn.scrollTop - 8, behavior: comportamiento() });
 }
 
 export const ICO = {

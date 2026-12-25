@@ -18,7 +18,7 @@ import { pintarNomina, tarjetaNominaAjustes } from './vista-nomina.js';
 import { camposEconomicos } from './campos-economicos.js';
 import * as X from './economico.js';
 import { cargarPuestos } from './puestos.js';
-import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1, seg, activarSeg, centrarChip, bajarA } from './ui.js';
+import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1, seg, activarSeg, centrarChip, bajarA, comportamiento } from './ui.js';
 
 
 // ================= Tema =================
@@ -40,6 +40,7 @@ function irA(i, animar = true) {
   actual = Math.max(0, Math.min(PANELES.length - 1, i));
   const track = $('#track');
   $('#viewport').scrollLeft = 0;
+  document.querySelectorAll('.panel').forEach((pn, j) => { pn.inert = j !== actual; });
   track.classList.toggle('arrastrando', !animar);
   track.style.transform = `translateX(${-actual * 100}%)`;
   document.querySelectorAll('.tab').forEach((t, j) => t.classList.toggle('activo', j === actual));
@@ -72,7 +73,7 @@ function activarMenu() {
   const vp = $('#viewport'), nav = $('#tabbar'), fondo = $('#menu-fondo');
   vp.addEventListener('scroll', () => { if (vp.scrollLeft) vp.scrollLeft = 0; });
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { irA(+t.dataset.i); if (menuAbierto()) menu(false, false); }));
-  document.addEventListener('gsw-ir', (e) => { irA(PANELES.indexOf(e.detail.seccion)); if (e.detail.abrir) setTimeout(() => { const d = document.querySelector(`[data-id="${e.detail.abrir}"]`); if (d) { d.open = true; d.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 450); });
+  document.addEventListener('gsw-ir', (e) => { irA(PANELES.indexOf(e.detail.seccion)); if (e.detail.abrir) setTimeout(() => { const d = document.querySelector(`[data-id="${e.detail.abrir}"]`); if (d) { d.open = true; bajarA(d, '#panel-' + e.detail.seccion); } }, 450); });
   document.addEventListener('gsw-ajustes', (e) => { pintarAjustes(); if (e.detail?.abrir) { const d = document.querySelector(`[data-id="${e.detail.abrir}"]`); if (d) d.open = true; } });
   $('#menu-btn').addEventListener('click', () => { vibrar(); menu(!menuAbierto()); });
   fondo.addEventListener('click', () => menu(false));
@@ -416,7 +417,7 @@ function detalleDia(f) {
     $('.opciones-cambio', caja).onclick = (e) => {
       const b = e.target.closest('.opcion'); if (!b) return;
       const tipo = b.dataset.t;
-      if (tipo === 'cambio') { $('.form-cambio', caja).hidden = false; const fc = $('.form-cambio', caja), hj = $('#hoja'); setTimeout(() => hj.scrollTo({ top: hj.scrollHeight, behavior: 'smooth' }), 50); return; }
+      if (tipo === 'cambio') { $('.form-cambio', caja).hidden = false; const fc = $('.form-cambio', caja), hj = $('#hoja'); setTimeout(() => hj.scrollTo({ top: hj.scrollHeight, behavior: comportamiento() }), 50); return; }
       if (!D.trabaja(oficial)) { toast('Ese día no tienes turno'); return; }
       const anio = f.getFullYear();
       const lib = P.diasLibresAnio(mio, anio);
@@ -489,7 +490,7 @@ function burbujaBot(r, animar = true) {
     s.onclick = (e) => { const x = e.target.closest('.sugerencia'); if (x) preguntar(x.textContent); };
     chat.append(s);
   }
-  if (animar) $('#panel-agente').scrollTo({ top: 1e6, behavior: 'smooth' });
+  if (animar) $('#panel-agente').scrollTo({ top: 1e6, behavior: comportamiento() });
 }
 const sugerencias = () => AP.SUGERENCIAS_PERFIL[perfil()?.tipo] || SUGERENCIAS;
 /** Datos del móvil que el agente necesita para responder sobre la persona */
@@ -503,7 +504,7 @@ function preguntar(q) {
   chat.append(h(`<div class="burbuja yo">${esc(q)}</div>`));
   const esc2 = h('<div class="burbuja bot"><span class="escribiendo"><i></i><i></i><i></i></span></div>');
   chat.append(esc2);
-  $('#panel-agente').scrollTo({ top: 1e6, behavior: 'smooth' });
+  $('#panel-agente').scrollTo({ top: 1e6, behavior: comportamiento() });
   setTimeout(async () => {
     let r = null;
     const p = perfil();
@@ -565,7 +566,7 @@ function panelNominas() {
     <summary><span class="ico">${ICO.nomina}</span><span><b>Mis nóminas</b><small>Solo en este móvil</small></span>${ICO.flecha}</summary>
     <div class="grupo-cuerpo">
       <div class="aviso-suave">${ICO.candado}<span>Tus nóminas se guardan solo en este móvil. Nadie más puede verlas. Si cambias de móvil o borras la app, se pierden: descárgalas antes.</span></div>
-      <label class="boton secundario pequeno subir">${ICO.subir} Añadir nómina<input type="file" accept="application/pdf,image/*" hidden></label>
+      <label class="boton secundario pequeno subir">${ICO.subir} Añadir nómina<input type="file" class="solo-lectores" accept="application/pdf,image/*"></label>
       <div class="nominas"></div>
     </div></details>`);
   const lista = $('.nominas', det);
@@ -802,7 +803,7 @@ function tarjetaDatos(p) {
   const card = h(`<div class="tarjeta" data-id="aj-datos"><h2>Mis datos</h2>
       <p class="ayuda" style="margin-top:0">Todo se guarda solo en este móvil. Descarga una copia en Excel para guardarla o para recuperarla más adelante.</p>
       <div class="dos-botones"><button class="boton secundario pequeno" id="aj-descargar">${IC.descargar} Descargar</button>
-      <label class="boton secundario pequeno subir">${IC.cargar} Cargar<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div></div>`);
+      <label class="boton secundario pequeno subir">${IC.cargar} Cargar<input type="file" class="solo-lectores" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label></div></div>`);
   $('#aj-descargar', card).onclick = () => descargarCopia();
   $('input[type=file]', card).onchange = async (e) => {
     const file = e.target.files[0]; e.target.value = '';
