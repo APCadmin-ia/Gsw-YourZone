@@ -24,7 +24,7 @@ export function abrirHoja(contenido) {
   document.removeEventListener('keydown', escHoja); document.addEventListener('keydown', escHoja);
   // arrastrar hacia abajo para cerrar
   let y0 = null;
-  hoja.ontouchstart = (e) => { if (hoja.scrollTop <= 0) y0 = e.touches[0].clientY; };
+  hoja.ontouchstart = (e) => { y0 = null; if (hoja.scrollTop <= 0 && !e.target.closest('.rueda')) y0 = e.touches[0].clientY; };
   hoja.ontouchmove = (e) => { if (y0 === null) return; const dy = e.touches[0].clientY - y0; if (dy > 0) hoja.style.transform = `translateY(${dy}px)`; };
   hoja.ontouchend = (e) => { if (y0 === null) return; const dy = e.changedTouches[0].clientY - y0; hoja.style.transform = ''; y0 = null; if (dy > 90) cerrarHoja(); };
 }
