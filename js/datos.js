@@ -16,7 +16,11 @@ const festivos = {}; // 'AAAA-MM-DD' -> tipo
 
 export function validar(c, anio) {
   const errores = [];
+  if (!c || typeof c !== 'object') return ['el archivo está vacío'];
   if (c.formato !== 'calendario-relevos') errores.push('formato desconocido');
+  if (c.festivos !== undefined && !(Array.isArray(c.festivos) && c.festivos.every((f) => f && /^\d{4}-\d{2}-\d{2}$/.test(f.fecha) && typeof f.tipo === 'string'))) errores.push('la lista de festivos no es válida');
+  if (c.dias_libres !== undefined && (typeof c.dias_libres !== 'object' || c.dias_libres === null)) errores.push('los días libres no son válidos');
+  if (c.horarios !== undefined && (typeof c.horarios !== 'object' || c.horarios === null || !Object.values(c.horarios).every((h) => Array.isArray(h) && h.length === 2 && h.every((x) => typeof x === 'string')))) errores.push('los horarios no son válidos');
   if (c['año'] !== anio) errores.push(`el año del archivo (${c['año']}) no coincide con ${anio}`);
   for (const r of RELEVOS) {
     for (let m = 1; m <= 12; m++) {
@@ -46,7 +50,7 @@ export async function cargar() {
       const c = await pedir(`data/calendario_${a}.json`);
       const e = validar(c, a);
       if (e.length) errores.push(...e.map((x) => `${a}: ${x}`));
-      publicados[a] = c;
+      else publicados[a] = c;
     } catch (err) {
       errores.push(`${a}: no se pudo cargar (${err.message})`);
     }
@@ -63,6 +67,8 @@ export function aplicar() {
   for (const k of Object.keys(festivos)) delete festivos[k];
   Object.assign(cal, publicados);
   for (const [a, x] of Object.entries(c.calendarios)) {
+    // Si el año está publicado pero no se ha podido descargar, no se toca el cambio local
+    if (!publicados[a] && x.base !== A.huella(undefined)) { if (x.datos && !validar(x.datos, +a).length) cal[a] = x.datos; continue; }
     const v = A.vigente(x, publicados[a]);
     if (v.descartar) { delete c.calendarios[a]; limpiar = true; }
     else if (v.datos && !validar(v.datos, +a).length) cal[a] = v.datos;

@@ -121,5 +121,12 @@ const ux = X.limpiarUsuario(params);
 const cats = datos.tablas[0].quinquenios.map((x) => x.categoria);
 t('reconoce las categorías de las tablas', cats.every((c) => N.categoriaApp(c, cats) === c));
 
+// ---------- Revisión de Codex ----------
+t('festivos con formato malo: no válido', D.validar({ ...cal, festivos: {} }, 2027).length > 0);
+A.guardar({ calendarios: { 2027: { datos: cal, base: 'otra-huella' } }, economico: null, contactos: null });
+delete D.publicados[2027]; D.aplicar();
+t('si no se descarga el publicado, el cambio local no se borra', !!A.cambios().calendarios[2027]);
+D.publicados[2027] = cal; A.guardar({ calendarios: {}, economico: null, contactos: null }); D.aplicar();
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

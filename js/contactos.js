@@ -56,10 +56,14 @@ export const guardarPropios = (l) => escribir(K, limpiarContactos(l));
 
 // ---------- Lista oficial ----------
 let OFICIAL = [];
+let cargada = false;
+/** false si la lista publicada no se ha podido descargar (no confundir con una lista vacía) */
+export const oficialCargada = () => cargada;
 export const oficiales = () => OFICIAL;
 export function ponerOficiales(lista) { OFICIAL = limpiarContactos(lista); }
 export async function cargarOficiales(cargador = () => fetch('data/contactos.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null))) {
-  try { const d = await cargador(); ponerOficiales(d?.formato === 'contactos' ? d.contactos : []); } catch { OFICIAL = []; }
+  cargada = false;
+  try { const d = await cargador(); if (d?.formato === 'contactos') { ponerOficiales(d.contactos); cargada = true; } else OFICIAL = []; } catch { OFICIAL = []; }
   return OFICIAL;
 }
 

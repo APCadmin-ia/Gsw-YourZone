@@ -1,7 +1,7 @@
 // Publica un paquete creado en la sección de administrador: escribe los archivos de datos de la app.
 // Uso: node tools/aplicar_paquete.mjs gsw-paquete-AAAA-MM-DD.json
 // Después: revisar el diff, subir VERSION (sw.js y js/config.js), pruebas y PR como cualquier cambio.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { validar } from '../js/datos.js';
 import { validarDatos } from '../js/economico.js';
 import { limpiarContactos } from '../js/contactos.js';
@@ -23,11 +23,16 @@ const calendarios = Object.entries(p.calendarios || {}).map(([a, c]) => {
 });
 if (p.economico) { const e = validarDatos(p.economico); if (e.length) throw new Error(`Tablas: ${e[0]}`); }
 const TIPOS = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+const usados = new Set();
 const documentos = (p.documentos || []).map((d) => {
   const ext = TIPOS[d.tipo], datos = Buffer.from(String(d.base64 || ''), 'base64');
   if (!ext || !datos.length) throw new Error(`Documento no válido: ${d.titulo}`);
   const slug = String(d.titulo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50) || 'documento';
-  return { titulo: String(d.titulo).slice(0, 80), archivo: `docs/${slug}.${ext}`, datos };
+  // Nunca se pisa un archivo que ya existe (ni otro documento del mismo paquete)
+  let archivo = `docs/${slug}.${ext}`;
+  for (let n = 2; existsSync(new URL(archivo, raiz)) || usados.has(archivo); n++) archivo = `docs/${slug}_${n}.${ext}`;
+  usados.add(archivo);
+  return { titulo: String(d.titulo).slice(0, 80), archivo, datos };
 });
 
 for (const [anio, c] of calendarios) escribir(`data/calendario_${anio}.json`, c);

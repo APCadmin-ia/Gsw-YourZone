@@ -102,7 +102,7 @@ export function analizarTexto(texto) {
   out.noct = trio('plus nocturno');
   out.sdf = trio('plus sdf');
   const ss = ['trab.cont', 'trab.desempleo', 'trab.formac'].map(f);
-  if (ss.every((v) => v && v.length >= 3)) { out.ssPct = r2(ss.reduce((s, v) => s + v[0], 0)); out.baseCot = ss[0][1]; out.ssImporte = r2(ss.reduce((s, v) => s + v[2], 0)); }
+  if (ss.every((v) => v && v.length >= 3)) { out.ssPct = r2(ss.reduce((s, v) => s + v[0], 0)); out.baseCot = ss[0][1]; out.ssImporte = r2(ss.reduce((s, v) => s + v[2], 0)); out.ssBases = ss.map((v) => v[1]); }
   const ir = f('retencion a cta. irpf'); if (ir) out.irpfImporte = ir[ir.length - 1];
   const rem = f('remun. total'); if (rem) out.remuneracion = rem[0];
   out.hayBaja = !!(f('prestac.it') || f('compl. it') || f('permiso sin sueldo') || f('reten. ausencias'));
@@ -164,7 +164,8 @@ export function comprobar(a, datos) {
     res.filas.push({ id: 'ss', concepto: 'Seguridad Social (porcentaje)', nomina: a.ssPct, calculo: esperado, porcentaje: true, estado: ok ? 'verde' : 'rojo', texto: ok ? 'Contingencias comunes, desempleo y formación.' : `Tu nómina aplica el ${String(a.ssPct).replace('.', ',')} % y la app usa el ${String(esperado).replace('.', ',')} %.` });
   }
   if (a.ssImporte !== undefined && a.baseCot > 0 && t.ss_trabajador) {
-    const calc = r2(Object.values(t.ss_trabajador).reduce((s, v) => s + r2(a.baseCot * v / 100), 0));
+    // cada concepto con su propia base (desempleo y formación pueden tener otra)
+    const calc = r2(['contingencias', 'desempleo', 'formacion'].reduce((s, k, i) => s + r2((a.ssBases?.[i] || a.baseCot) * (t.ss_trabajador[k] || 0) / 100), 0));
     fila('ssimporte', 'Seguridad Social (importe)', a.ssImporte, calc, `Sobre tu base de cotización de ${X.euros(a.baseCot)}.`);
   }
   if (a.hayBaja) res.avisos.push('Esta nómina tiene bajas o ausencias: de momento solo compruebo los precios por unidad, no las retenciones.');

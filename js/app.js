@@ -649,7 +649,13 @@ function panelNominas() {
     }
   };
   const guardar = async (file, mes) => {
-    const ya = (await P.listarNominas()).some((n) => n.mes === mes && n.nombre === file.name && n.tam === file.size);
+    const bytes = async (b) => new Uint8Array(await b.arrayBuffer());
+    let ya = false;
+    for (const n of await P.listarNominas()) {
+      if (n.mes !== mes || n.tam !== file.size) continue;
+      const [x, y] = [await bytes(n.archivo), await bytes(file)];
+      if (x.length === y.length && x.every((v, i) => v === y[i])) { ya = true; break; }
+    }
     if (!ya) await P.guardarNomina({ id: 'nom' + Date.now(), mes, nombre: file.name, tipo: file.type || 'application/pdf', tam: file.size, creada: Date.now(), archivo: file });
     navigator.storage?.persist?.();
     await pintar();
@@ -1096,7 +1102,7 @@ function aplicarCambiosAdmin() {
   let limpiar = false;
   const eco = publicadoEco ? AD.vigente(c.economico, publicadoEco) : { datos: null };
   if (eco.datos) X.ponerDatos(eco.datos); else if (eco.descartar) { c.economico = null; limpiar = true; }
-  const con = AD.vigente(c.contactos, publicadosContactos);
+  const con = CO.oficialCargada() ? AD.vigente(c.contactos, publicadosContactos) : { datos: c.contactos?.datos || null };
   if (con.datos) CO.ponerOficiales(con.datos); else if (con.descartar) { c.contactos = null; limpiar = true; }
   if (limpiar) AD.guardar(c);
 }

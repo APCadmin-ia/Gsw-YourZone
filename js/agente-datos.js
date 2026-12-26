@@ -118,7 +118,8 @@ export function nomina(q, ctx) {
   if (has(s, / paga /)) {
     const paga = r.lineas.find((x) => x.id === 'paga');
     if (!paga) return { texto: `En ${X.nombreMes(ym)} no hay paga extra: son en marzo, julio, octubre y diciembre.` };
-    return { texto: paga.importe === null ? paga.texto : `La paga extra de ${X.nombreMes(ym)} te sale en unos ${X.euros(paga.importe)} brutos. Es una estimación.` };
+    const desc = r.lineas.find((x) => x.id === 'descpaga');
+    return { texto: paga.importe === null ? paga.texto : `La paga extra de ${X.nombreMes(ym)} te sale en unos ${X.euros(paga.importe + (desc?.importe || 0))} brutos${desc ? ` (ya restados ${X.euros(-desc.importe)} por días de baja)` : ''}. Es una estimación.` };
   }
   const lineas = r.lineas.filter((x) => x.importe !== null).map((x) => `• ${x.concepto}: ${X.euros(x.importe)}`).join('\n');
   const tablaDe = tabla.desde.slice(0, 4) < ym.slice(0, 4) ? ` Con las tablas de ${tabla.desde.slice(0, 4)}, hasta que haya convenio nuevo.` : '';
