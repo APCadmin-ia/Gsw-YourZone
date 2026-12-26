@@ -198,7 +198,9 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   if (horasAus > 0) {
     const hm = R.horas_mes_ausencia ?? 157.5;
     const pS = redondear(b.salario / hm), pA = b.antiguedad > 0 ? redondear(b.antiguedad / hm) : 0;
-    add('ausencias', 'Descuento por ausencias', -Math.min(horasAus * (pS + pA), b.salario + b.antiguedad), `${f(horasAus)} h sin trabajar (${uso.bajas ? `${uso.bajas} ${uso.bajas === 1 ? 'día' : 'días'} de baja` : ''}${uso.bajas && uso.salidas ? ' y ' : ''}${uso.salidas ? `${uso.salidas} ${uso.salidas === 1 ? 'salida' : 'salidas'}` : ''}) × ${euros(pS + pA)} la hora (sueldo y antigüedad ÷ ${f(hm)} h).`);
+    // baja que cubre el mes entero: se agota el sueldo y la antigüedad; en el resto, tarifa por hora con tope en la mensualidad
+    const mesEntero = (uso.it?.naturales || 0) >= new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate();
+    add('ausencias', 'Descuento por ausencias', -(mesEntero ? b.salario + b.antiguedad : Math.min(horasAus * (pS + pA), b.salario + b.antiguedad)), `${f(horasAus)} h sin trabajar (${uso.bajas ? `${uso.bajas} ${uso.bajas === 1 ? 'día' : 'días'} de baja` : ''}${uso.bajas && uso.salidas ? ' y ' : ''}${uso.salidas ? `${uso.salidas} ${uso.salidas === 1 ? 'salida' : 'salidas'}` : ''}) × ${euros(pS + pA)} la hora (sueldo y antigüedad ÷ ${f(hm)} h).`);
   }
   // ---- Remuneración ordinaria y base de cotización (necesarias para la baja y la Seguridad Social) ----
   const ORD = ['salario', 'antiguedad', 'nocturno', 'festivo', 'tpp', 'extras', 'vacaciones', 'ausencias'];

@@ -187,6 +187,8 @@ t('basura no rompe', X.limpiarUsuario('hola').params.length === 0 && X.limpiarUs
   const mesBaja = X.calcularMes('2027-04', { tipo: 'oficina', trabajados: 0, noches: 0, festivos: 0, bajas: 22, it: { d13: 0, d415: 0, d16: 30, naturales: 30, otros: 0 } }, uN, datos);
   t('baja de mes completo: el descuento no pasa de la mensualidad', casi(lin(mesBaja, 'ausencias').importe, -(2809.79 + 61.13), 0.01) && mesBaja.bruto >= -0.01, mesBaja.bruto);
   t('baja de mes completo: base y Seguridad Social no son negativas', mesBaja.baseCot >= 0 && mesBaja.ss >= 0, `${mesBaja.baseCot} ${mesBaja.ss}`);
+  const entero = X.calcularMes('2027-04', { tipo: 'relevos', trabajados: 0, noches: 0, festivos: 0, bajas: 17, it: { d13: 0, d415: 0, d16: 30, naturales: 30, otros: 0 } }, uN, datos);
+  t('baja de abril entero (17 jornadas): sueldo y antigüedad agotados', casi(entero.bruto, 0, 0.01) && casi(lin(entero, 'ausencias').importe, -(2809.79 + 61.13), 0.01), entero.bruto);
   const larga = X.calcularMes('2026-10', { tipo: 'relevos', trabajados: 19, noches: 0, festivos: 0 }, uN, datos, { paga: { salidas: 4, diasIT: 183 } });
   t('bajas de más de 120 días: la paga no pasa a negativa', casi(lin(larga, 'paga').importe + lin(larga, 'descpaga').importe, 0, 0.01), `${lin(larga, 'paga').importe} ${lin(larga, 'descpaga').importe}`);
   const decSal = X.calcularMes('2026-10', { tipo: 'relevos', trabajados: 19, noches: 0, festivos: 0 }, uN, datos, { paga: { salidas: 4, diasIT: 0 } });

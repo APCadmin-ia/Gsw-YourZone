@@ -40,6 +40,12 @@ export function usoDelMes(p, ym) {
 
 const eur = X.euros;
 
+/** Salidas del mes que no coinciden con una baja (las que sí coinciden no se cuentan, igual que en el resumen mensual) */
+function salidasEfectivas(relevo, a, m) {
+  const lista = B.bajas(), pref = `${a}-${String(m + 1).padStart(2, '0')}`;
+  return Object.entries(P.cambios()).filter(([k, c]) => c.relevo === relevo && c.tipo === 'salida' && k.startsWith(pref) && !B.enBaja(D.deIso(k), lista)).length;
+}
+
 /** Calcula un mes con el contexto que necesita: la cotización del mes anterior (base de las bajas) y las ausencias del período de la paga */
 export function calcularConContexto(p, ym, u, datos) {
   const uso = usoDelMes(p, ym), opciones = {};
@@ -54,7 +60,7 @@ export function calcularConContexto(p, ym, u, datos) {
     for (let y = +pe.desde.slice(0, 4), m = +pe.desde.slice(5) - 1; X.ymDe(y, m) <= pe.hasta; m++) {
       if (m > 11) { m = 0; y++; }
       diasIT += B.diasITMes(y, m).naturales;
-      if (p.tipo === 'relevos') salidas += P.salidasMes(p.relevo, y, m);
+      if (p.tipo === 'relevos') salidas += salidasEfectivas(p.relevo, y, m);
     }
     opciones.paga = { salidas, diasIT };
   }
