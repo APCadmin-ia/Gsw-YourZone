@@ -44,6 +44,7 @@ export function mesPreguntado(s, ref, anios) {
   // Referencias relativas: siempre respecto a hoy (si ese año no tiene calendario, se dirá)
   const relativo = (n) => { const d = new Date(ref.getFullYear(), ref.getMonth() + n, 1); return X.ymDe(d.getFullYear(), d.getMonth()); };
   if (has(s, / (mes pasado|mes anterior|ultimo mes) /)) return relativo(-1);
+  if (has(s, / este mes /)) return relativo(0); // «este mes» es el mes real, aunque no tenga calendario
   const anio = (s.match(/ (20\d\d) /) || [])[1];
   const m = MESES.findIndex((x) => s.includes(` ${x} `));
   if (m >= 0) return X.ymDe(anio ? +anio : (anios.includes(ref.getFullYear()) ? ref.getFullYear() : anios[0]), m);
@@ -55,6 +56,13 @@ const PRECIOS = [
   { re: / (nocturn\w*|noche|noches) /, campo: 'nocturno_hora', nombre: 'La hora de nocturnidad', art: 17 },
   { re: / (festivo|festivos|sabado|sabados|domingo|domingos|sdf|finde) /, campo: 'plus_sdf_hora', nombre: 'El plus de sábado, domingo y festivo, por hora,', art: 18 },
 ];
+
+// Palabras que puede llevar una pregunta sobre «cuánto cobro un mes». Si hay alguna más, se pregunta otra cosa
+// (un permiso, las vacaciones, un supuesto…) y es mejor no contestar con el sueldo del mes.
+const DE_UN_MES = new Set((`cuanto cuanta que voy vas a cobrar cobro cobrare cobre cobraria gano ganare ganar ingreso ingresare me toca corresponde
+  mi mis la el de del en para este ese mes que viene pasado anterior proximo siguiente ultimo nomina sueldo neto bruto salario paga extra
+  es sera seria va y aproximadamente mas o menos tengo limpio sale saldra queda quedara dinero total ${MESES.join(' ')}`).split(/\s+/));
+const esDeUnMes = (s) => s.trim().split(' ').every((w) => DE_UN_MES.has(w) || /^20\d\d$/.test(w));
 
 /**
  * ctx = { datos, usuario, calcular(ym) -> resultado de Mi nómina, anios, ref, tipo }
@@ -81,19 +89,26 @@ export function nomina(q, ctx) {
   const sinDatos = u.params.length ? `Para ${X.nombreMes(ym)} no tengo tus datos: los que has guardado empiezan después.` : SIN_DATOS;
   const sinTabla = { texto: `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` };
 
-  // Precio de una hora
-  if (has(s, / hora /) && has(s, / (cuanto|precio|valor|vale|pagan|paga|cobro) /)) {
+  // Precio de una hora o de un plus (no de un mes entero)
+  const pagaMes = has(s, / (paga|pagas|nomina|sueldo|neto|bruto|salario) /);
+  const extraH = has(s, / horas? extras? | extras /) && !pagaMes;
+  const tox = has(s, / (tpp|toxico\w*|penos\w*|peligros\w*) /);
+  const concepto = PRECIOS.find((x) => x.re.test(s));
+  if ((concepto || extraH || tox) && has(s, / (cuanto|precio|valor|vale|pagan|paga|cobro|cobra) /) && !has(s, / (baja|vacaciones|permiso|convenio|llevo|libro|trabajo en|tengo en) /)) {
     if (!tabla) return sinTabla;
-    if (has(s, / (extra|extras) /)) {
-      if (!esc) return { texto: sinDatos };
+    if (!esc) return { texto: sinDatos };
+    const jornada = datos.reglas.horas_jornada;
+    if (extraH) {
       const cat = tabla.quinquenios.find((x) => x.categoria === p.categoria);
       const nq = cat ? X.quinquenios(p.antiguedad, ym, datos.reglas.años_por_quinquenio) : 0;
       const valor = (esc.calculo_horas_extra_mes + nq * (cat?.fijo_mes || 0)) * datos.reglas.pagas_al_año / datos.reglas.horas_año * (1 + datos.reglas.recargo_hora_extra);
       return { texto: `Tu hora extra (escalón ${p.escalon}${nq ? `, con ${plural(nq, 'quinquenio', 'quinquenios')}` : ''}) sale a unos ${X.euros(valor)}, con el recargo del 75 % (art. 23). También puedes compensarla: 1 hora extra da 2 horas de descanso.` };
     }
-    const c = PRECIOS.find((x) => x.re.test(s));
-    if (c && !esc) return { texto: sinDatos };
-    if (c) return esc ? { texto: `${c.nombre} en tu escalón ${p.escalon} es de ${X.euros(esc[c.campo])}: ${X.euros(esc[c.campo] * datos.reglas.horas_jornada)} por una jornada de ${datos.reglas.horas_jornada} h (art. ${c.art}, tabla ${tabla.id}).` } : null;
+    if (tox) {
+      const t = tabla.tpp.find((x) => x.puntos === p.tpp);
+      return { texto: t ? `Tu plus tóxico, penoso y peligroso (${num(p.tpp)} ${p.tpp === 1 ? 'punto' : 'puntos'}) es de ${X.euros(t.euros_hora)} por hora: ${X.euros(t.euros_hora * jornada)} por jornada (art. 19).` : 'No tienes puntos TPP guardados. Si los cobras, ponlos en Ajustes > Mis datos de nómina.' };
+    }
+    return { texto: `${concepto.nombre} en tu escalón ${p.escalon} es de ${X.euros(esc[concepto.campo])}: ${X.euros(esc[concepto.campo] * jornada)} por una jornada de ${jornada} h (art. ${concepto.art}, tabla ${tabla.id}).` };
   }
 
   // Lo mío
@@ -101,10 +116,13 @@ export function nomina(q, ctx) {
     return { texto: p ? `Tienes guardado el escalón ${p.escalon}${p.categoria ? ` (${p.categoria})` : ''}. Se cambia en Ajustes > Mis datos de nómina.` : SIN_DATOS };
   if (has(s, / (cuantos|cuando|mis|mi) /) && has(s, / (quinquenio|quinquenios) /)) {
     if (!p?.antiguedad) return { texto: 'No tengo tu fecha de antigüedad. Ponla en Ajustes > Mis datos de nómina, o sube tu nómina.' };
-    const cada = datos.reglas.años_por_quinquenio, n = X.quinquenios(p.antiguedad, hoyYm, cada);
-    let sig = hoyYm;
+    // Si se nombra un mes, se cuenta a esa fecha; si no, a día de hoy
+    const conMes = MESES.some((m) => s.includes(` ${m} `)) || / (mes pasado|mes que viene|proximo mes|20\d\d) /.test(s);
+    const cuando = conMes ? ym : hoyYm;
+    const cada = datos.reglas.años_por_quinquenio, n = X.quinquenios(p.antiguedad, cuando, cada);
+    let sig = cuando;
     for (let i = 0; i < cada * 12 + 2 && X.quinquenios(p.antiguedad, sig, cada) === n; i++) { const d = new Date(+sig.slice(0, 4), +sig.slice(5), 1); sig = X.ymDe(d.getFullYear(), d.getMonth()); }
-    return { texto: `Con antigüedad del ${p.antiguedad.split('-').reverse().join('/')}, ahora tienes ${plural(n, 'quinquenio', 'quinquenios')}. El siguiente empieza en ${X.nombreMes(sig)} (art. 20).` };
+    return { texto: `Con antigüedad del ${p.antiguedad.split('-').reverse().join('/')}, ${conMes ? `en ${X.nombreMes(cuando)} tienes` : 'ahora tienes'} ${plural(n, 'quinquenio', 'quinquenios')}. El siguiente empieza en ${X.nombreMes(sig)} (art. 20).` };
   }
   if (has(s, / (irpf|retencion|seguridad social|cotizacion) /) && has(s, / (mi|tengo|me|cuanto|que) /)) {
     const irpf = X.vigente(u.irpf, ym);
@@ -121,13 +139,14 @@ export function nomina(q, ctx) {
   // Cuánto voy a cobrar
   const cuanto = has(s, / (cuanto|cuanta|que) .*(cobro|cobrare|cobrar|cobre|gano|ganare|ingreso|ingresare) /) || has(s, / (mi|la) nomina (de|del) /) ||
     has(s, / (cuanto|cuanta) .*(neto|bruto|sueldo|paga extra|de paga) /) || has(s, / (mi) (sueldo|neto|bruto|salario|paga extra) /);
-  if (!cuanto || has(s, / (baja|boda|permiso|muer\w*|fallec\w*|convenio|tabla) /)) return null;
+  if (!cuanto || !esDeUnMes(s)) return null;
   if (!u.params.length) return { texto: SIN_DATOS };
   if (!anios.includes(+ym.slice(0, 4))) return { texto: `Solo puedo calcular los meses con calendario cargado (${anios.join(', ')}).` };
   const r = calcular(ym);
   if (r.faltan === 'calendario') return { texto: 'No se ha podido cargar el calendario de ese año. Conéctate y vuelve a abrir la app.' };
   if (r.faltan) return { texto: r.faltan === 'tabla' ? `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` : `Para ${X.nombreMes(ym)} no tengo tus datos. Revisa Ajustes > Mis datos de nómina.` };
   if (has(s, / paga /)) {
+    if (tipo === 'eventual') return { texto: 'Para eventuales la app no calcula el reparto de las pagas extra: míralo en tu nómina.' };
     const paga = r.lineas.find((x) => x.id === 'paga');
     if (!paga) return { texto: `En ${X.nombreMes(ym)} no hay paga extra: son en marzo, julio, octubre y diciembre.` };
     const desc = r.lineas.find((x) => x.id === 'descpaga');

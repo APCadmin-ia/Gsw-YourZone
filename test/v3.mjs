@@ -177,5 +177,16 @@ t('el agente respeta mi Seguridad Social', /8 %/.test(AG.nomina('¿cuánto me qu
   t('salida anulada por accidente: se cuenta el día entero', con.salidas === 1 && sin.salidas === 0 && sin.trabajados === con.trabajados + 0.5);
 }
 
+{
+  const dic = new Date(2026, 11, 26);
+  t('«este mes» es el mes real', AG.mesPreguntado(' cuanto cobro este mes ', dic, [2027]) === '2026-12' && AG.mesPreguntado(' cuanto cobro ', dic, [2027]) === '2027-01');
+  t('cobrar un domingo: precio, no el sueldo del mes', /9,76 €/.test(nom('cuánto cobro por trabajar un domingo')) && !/brutos/.test(nom('cuánto cobro por trabajar un domingo')));
+  t('precio del TPP', /0,33 €/.test(nom('cuánto me pagan el tóxico')));
+  for (const q of ['¿cuánto cobro en vacaciones?', '¿cuánto cobro si me voy de la empresa?', '¿cuánto cobro por matrimonio?']) t(`no responde con el sueldo a: ${q}`, AG.nomina(q, ctx()) === null, JSON.stringify(AG.nomina(q, ctx())));
+  t('eventual: paga extra sin calcular', /no calcula/.test(nom('cuánto es mi paga extra de julio', { tipo: 'eventual' })));
+  t('quinquenios a la fecha pedida', /2 quinquenios/.test(nom('cuántos quinquenios tengo en agosto de 2027')), nom('cuántos quinquenios tengo en agosto de 2027'));
+  for (const q of ['¿cuánto voy a cobrar en marzo?', 'mi sueldo de este mes de enero', 'cuánto me queda neto el mes que viene']) t(`sí es de un mes: ${q}`, AG.nomina(q, ctx({ ref: new Date(2027, 0, 5) })) !== null);
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);
