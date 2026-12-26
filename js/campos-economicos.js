@@ -3,21 +3,25 @@
 // Al elegir el puesto de la lista, el escalón y la categoría se rellenan solos (se pueden corregir a mano).
 import * as X from './economico.js';
 import * as PU from './puestos.js';
-import { h, esc } from './ui.js';
+import * as NP from './nomina-pdf.js';
+import { h, esc, toast, ICO } from './ui.js';
 
 const OTRO = '__otro';
 const num = (n) => String(n).replace('.', ',');
 
 /**
  * opciones: { tipo, zona, base, mostrarAnt, mostrarDesde, desde }
- * Devuelve { el, setZona, setTipo, leer }.  leer() → { puestoNombre, entrada | null }
+ * Devuelve { el, setZona, setTipo, leer }.  leer() → { puestoNombre, entrada | null, irpf | null }
+ * sinDatos: aún no hay datos guardados (los de la nómina valen entonces desde que empiezan las tablas)
  */
-export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mostrarDesde = false, desde = '2026-01', puestoTexto = '' }) {
+export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mostrarDesde = false, desde = '2026-01', puestoTexto = '', sinDatos = false }) {
   const datos = X.datosEconomicos();
   const t = datos.tablas[datos.tablas.length - 1];
   const grupos = [...new Set(t.quinquenios.map((x) => x.grupo))];
   const meses = (() => { const out = []; for (let a = 2026; a <= 2027; a++) for (let m = 0; m < 12; m++) out.push(X.ymDe(a, m)); return out; })();
   const el = h(`<div class="campos-eco">
+    <label class="boton pequeno subir">${ICO.subir} Rellenar con mi nómina (PDF)<input type="file" class="solo-lectores" data-c="pdf" accept="application/pdf,.pdf" aria-label="Rellenar con mi nómina en PDF"></label>
+    <p class="ayuda" data-c="leida">Se lee en tu móvil, no se envía ni se guarda. O rellénalo a mano.</p>
     <label><span class="etiqueta-mini">Puesto</span><select class="campo" data-c="puesto"></select></label>
     <label data-c="otro-fila" hidden><span class="etiqueta-mini">Nombre de tu puesto</span><input class="campo" data-c="otro" maxlength="60" placeholder="Ej.: primer hornero"></label>
     <div class="dos-campos">
@@ -76,6 +80,27 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
   if (mostrarDesde) q('desde').value = meses.includes(desde) ? desde : meses[0];
   nota();
 
+  // Rellenar los campos con una nómina en PDF (nada se guarda hasta que la persona pulse «Guardar»)
+  let irpfLeido = null;
+  const poner = (c, v) => { const sel = q(c); if (!sel || v === null || v === undefined || v === '') return; const antes = sel.value; sel.value = String(v); if (sel.tagName === 'SELECT' && sel.value !== String(v)) sel.value = antes; };
+  q('pdf').onchange = async () => {
+    const archivo = q('pdf').files && q('pdf').files[0];
+    q('pdf').value = '';
+    if (!archivo) return;
+    toast('Leyendo la nómina…');
+    try {
+      const a = NP.analizarTexto(await NP.textoDePDF(archivo));
+      if (!a.ym || !a.escalon) { toast('No he podido leer esta nómina. Prueba con el PDF original, no con una foto.'); return; }
+      const p = NP.comprobar(a, datos).propuesta;
+      poner('esc', p.escalon); poner('cat', p.categoria); poner('ant', p.antiguedad); poner('tpp', p.tpp);
+      escAuto = false; catAuto = false;
+      const inicio = datos.tablas[0].desde;
+      if (mostrarDesde) poner('desde', sinDatos ? inicio : a.ym); // sin datos previos valen desde que empiezan las tablas, aunque la nómina sea anterior
+      irpfLeido = p.irpfPct !== null ? { desde: a.ym, pct: p.irpfPct, origen: 'nomina' } : null;
+      q('leida').textContent = `Rellenado con tu nómina de ${X.nombreMes(a.ym)}${irpfLeido ? ` (IRPF ${num(irpfLeido.pct)} %)` : ''}. Revísalo y guarda.`;
+    } catch { toast('No he podido abrir ese archivo. Tiene que ser el PDF de tu nómina.'); }
+  };
+
   return {
     el,
     /** Al cambiar de zona se conserva el puesto anterior como texto (si ya no está en la lista), con sus datos */
@@ -107,7 +132,7 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
       } : null;
       const avisos = [];
       if (entrada && entrada.categoria && !entrada.antiguedad) avisos.push('Pon la fecha de antigüedad para contar los quinquenios.');
-      return { puestoNombre, entrada, avisos };
+      return { puestoNombre, entrada, irpf: irpfLeido, avisos };
     },
   };
 }

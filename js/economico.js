@@ -76,7 +76,7 @@ export function limpiarUsuario(o) {
       tpp: Number.isFinite(tpp) && tpp >= 0 && tpp <= 3 ? tpp : 0,
     };
   });
-  for (const k of ['irpf', 'ss']) out[k] = por(o[k], (x) => { const p = pctValido(x.pct); return p === null ? null : { desde: x.desde, pct: p }; });
+  for (const k of ['irpf', 'ss']) out[k] = por(o[k], (x) => { const p = pctValido(x.pct); return p === null ? null : { desde: x.desde, pct: p, ...(x.origen === 'nomina' ? { origen: 'nomina' } : {}) }; });
   return out;
 }
 export const usuario = () => { try { return limpiarUsuario(JSON.parse(localStorage.getItem(K))); } catch { return limpiarUsuario(null); } };
