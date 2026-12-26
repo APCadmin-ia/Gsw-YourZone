@@ -146,5 +146,15 @@ D.publicados[2027] = cal; A.guardar({ calendarios: {}, economico: null, contacto
 t('las tablas importadas quedan ordenadas', X.ordenar({ tablas: [{ desde: '2028-01' }, { desde: '2026-01' }] }).tablas[0].desde === '2026-01');
 t('el agente respeta mi Seguridad Social', /8 %/.test(AG.nomina('¿cuánto me quitan de seguridad social?', ctx({ usuario: X.limpiarUsuario({ ...u, ss: [{ desde: '2026-01', pct: 8 }] }) })).texto));
 
+{
+  const sin = JSON.parse(JSON.stringify(datos)); delete sin.tablas[0].ss_trabajador;
+  const sinT = JSON.parse(JSON.stringify(datos)); delete sinT.tablas[0].tpp;
+  t('tabla sin Seguridad Social o sin TPP: no válida', X.validarDatos(sin).length > 0 && X.validarDatos(sinT).length > 0);
+  const u8 = X.limpiarUsuario({ ...params, ss: [{ desde: '2027-01', pct: 8 }, { desde: '2027-03', auto: true }] });
+  const uso = { tipo: 'relevos', trabajados: 20 };
+  t('Seguridad Social: vuelve a automática desde marzo sin tocar febrero', X.calcularMes('2027-02', uso, u8, datos).pctSs === 8 && X.calcularMes('2027-04', uso, u8, datos).ssAuto === true);
+  t('un mes 13 en el PDF no se acepta', N.analizarTexto('Período de liquidación: 01.13.26 a 31.13.26\nSubgrupo Prof:ESC. 18 25').ym === null);
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

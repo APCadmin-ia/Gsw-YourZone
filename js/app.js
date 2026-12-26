@@ -145,7 +145,7 @@ function pintarCalendario() {
   const p = perfil();
   const tipo = p?.tipo || 'relevos';
   if (!estadoCal.relevo) estadoCal.relevo = p?.relevo || 'todos';
-  if (!estadoCal.mes) estadoCal.mes = mesInicial();
+  if (!estadoCal.mes || (estadoCal.mes !== 'todos' && !mesesDisponibles().some((x) => x.k === estadoCal.mes))) estadoCal.mes = mesInicial();
   const propio = tipo !== 'relevos' && estadoCal.modo === 'mio';
   const panel = $('#panel-calendario');
   panel.innerHTML = '';
@@ -621,7 +621,7 @@ function panelNominas() {
     for (const n of ns) {
       const [a, m] = n.mes.split('-').map(Number);
       const el = h(`<div class="nomina"><span class="ci-ico">${n.tipo.startsWith('image') ? ICO.ver : ICO.convenio}</span>
-        <span class="fila-texto"><b>${cap1(D.MESES[m - 1])} ${a}</b><small>${esc(n.nombre)} · ${Math.max(1, Math.round(n.tam / 1024))} KB</small></span>
+        <span class="fila-texto"><b>${cap1(D.MESES[m - 1] || 'mes sin fecha')} ${a || ''}</b><small>${esc(n.nombre)} · ${Math.max(1, Math.round(n.tam / 1024))} KB</small></span>
         <span class="nomina-acc">${n.tipo.startsWith('image') ? '' : `<button class="icono-btn" data-a="revisar" aria-label="Comprobar">${IC.check}</button>`}<button class="icono-btn" data-a="ver" aria-label="Ver">${ICO.ver}</button><button class="icono-btn" data-a="bajar" aria-label="Descargar">${ICO.pdf}</button><button class="icono-btn" data-a="borrar" aria-label="Borrar">${IC.basura}</button></span></div>`);
       el.onclick = async (e) => {
         const b = e.target.closest('[data-a]'); if (!b) return;

@@ -58,7 +58,9 @@ export function calcularConContexto(p, ym, u, datos) {
   const uso = usoDelMes(p, ym), opciones = {};
   const lista = mesesLista(), k = lista.indexOf(ym);
   if (uso.it && uso.it.d13 + uso.it.d415 > 0 && k > 0) {
-    const prev = calcularConContexto(p, lista[k - 1], u, datos); // con su propio contexto (si también hubo baja)
+    // solo vale si es de verdad el mes anterior (puede faltar el calendario de un año)
+    const antes = new Date(+ym.slice(0, 4), +ym.slice(5) - 2, 1);
+    const prev = lista[k - 1] === X.ymDe(antes.getFullYear(), antes.getMonth()) ? calcularConContexto(p, lista[k - 1], u, datos) : {}; // con su propio contexto (si también hubo baja)
     if (prev.baseCot) opciones.baseRegDia = Math.round((prev.baseCot / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100;
   }
   const pe = p.tipo === 'eventual' ? undefined : X.pagaExtra(ym, u, datos, 1);
@@ -152,7 +154,7 @@ function tarjetaResultado(r, u, datos) {
   frag.append(bruto);
 
   // 2. Neto: lo que se descuenta y el resultado
-  const irpfU = X.vigente(u.irpf, r.ym), ssU = X.vigente(u.ss, r.ym);
+  const irpfU = X.vigente(u.irpf, r.ym), ssV = X.vigente(u.ss, r.ym), ssU = ssV?.auto ? null : ssV;
   const filaIrpf = `<div class="nom-linea nom-irpf-fila"><label for="nom-irpf"><b>IRPF</b></label>
       <input class="campo nom-pct" id="nom-irpf" inputmode="decimal" placeholder="Ej. 15,5" aria-label="Porcentaje de IRPF que te retienen" value="${irpfU ? pctTxt(irpfU.pct) : ''}"><span class="nom-pct-sig">%</span>
       <span class="nom-imp">${r.irpf !== null ? '− ' + eur(r.irpf) : '—'}</span></div>
@@ -179,8 +181,9 @@ function tarjetaResultado(r, u, datos) {
   const guardar = (clave, el) => {
     const t = el.value.trim();
     let nuevo = X.limpiarUsuario(X.usuario());
-    // Al vaciar la Seguridad Social se vuelve al cálculo automático (también se quita un porcentaje puesto en meses anteriores)
-    nuevo[clave] = nuevo[clave].filter((x) => (clave === 'ss' && !t ? x.desde > r.ym : x.desde !== r.ym));
+    nuevo[clave] = nuevo[clave].filter((x) => x.desde !== r.ym);
+    // Al vaciar la Seguridad Social se vuelve al cálculo automático desde este mes, sin tocar los anteriores
+    if (clave === 'ss' && !t) { const antes = X.vigente(nuevo.ss, r.ym); if (antes && !antes.auto) nuevo = X.ponerDato(nuevo, 'ss', { desde: r.ym, auto: true }); }
     if (t) {
       const n = Number(t.replace(',', '.'));
       if (!(n >= 0 && n <= 60)) { toast('Escribe un porcentaje entre 0 y 60'); return; }
@@ -298,7 +301,7 @@ export function tarjetaNominaAjustes() {
   const hoy = D.hoy(), ym = X.ymDe(hoy.getFullYear(), hoy.getMonth());
   const filas = u.params.map((x) => `<div class="cambio-item"><span class="fila-texto"><b>Desde ${esc(X.nombreMes(x.desde))}</b><small>Escalón ${x.escalon}${x.categoria ? ` · ${esc(x.categoria)}` : ''}${x.antiguedad ? ` · antigüedad ${esc(x.antiguedad.split('-').reverse().join('/'))}` : ''}${x.tpp ? ` · TPP ${String(x.tpp).replace('.', ',')}` : ''}</small></span>
     <button class="icono-btn" data-quitar="${x.desde}" aria-label="Quitar">✕</button></div>`).join('');
-  const irpf = X.vigente(u.irpf, ym), ss = X.vigente(u.ss, ym);
+  const irpf = X.vigente(u.irpf, ym), ssV = X.vigente(u.ss, ym), ss = ssV?.auto ? null : ssV;
   const det = h(`<details class="grupo" id="g-nomina-datos" data-id="aj-nomina">
     <summary><span class="ico">${ICO.nomina}</span><span><b>Mis datos de nómina</b><small>${u.params.length ? esc(resumenDatos(u, ym)) : 'Sin completar'}</small></span>${ICO.flecha}</summary>
     <div class="grupo-cuerpo">

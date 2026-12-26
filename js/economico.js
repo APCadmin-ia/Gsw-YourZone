@@ -59,8 +59,9 @@ export function validarDatos(d) {
     for (const x of t.escalones || []) for (const c of ['escalon', 'salario_base_dia', 'salario_hora', 'nocturno_hora', 'mes_y_pagas', 'plus_sdf_hora', 'calculo_horas_extra_mes']) if (!pos(x?.[c])) e.push(`tabla ${t.id}: escalón ${x?.escalon} sin ${c}`);
     if (!Array.isArray(t.quinquenios) || !t.quinquenios.length) e.push(`tabla ${t.id}: sin quinquenios`);
     for (const x of t.quinquenios || []) if (typeof x?.categoria !== 'string' || !x.categoria || !pos(x.fijo_mes) || !opc(x.valor_hora)) e.push(`tabla ${t.id}: quinquenio ${x?.categoria} incompleto`);
-    for (const x of t.tpp || []) if (!pos(x?.puntos) || !pos(x?.euros_hora)) e.push(`tabla ${t.id}: TPP incompleto`);
-    if (t.ss_trabajador !== undefined && !['contingencias', 'desempleo', 'formacion'].every((k) => num(t.ss_trabajador?.[k]) && t.ss_trabajador[k] >= 0 && t.ss_trabajador[k] < 30)) e.push(`tabla ${t.id}: Seguridad Social no válida`);
+    if (!Array.isArray(t.tpp) || !t.tpp.length) e.push(`tabla ${t.id}: sin puntos TPP`);
+    for (const x of Array.isArray(t.tpp) ? t.tpp : []) if (!pos(x?.puntos) || !pos(x?.euros_hora)) e.push(`tabla ${t.id}: TPP incompleto`);
+    if (!['contingencias', 'desempleo', 'formacion'].every((k) => num(t.ss_trabajador?.[k]) && t.ss_trabajador[k] >= 0 && t.ss_trabajador[k] < 30)) e.push(`tabla ${t.id}: Seguridad Social no válida`);
   });
   return e;
 }
@@ -95,7 +96,7 @@ export function limpiarUsuario(o) {
       tpp: Number.isFinite(tpp) && tpp >= 0 && tpp <= 3 ? tpp : 0,
     };
   });
-  for (const k of ['irpf', 'ss']) out[k] = por(o[k], (x) => { const p = pctValido(x.pct); return p === null ? null : { desde: x.desde, pct: p, ...(x.origen === 'nomina' ? { origen: 'nomina' } : {}) }; });
+  for (const k of ['irpf', 'ss']) out[k] = por(o[k], (x) => { if (k === 'ss' && x.auto === true) return { desde: x.desde, auto: true }; /* desde aquí, otra vez automática */ const p = pctValido(x.pct); return p === null ? null : { desde: x.desde, pct: p, ...(x.origen === 'nomina' ? { origen: 'nomina' } : {}) }; });
   return out;
 }
 export const usuario = () => { try { return limpiarUsuario(JSON.parse(localStorage.getItem(K))); } catch { return limpiarUsuario(null); } };
@@ -260,7 +261,7 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
 
   // ---- Seguridad Social (automática, salvo que hayas puesto tu propio porcentaje) e IRPF (lo pones tú) ----
   const irpf = vigente(u.irpf, ym), ssUsu = vigente(u.ss, ym), tasas = b.t.ss_trabajador;
-  if (ssUsu) { res.ss = redondear(res.baseCot * ssUsu.pct / 100); res.pctSs = ssUsu.pct; res.ssAuto = false; }
+  if (ssUsu && !ssUsu.auto) { res.ss = redondear(res.baseCot * ssUsu.pct / 100); res.pctSs = ssUsu.pct; res.ssAuto = false; }
   else if (tasas) {
     res.ss = redondear(['contingencias', 'desempleo', 'formacion'].reduce((a, k) => a + redondear(res.baseCot * (tasas[k] || 0) / 100), 0));
     res.pctSs = redondear(['contingencias', 'desempleo', 'formacion'].reduce((a, k) => a + (tasas[k] || 0), 0) * 100) / 100; res.ssAuto = true;

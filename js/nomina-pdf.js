@@ -69,7 +69,7 @@ export function analizarTexto(texto) {
   const out = { ym: null, escalon: null, categoria: null, categoriaApp: null, antiguedad: null, irpfPct: null, irpfImporte: null, ssPct: null, baseCot: null, remuneracion: null, c: {} };
 
   const per = todo.match(/liquidaci[oó]n:?\s*(\d{2})\.(\d{2})\.(\d{2,4})\s+a/i);
-  if (per) out.ym = `${per[3].length === 2 ? '20' + per[3] : per[3]}-${per[2]}`;
+  if (per && +per[2] >= 1 && +per[2] <= 12) out.ym = `${per[3].length === 2 ? '20' + per[3] : per[3]}-${per[2]}`;
   const esc = todo.match(/ESC\.?\s*(\d{1,2})\b/i);
   if (esc && +esc[1] >= 6 && +esc[1] <= 21) out.escalon = +esc[1];
   const ant = todo.match(/Antig[uü]edad:\s*(\d{2})\.(\d{2})\.(\d{4})/i);
