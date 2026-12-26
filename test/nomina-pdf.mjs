@@ -96,5 +96,11 @@ t('texto enorme y basura no revienta', (() => { try { N.analizarTexto('x '.repea
 t('comprobar sin mes no revienta', N.comprobar(N.analizarTexto('nada'), datos).tablaOk === false);
 t('comprobar sin escalón avisa', N.comprobar(N.analizarTexto(normal('01.10.26 a 31.10.26').replace('ESC. 18', 'ESC. xx')), datos).avisos.length > 0);
 
+// ---------- IRPF: se guarda de qué nómina viene ----------
+const u = X.ponerDato(X.ponerDato(null, 'irpf', { desde: '2026-10', pct: 23.98, origen: 'nomina' }), 'irpf', { desde: '2026-08', pct: 24.31, origen: 'nomina' });
+t('el origen «nomina» se conserva', u.irpf.every((x) => x.origen === 'nomina'));
+t('una nómina más antigua no pisa a la más reciente', X.vigente(u.irpf, '2027-03').pct === 23.98);
+t('un origen raro no se guarda', X.limpiarUsuario({ irpf: [{ desde: '2026-10', pct: 20, origen: '<x>' }] }).irpf[0].origen === undefined);
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

@@ -912,6 +912,10 @@ label.subir:focus-within { outline: .18rem solid var(--acento); outline-offset: 
 @media (prefers-reduced-motion: reduce) { .nom-caja .flecha, .nom-det .flecha, .nom-avisos .flecha { transition: none; } .nom-caja-cuerpo { animation: none; } }
 .nom-caja > summary:focus-visible { outline-offset: -3px; border-radius: 1rem; }
 
+/* ---------- v2.9 ---------- */
+.nom-tablas { margin: -.3rem .2rem .9rem; color: var(--texto-2); font-size: .85rem; line-height: 1.4; }
+.campos-eco .subir { justify-content: center; }
+
 /* ---------- v2.8 Subir una nómina ---------- */
 .nom-leido { margin: .2rem 0 1rem; font-weight: 700; line-height: 1.5; }
 .nom-comp { display: flex; align-items: flex-start; gap: .7rem; padding: .7rem 0; border-bottom: 1px solid var(--borde); }
@@ -923,3 +927,5 @@ label.subir:focus-within { outline: .18rem solid var(--acento); outline-offset: 
 .nom-sem.amarillo { background: #a85d00; }
 .nom-sem.rojo { background: #c0392b; }
 .form-hoja .boton + .boton { margin-top: .6rem; }
+.nom-irpf-fila:has(+ .nom-sub) { border-bottom: 0; padding-bottom: 0; }
+.nom-irpf-fila + .nom-sub { padding-bottom: .7rem; margin-bottom: 0; border-bottom: 1px solid var(--borde); }

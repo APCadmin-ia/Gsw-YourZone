@@ -758,7 +758,9 @@ function pantallaRegistro() {
     const lec = eco ? eco.leer() : { puestoNombre: '', entrada: null };
     try { guardarPerfil({ nombre: nombre.value, tipo, zona: zona.value, relevo: tipo === 'relevos' ? relevo : null, puesto: lec.puestoNombre }); } catch { toast('Revisa los datos'); return; }
     C.borrarDatosTipo(); // un registro nuevo nunca tiene datos de trabajo
-    X.guardarUsuario(lec.entrada ? X.ponerDato(null, 'params', lec.entrada) : null); // datos de nómina nuevos (o vacíos)
+    let eco0 = lec.entrada ? X.ponerDato(null, 'params', lec.entrada) : null; // datos de nómina nuevos (o vacíos)
+    if (lec.irpf) eco0 = X.ponerDato(eco0, 'irpf', lec.irpf);
+    X.guardarUsuario(eco0);
     v.style.transition = 'opacity .3s'; v.style.opacity = 0;
     setTimeout(() => v.remove(), 300);
     empezarDeCero(esInstalada() ? null : () => setTimeout(ofrecerInstalacion, 500));
@@ -878,7 +880,11 @@ function hojaZona() {
     const cambiaZona = zona !== p.zona;
     const lec = eco ? eco.leer() : { puestoNombre: p.puesto, entrada: null };
     guardarPerfil({ ...perfil(), zona, puesto: lec.puestoNombre });
-    if (lec.entrada) X.guardarUsuario(X.ponerDato(X.usuario(), 'params', { ...lec.entrada, antiguedad: base.antiguedad || lec.entrada.antiguedad }));
+    if (lec.entrada) {
+      let nuevo = X.ponerDato(X.usuario(), 'params', { ...lec.entrada, antiguedad: base.antiguedad || lec.entrada.antiguedad });
+      if (lec.irpf) nuevo = X.ponerDato(nuevo, 'irpf', lec.irpf);
+      X.guardarUsuario(nuevo);
+    }
     cerrarHoja(); vibrar(); pintarAjustes(); pintarNomina();
     toast(cambiaZona ? `Zona cambiada a ${zona}` : 'Puesto guardado');
   };

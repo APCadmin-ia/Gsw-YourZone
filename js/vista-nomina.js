@@ -94,11 +94,15 @@ export function pintarNomina() {
   sel.querySelector('select').onchange = (e) => { mesSel = e.target.value; pintarNomina(); };
   panel.append(sel);
 
+  // Aviso mientras no haya tablas del año consultado (desaparece solo al añadirlas)
+  const tabla = X.tablaEn(mesSel, datos);
+  if (tabla && mesSel.slice(0, 4) > tabla.desde.slice(0, 4)) panel.append(h(`<p class="nom-tablas">Previsión con las tablas de ${esc(tabla.desde.slice(0, 4))}, hasta que haya convenio nuevo.</p>`));
+
   if (!u.params.length) {
+    panel.append(tarjetaSubir(true));
     panel.append(h(`<div class="tarjeta" data-id="nom-datos"><h2>Faltan tus datos de nómina</h2>
-      <p class="ayuda">Se piden una sola vez al registrarte. Complétalos para ver tu desglose; después los cambias en Ajustes.</p>
-      <button class="boton" data-a="datos">Completar mis datos</button></div>`));
-    panel.append(tarjetaSubir());
+      <p class="ayuda">Lo más fácil es subir tu nómina. Si no la tienes a mano, rellénalos tú.</p>
+      <button class="boton secundario" data-a="datos">Rellenar a mano</button></div>`));
   } else {
     const r = calcularConContexto(p, mesSel, u, datos);
     panel.append(tarjetaResultado(r, u, datos));
@@ -144,7 +148,8 @@ function tarjetaResultado(r, u, datos) {
   const irpfU = X.vigente(u.irpf, r.ym), ssU = X.vigente(u.ss, r.ym);
   const filaIrpf = `<div class="nom-linea nom-irpf-fila"><label for="nom-irpf"><b>IRPF</b></label>
       <input class="campo nom-pct" id="nom-irpf" inputmode="decimal" placeholder="Ej. 15,5" aria-label="Porcentaje de IRPF que te retienen" value="${irpfU ? pctTxt(irpfU.pct) : ''}"><span class="nom-pct-sig">%</span>
-      <span class="nom-imp">${r.irpf !== null ? '− ' + eur(r.irpf) : '—'}</span></div>`;
+      <span class="nom-imp">${r.irpf !== null ? '− ' + eur(r.irpf) : '—'}</span></div>
+      ${irpfU?.origen === 'nomina' ? `<p class="nom-sub">Tomado de tu nómina de ${esc(X.nombreMes(irpfU.desde))}.</p>` : (irpfU ? '' : '<p class="nom-sub">Si subes tu nómina, se rellena solo.</p>')}`;
   const textoSS = r.ssAuto ? 'Calculada con los porcentajes del año (contingencias, desempleo y formación) sobre la base de cotización del mes.' : 'Es el porcentaje que has puesto tú, aplicado a la base de cotización del mes.';
   const filaSS = r.ss !== null ? lineaDesglose(`Seguridad Social (${pctTxt(r.pctSs)} %)`, '− ' + eur(r.ss), textoSS, r.ssAuto) : '';
   const ajusteSS = `<details class="nom-avanzado"><summary>Cambiar el porcentaje de Seguridad Social</summary>
@@ -184,9 +189,9 @@ function tarjetaResultado(r, u, datos) {
 // ---------------------------------------------------------------- Subir una nómina en PDF
 
 /** Tarjeta para subir una nómina: se lee en el móvil, no se envía ni se guarda */
-function tarjetaSubir() {
-  const c = h(`<div class="tarjeta" data-id="nom-subir"><div class="fila"><span class="fila-texto"><b>Comprobar mi nómina</b><small>Sube el PDF: se lee en tu móvil, no se envía ni se guarda.</small></span>
-    <label class="boton secundario pequeno subir">${ICO.subir} Subir PDF<input type="file" class="solo-lectores" accept="application/pdf,.pdf" aria-label="Subir una nómina en PDF"></label></div></div>`);
+function tarjetaSubir(sinDatos = false) {
+  const c = h(`<div class="tarjeta" data-id="nom-subir"><div class="fila"><span class="fila-texto"><b>${sinDatos ? 'Empieza con tu nómina' : 'Comprobar mi nómina'}</b><small>Sube el PDF: se lee en tu móvil, no se envía ni se guarda.</small></span>
+    <label class="boton ${sinDatos ? '' : 'secundario '}pequeno subir">${ICO.subir} Subir PDF<input type="file" class="solo-lectores" accept="application/pdf,.pdf" aria-label="Subir una nómina en PDF"></label></div></div>`);
   const entrada = c.querySelector('input');
   entrada.onchange = async () => {
     const archivo = entrada.files && entrada.files[0];
@@ -237,7 +242,7 @@ function hojaNomina(a, c) {
         nuevo = X.ponerDato(nuevo, 'params', entrada);
       }
     }
-    if (p.irpfPct !== null) nuevo = X.ponerDato(nuevo, 'irpf', { desde: a.ym, pct: p.irpfPct });
+    if (p.irpfPct !== null) nuevo = X.ponerDato(nuevo, 'irpf', { desde: a.ym, pct: p.irpfPct, origen: 'nomina' });
     X.guardarUsuario(nuevo); cerrarHoja(); vibrar(); toast('Datos guardados'); refrescarTodo(true);
   };
   abrirHoja(v);
@@ -293,12 +298,14 @@ export function hojaDatos() {
   const base = X.vigente(u.params, desde) || u.params[u.params.length - 1] || {};
   const v = h(`<div class="form-hoja"><h3>Mis datos de nómina</h3><div class="sub">Míralos en tu nómina. Se guardan solo en este móvil.</div>
     <div id="d-eco"></div><p class="ayuda" id="d-aviso"></p><button class="boton" id="d-ok">Guardar</button></div>`);
-  const eco = camposEconomicos({ tipo: p.tipo, zona: p.zona, base, mostrarAnt: true, mostrarDesde: true, desde, puestoTexto: p.puesto });
+  const eco = camposEconomicos({ tipo: p.tipo, zona: p.zona, base, mostrarAnt: true, mostrarDesde: true, desde, puestoTexto: p.puesto, sinDatos: !u.params.length });
   $('#d-eco', v).append(eco.el);
   $('#d-ok', v).onclick = () => {
     const lec = eco.leer();
     if (!lec.entrada) { $('#d-aviso', v).textContent = 'Elige tu escalón (o tu puesto) para poder calcular.'; return; }
-    X.guardarUsuario(X.ponerDato(X.usuario(), 'params', lec.entrada));
+    let nuevo = X.ponerDato(X.usuario(), 'params', lec.entrada);
+    if (lec.irpf) nuevo = X.ponerDato(nuevo, 'irpf', lec.irpf);
+    X.guardarUsuario(nuevo);
     if (lec.puestoNombre && lec.puestoNombre !== p.puesto) guardarPerfil({ ...perfil(), puesto: lec.puestoNombre });
     cerrarHoja(); vibrar(); toast(lec.avisos[0] || 'Datos guardados'); refrescarTodo(true);
   };
