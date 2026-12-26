@@ -136,6 +136,10 @@ D.publicados[2027] = cal; A.guardar({ calendarios: {}, economico: null, contacto
   t('tablas sin pagas extra: no válidas', X.validarDatos(mal).length > 0);
   const txt = JSON.parse(JSON.stringify(datos)); txt.tablas[0].escalones[0].mes_y_pagas = '2000';
   t('importe como texto: no válido', X.validarDatos(txt).length > 0);
+  const cero = JSON.parse(JSON.stringify(datos)); cero.reglas.pagas_extra = { '07': cero.reglas.pagas_extra['7'] };
+  t('mes de paga «07»: no válido', X.validarDatos(cero).length > 0);
+  const ss = JSON.parse(JSON.stringify(datos)); ss.tablas[0].ss_trabajador = {};
+  t('Seguridad Social vacía: no válida', X.validarDatos(ss).length > 0);
   t('las tablas publicadas siguen siendo válidas', X.validarDatos(datos).length === 0, X.validarDatos(datos)[0]);
 }
 

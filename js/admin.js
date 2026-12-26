@@ -217,6 +217,7 @@ function secContactos(c) {
     e.preventDefault();
     const f = new FormData(e.target), nombre = String(f.get('nombre')).trim(), numero = String(f.get('numero')).trim();
     if (!nombre || !C.limpiarNumero(numero)) { toast('Escribe un nombre y un número válido'); return; }
+    if (C.oficiales().length >= C.MAX_CONTACTOS) { toast(`La lista admite como mucho ${C.MAX_CONTACTOS} números`); return; }
     if (usar([...C.oficiales(), { id: C.nuevoId(), nombre, numero, grupo: String(f.get('grupo')) }])) refrescar('Número añadido');
   };
   d.addEventListener('click', (e) => {

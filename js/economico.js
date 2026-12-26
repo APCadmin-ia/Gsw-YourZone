@@ -44,7 +44,7 @@ export function validarDatos(d) {
   for (const k of ['vacaciones_horas_noche_dia', 'vacaciones_horas_sdf_dia', 'pagas_prorrata', 'it_porcentaje', 'it_dias_empresa']) if (!opc(r[k])) e.push(`regla ${k} no válida`);
   const par = (x) => Array.isArray(x) && x.length === 2 && Number.isInteger(x[0]) && Math.abs(x[0]) <= 1 && Number.isInteger(x[1]) && x[1] >= 1 && x[1] <= 12;
   const pagas = r.pagas_extra;
-  if (!pagas || typeof pagas !== 'object' || !Object.keys(pagas).length || !Object.entries(pagas).every(([m, p]) => +m >= 1 && +m <= 12 && p && par(p.desde) && par(p.hasta) && p.hasta[0] * 12 + p.hasta[1] >= p.desde[0] * 12 + p.desde[1])) e.push('las pagas extra no son válidas');
+  if (!pagas || typeof pagas !== 'object' || !Object.keys(pagas).length || !Object.entries(pagas).every(([m, p]) => /^([1-9]|1[0-2])$/.test(m) && p && par(p.desde) && par(p.hasta) && p.hasta[0] * 12 + p.hasta[1] >= p.desde[0] * 12 + p.desde[1])) e.push('las pagas extra no son válidas');
   if (!d.tablas.every((t) => t && typeof t.desde === 'string')) return [...e, 'hay una tabla sin fecha «desde»'];
   const orden = [...d.tablas].sort((a, b) => a.desde.localeCompare(b.desde));
   orden.forEach((t, i) => {
@@ -58,7 +58,7 @@ export function validarDatos(d) {
     if (!Array.isArray(t.quinquenios) || !t.quinquenios.length) e.push(`tabla ${t.id}: sin quinquenios`);
     for (const x of t.quinquenios || []) if (typeof x?.categoria !== 'string' || !x.categoria || !pos(x.fijo_mes) || !opc(x.valor_hora)) e.push(`tabla ${t.id}: quinquenio ${x?.categoria} incompleto`);
     for (const x of t.tpp || []) if (!pos(x?.puntos) || !pos(x?.euros_hora)) e.push(`tabla ${t.id}: TPP incompleto`);
-    if (t.ss_trabajador !== undefined && !Object.values(t.ss_trabajador || { x: null }).every((v) => num(v) && v >= 0 && v < 30)) e.push(`tabla ${t.id}: Seguridad Social no válida`);
+    if (t.ss_trabajador !== undefined && !['contingencias', 'desempleo', 'formacion'].every((k) => num(t.ss_trabajador?.[k]) && t.ss_trabajador[k] >= 0 && t.ss_trabajador[k] < 30)) e.push(`tabla ${t.id}: Seguridad Social no válida`);
   });
   return e;
 }
