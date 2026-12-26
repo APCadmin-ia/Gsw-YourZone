@@ -1,0 +1,125 @@
+// Pruebas de la versión 3.0: contactos, agente (contactos y nómina), administrador y ajustes del cálculo.
+// Uso: node test/v3.mjs
+import { readFileSync } from 'node:fs';
+const mem = new Map();
+globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+const X = await import('../js/economico.js');
+const C = await import('../js/contactos.js');
+const AG = await import('../js/agente-datos.js');
+const A = await import('../js/admin-datos.js');
+const D = await import('../js/datos.js');
+const N = await import('../js/nomina-pdf.js');
+const leer = (f) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url)));
+const datos = leer('economico.json');
+await X.cargarEconomico(async () => datos);
+
+let ok = 0, ko = 0;
+const t = (nombre, cond, info = '') => { if (cond) ok++; else { ko++; console.log('✗', nombre, info); } };
+const casi = (a, b, tol = 0.011) => Math.abs(a - b) <= tol;
+
+// ---------- Contactos ----------
+t('número corto válido', C.limpiarNumero('9150') === '9150');
+t('móvil con espacios y prefijo', C.limpiarNumero('+34 600 123 456') === '+34 600 123 456');
+t('texto no es número', C.limpiarNumero('abc') === '' && C.limpiarNumero('1') === '' && C.limpiarNumero('javascript:alert(1)') === '');
+t('guardar y ordenar', C.guardarContacto({ nombre: 'Zoe', numero: '600000001' }) && C.guardarContacto({ nombre: 'Ana', numero: '600000002' }) && C.propios()[0].nombre === 'Ana');
+t('sin nombre o número no se guarda', !C.guardarContacto({ nombre: '', numero: '1234' }) && !C.guardarContacto({ nombre: 'X', numero: '' }));
+C.borrarContacto(C.propios()[0].id);
+t('borrar', C.propios().length === 1);
+C.ponerOficiales([{ nombre: 'Mantenimiento eléctrico', numero: '9150', grupo: 'Mantenimiento' }, { nombre: 'Recursos Humanos', numero: '9000', grupo: 'RRHH' }, { nombre: 'mal', numero: 'x' }]);
+t('la lista oficial se limpia', C.oficiales().length === 2);
+t('buscar sin tildes', C.buscar('electrico', C.oficiales()).length === 1);
+t('buscar por número', C.buscar('9000', C.oficiales())[0].nombre === 'Recursos Humanos');
+t('enlace de llamada', C.enlaceTel('600 12 34#') === 'tel:6001234%23');
+t('la lista publicada es válida', leer('contactos.json').formato === 'contactos');
+
+// ---------- Agente: contactos ----------
+const tel = (q) => AG.contactos(q)?.texto || '';
+t('teléfono de mantenimiento eléctrico', /9150/.test(tel('¿Cuál es el número de mantenimiento eléctrico?')), tel('¿Cuál es el número de mantenimiento eléctrico?'));
+t('extensión de recursos humanos', /9000/.test(tel('extensión de recursos humanos')));
+t('número que no hay', /No tengo ningún número/.test(tel('teléfono de la enfermería')));
+t('cómo añadir un contacto', /Añadir contacto/.test(tel('¿cómo añado un contacto?')));
+t('«número de noches» no es un contacto', AG.contactos('número de noches en marzo') === null);
+
+// ---------- Agente: nómina ----------
+const u = X.limpiarUsuario({ params: [{ desde: '2026-01', escalon: 18, categoria: 'Oficial 1', antiguedad: '2017-07-05', tpp: 1 }], irpf: [{ desde: '2026-01', pct: 24, origen: 'nomina' }] });
+const ctx = (extra = {}) => ({ datos, usuario: u, anios: [2027], ref: new Date(2026, 11, 26), tipo: 'relevos', calcular: (ym) => X.calcularMes(ym, { tipo: 'relevos', trabajados: 20, noches: 5, festivos: 4 }, u, datos), ...extra });
+const nom = (q, extra) => AG.nomina(q, ctx(extra))?.texto || '';
+t('precio hora nocturna', /4,46 €/.test(nom('¿cuánto se paga la hora nocturna?')), nom('¿cuánto se paga la hora nocturna?'));
+t('precio hora festiva', /9,76 €/.test(nom('precio de la hora en festivo')));
+t('precio hora extra con antigüedad', /3[0-9],\d\d €/.test(nom('¿cuánto me pagan la hora extra?')), nom('¿cuánto me pagan la hora extra?'));
+t('cuánto cobro en marzo', /marzo de 2027/.test(nom('¿cuánto voy a cobrar en marzo?')) && /netos/.test(nom('¿cuánto voy a cobrar en marzo?')) && /Paga extra/.test(nom('¿cuánto voy a cobrar en marzo?')), nom('¿cuánto voy a cobrar en marzo?'));
+t('paga extra de julio', /julio de 2027/.test(nom('¿cuánto es mi paga extra de julio?')), nom('¿cuánto es mi paga extra de julio?'));
+t('cuándo se cobran las pagas', /día 15/.test(nom('¿cuándo se cobra la paga extra?')));
+t('mi escalón', /escalón 18/.test(nom('¿qué escalón tengo?')));
+t('mis quinquenios', /1 quinquenio/.test(nom('¿cuántos quinquenios tengo?')) && /julio de 2027/.test(nom('¿cuántos quinquenios tengo?')), nom('¿cuántos quinquenios tengo?'));
+t('mi IRPF', /24 %/.test(nom('¿qué irpf tengo?')));
+t('cómo subo la nómina', /Subir nómina/.test(nom('¿cómo subo mi nómina?')));
+t('sin datos explica qué hacer', /Mis nóminas/.test(AG.nomina('cuánto cobro en marzo', ctx({ usuario: X.limpiarUsuario(null) })).texto));
+for (const q of ['¿Qué turno tengo el viernes?', '¿Cuántos días libres me quedan?', '¿Cuántos días me dan si muere mi padre?', '¿Cuántas noches y festivos trabajo en marzo?', '¿Qué dice el convenio de la antigüedad?', '¿cuánto se cobra de baja?', '¿Quién trabaja de noche el 15 de marzo?']) {
+  t(`no se mete en: ${q}`, AG.nomina(q, ctx()) === null && AG.contactos(q) === null, JSON.stringify(AG.nomina(q, ctx()) || AG.contactos(q)));
+}
+
+// ---------- Administrador ----------
+const sube = A.tablaNueva(datos.tablas[0], '2028-01', 2);
+t('tabla nueva sube un 2 %', casi(sube.escalones[0].mes_y_pagas, datos.tablas[0].escalones[0].mes_y_pagas * 1.02) && casi(sube.tpp[0].euros_hora, datos.tablas[0].tpp[0].euros_hora * 1.02));
+const con = A.ponerTabla(datos, sube);
+t('la anterior se cierra en diciembre', con.tablas[0].hasta === '2027-12' && X.validarDatos(con).length === 0, X.validarDatos(con).join('|'));
+t('cada mes usa su tabla', X.tablaEn('2027-12', con).id === datos.tablas[0].id && X.tablaEn('2028-01', con).id === '2028-01');
+t('repetir la misma fecha sustituye', A.ponerTabla(con, A.tablaNueva(datos.tablas[0], '2028-01', 3)).tablas.length === 2);
+t('el original no cambia', datos.tablas.length === 1 && datos.tablas[0].hasta === null);
+const pub = { a: 1 };
+t('cambio vigente mientras no se publique nada', A.vigente({ datos: { a: 2 }, base: A.huella(pub) }, pub).datos.a === 2);
+t('se descarta al publicarse igual', A.vigente({ datos: { a: 2 }, base: A.huella(pub) }, { a: 2 }).descartar);
+t('se descarta si se publica otra cosa', A.vigente({ datos: { a: 2 }, base: A.huella(pub) }, { a: 3 }).descartar);
+
+// Calendario cargado por el administrador
+const cal = leer('calendario_2027.json');
+D.publicados[2027] = cal;
+const c28 = JSON.parse(JSON.stringify(cal)); c28['año'] = 2028; c28.festivos = [];
+for (const r of Object.keys(c28.relevos)) c28.relevos[r]['02'] += 'L';
+t('plantilla 2028 válida', D.validar(c28, 2028).length === 0, D.validar(c28, 2028)[0]);
+A.guardar({ calendarios: { 2028: { datos: c28, base: A.huella(undefined) } }, economico: null, contactos: null });
+D.aplicar();
+t('al cargarlo aparece el año', D.ANIOS.join() === '2027,2028' && D.turno('A', new Date(2028, 1, 29)) === 'L');
+A.guardar({ calendarios: {}, economico: null, contactos: null }); D.aplicar();
+t('al quitarlo desaparece', D.ANIOS.join() === '2027');
+t('el índice publicado lista los calendarios', leer('indice.json').calendarios.includes(2027));
+
+// ---------- Cálculo: ajustes de la 3.0 ----------
+const params = { params: [{ desde: '2026-01', escalon: 18, categoria: 'Oficial 1', antiguedad: '2017-07-05', tpp: 1 }] };
+const ux = X.limpiarUsuario(params);
+{
+  const r = X.calcularMes('2027-02', { tipo: 'relevos', trabajados: 0, noches: 0, festivos: 0, bajas: 20, it: { d13: 3, d415: 12, d16: 13, naturales: 28, otros: 0 } }, ux, datos);
+  const it = r.lineas.find((x) => x.id === 'it');
+  t('baja sin mes anterior: la base sale de un mes normal', it && it.importe > 700, it?.importe);
+}
+{
+  const r = X.calcularMes('2026-03', { tipo: 'relevos', trabajados: 20, noches: 0, festivos: 0 }, ux, datos);
+  t('paga sin datos suficientes: total marcado como incompleto', r.incompleto === 'la paga extra');
+}
+{
+  const r = X.calcularMes('2027-02', { tipo: 'oficina', trabajados: 20, horasExtra: 5, horasSdfExtra: 8 }, ux, datos);
+  t('oficina: horas extra en sábado llevan plus SDF', casi(r.lineas.find((x) => x.id === 'festivo').importe, 8 * 9.76));
+}
+{
+  const r = X.calcularMes('2027-02', { tipo: 'relevos', trabajados: 10, diasTpp: 16, vacaciones: 6 }, ux, datos);
+  t('TPP incluye las vacaciones', casi(r.lineas.find((x) => x.id === 'tpp').importe, 16 * 8 * 0.33));
+}
+{
+  const sinCat = X.limpiarUsuario({ params: [{ desde: '2026-01', escalon: 18, categoria: 'Inventada' }] });
+  const r = X.calcularMes('2027-02', { tipo: 'relevos', trabajados: 10 }, sinCat, datos);
+  t('categoría desconocida: avisa', r.avisos.some((a) => /categoría/.test(a)));
+}
+
+// ---------- Nómina en PDF ----------
+{
+  const texto = 'Período de liquidación: 01.10.26 a 31.10.26\nSubgrupo Prof:ESC. 18 25\nPlus nocturno presencia 8,00 4,46 35,68\nPlus nocturno presencia 8,00 4,46 35,68';
+  const a = N.analizarTexto(texto);
+  t('un concepto en dos líneas se suma', a.noct.unidades === 16 && casi(a.noct.importe, 71.36), JSON.stringify(a.noct));
+  t('mes incompleto: el sueldo se compara en proporción', N.comprobar(N.analizarTexto(texto + '\nFijo mes sueldo 15,00 93,66 1404,90'), datos).filas.find((f) => f.id === 'sueldo').estado === 'verde');
+}
+const cats = datos.tablas[0].quinquenios.map((x) => x.categoria);
+t('reconoce las categorías de las tablas', cats.every((c) => N.categoriaApp(c, cats) === c));
+
+console.log(`${ok} correctas, ${ko} fallos`);
+process.exit(ko ? 1 : 0);

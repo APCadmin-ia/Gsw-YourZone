@@ -755,7 +755,7 @@ label.check-fila { display: flex !important; flex-direction: row !important; gap
 .tab:active { transform: scale(.97); }
 .tab.activo svg { filter: drop-shadow(0 .1rem .25rem color-mix(in srgb, var(--acento) 35%, transparent)); }
 .tabbar.abierto .tab { animation: tabEntra .45s var(--ease) both; animation-delay: calc(var(--k, 0) * 45ms + 90ms); }
-.tab:nth-of-type(1) { --k: 0; } .tab:nth-of-type(2) { --k: 1; } .tab:nth-of-type(3) { --k: 2; } .tab:nth-of-type(4) { --k: 3; } .tab:nth-of-type(5) { --k: 4; }
+.tab:nth-of-type(1) { --k: 0; } .tab:nth-of-type(2) { --k: 1; } .tab:nth-of-type(3) { --k: 2; } .tab:nth-of-type(4) { --k: 3; } .tab:nth-of-type(5) { --k: 4; } .tab:nth-of-type(6) { --k: 5; }
 @keyframes tabEntra { from { opacity: 0; transform: translateX(-1.2rem); } }
 
 /* Hoja inferior, avisos y notificaciones */
@@ -929,3 +929,35 @@ label.subir:focus-within { outline: .18rem solid var(--acento); outline-offset: 
 .form-hoja .boton + .boton { margin-top: .6rem; }
 .nom-irpf-fila:has(+ .nom-sub) { border-bottom: 0; padding-bottom: 0; }
 .nom-irpf-fila + .nom-sub { padding-bottom: .7rem; margin-bottom: 0; border-bottom: 1px solid var(--borde); }
+
+/* ---------- v3.0: Ajustes plegados, Contactos, nóminas y administrador ---------- */
+.grupo.ajuste .ico svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.grupo.ajuste > summary > span:nth-child(2) { min-width: 0; }
+.grupo.ajuste > summary small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grupo-interior { display: grid; gap: .2rem; min-width: 0; }
+.grupo-interior .cambio-puesto summary { padding: .8rem .9rem; }
+.grupo[open] .cambio-puesto:not([open]) .flecha { transform: none; }
+.buscador { margin-bottom: .8rem; }
+#panel-contactos > .boton { width: 100%; margin-bottom: .9rem; }
+.contacto { display: flex; align-items: center; gap: .6rem; padding: .7rem 0; border-bottom: 1px solid var(--borde); }
+.contacto:last-child { border-bottom: 0; }
+.contacto .fila-texto { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.contacto-num { display: block; font-size: 1.15rem; font-weight: 800; letter-spacing: .02em; color: var(--acento); font-variant-numeric: tabular-nums; }
+.contacto small { display: block; color: var(--texto-2); font-size: .82rem; }
+.contacto-acc { display: flex; gap: .35rem; flex: none; }
+.contacto-acc .icono-btn { display: grid; place-items: center; text-decoration: none; }
+.contacto-acc svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.contacto-acc .llamar { background: var(--acento); color: var(--acento-texto); }
+.contacto-grupo { margin: .6rem 0 0; }
+.nom-falta { margin: .5rem 0 0; font-size: .85rem; font-weight: 700; color: #B4540A; }
+.admin { position: fixed; inset: 0; z-index: 30; background: var(--fondo); display: flex; flex-direction: column; animation: aparecer .3s ease; }
+.admin-cab { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: calc(var(--seguro-arriba) + .8rem) 1rem .8rem; border-bottom: 1px solid var(--borde); }
+.admin-cab b { font-size: 1.15rem; }
+.admin-cuerpo { flex: 1; overflow-y: auto; padding: 1rem max(1rem, calc((100vw - var(--ancho-max)) / 2)) calc(var(--seguro-abajo) + 2rem); }
+.admin-cuerpo > .aviso-suave { margin-bottom: .9rem; background: var(--superficie); }
+.admin-esc summary { display: flex; justify-content: space-between; gap: .6rem; padding: .55rem 0; cursor: pointer; font-weight: 700; }
+.admin-esc summary small { font-weight: 400; color: var(--texto-2); }
+.grupo .admin-esc summary { padding: .55rem 0; }
+.nomina { flex-wrap: wrap; } .nomina .fila-texto { min-width: 9rem; } .nomina-acc { margin-left: auto; display: flex; gap: .35rem; }
+.topbar-titulo { min-width: 0; }
+@media (max-width: 420px) { .topbar-titulo { font-size: 1rem; } }

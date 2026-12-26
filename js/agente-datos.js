@@ -1,0 +1,126 @@
+// Agente: preguntas sobre contactos y sobre tu nómina (importes, precios, pagas, antigüedad). Sin IA.
+// Es puro: la app le pasa los datos y la función de cálculo de «Mi nómina», así que se puede probar en Node.
+// Devuelve null si la pregunta no va de esto (y contesta otra parte del agente).
+import * as X from './economico.js';
+import * as C from './contactos.js';
+
+const has = (s, re) => re.test(s);
+const limpiar = (t) => ' ' + C.sinTildes(t).replace(/[¿?¡!.,;:"'()]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+const num = (n) => String(n).replace('.', ',');
+const plural = (n, a, b) => `${num(n)} ${n === 1 ? a : b}`;
+
+// ================= Contactos =================
+const VACIAS = new Set(('que cual cuales es el la los las de del al a en mi me un una y o por para con se numero numeros telefono telefonos tlf movil extension extensiones ' +
+  'contacto contactos llamar llamo marco marcar tengo puedo dame dime sabes cuando donde como quien hay interno internos empresa fabrica necesito quiero busco ' +
+  'anado anadir anade guardo guardar apunto apuntar pongo poner nuevo agrego agregar borro borrar edito editar cambio cambiar').split(' '));
+
+export function contactos(q, listaTotal = [...C.propios(), ...C.oficiales()]) {
+  const s = limpiar(q);
+  const pide = has(s, / (telefono|telefonos|tlf|extension|extensiones|contacto|contactos|llamar|llamo) /) ||
+    (has(s, / (numero|numeros) /) && !has(s, / numeros? de (dias|noches|horas|festivos|turnos|vacaciones|salidas|quinquenios|pagas) /));
+  if (!pide) return null;
+  if (has(s, / (como|donde) .*(anado|anadir|guardo|guardar|apunto|apuntar|pongo|poner|agrego|agregar|borro|borrar|edito|editar|cambio|cambiar) /))
+    return { texto: 'Abre Contactos en el menú y pulsa «Añadir contacto»: nombre, número y, si quieres, una nota. Para editarlo o borrarlo usa el lápiz. Solo se guardan en tu móvil.' };
+  const palabras = s.trim().split(' ').filter((w) => w.length > 1 && !VACIAS.has(w));
+  if (!palabras.length) {
+    return { texto: listaTotal.length
+      ? `Tienes ${plural(listaTotal.length, 'número', 'números')} en Contactos. Dime a quién buscas, por ejemplo «teléfono de mantenimiento».`
+      : 'En la sección Contactos puedes guardar tus números. La lista oficial de números internos todavía no está disponible.' };
+  }
+  // Primero los que coinciden con todo; si no hay, con alguna palabra
+  let l = C.buscar(palabras.join(' '), listaTotal);
+  if (!l.length) l = listaTotal.filter((c) => palabras.some((w) => w.length > 3 && C.buscar(w, [c]).length));
+  if (!l.length) return { texto: `No tengo ningún número de «${palabras.join(' ')}». La lista oficial de la empresa todavía no está completa; si lo consigues, guárdalo en Contactos > Añadir contacto.` };
+  return { texto: l.slice(0, 8).map((c) => `• ${c.nombre}: ${c.numero}${c.nota ? ` (${c.nota})` : ''}`).join('\n') + (l.length > 8 ? `\n…y ${l.length - 8} más en Contactos.` : '') };
+}
+
+// ================= Nómina =================
+const MESES = X.MESES;
+const SIN_DATOS = 'Todavía no tengo tus datos de nómina. Sube tu nómina en Documentación > Mis nóminas (se rellenan solos) o ponlos en Ajustes > Mis datos de nómina.';
+
+/** Mes del que se habla. ref = hoy; anios = años con calendario */
+export function mesPreguntado(s, ref, anios) {
+  const porDefecto = anios.includes(ref.getFullYear()) ? X.ymDe(ref.getFullYear(), ref.getMonth()) : X.ymDe(anios[0], 0);
+  const anio = (s.match(/ (20\d\d) /) || [])[1];
+  const m = MESES.findIndex((x) => s.includes(` ${x} `));
+  if (m >= 0) return X.ymDe(anio ? +anio : (anios.includes(ref.getFullYear()) ? ref.getFullYear() : anios[0]), m);
+  if (has(s, / (mes que viene|proximo mes|siguiente mes) /)) { const d = new Date(+porDefecto.slice(0, 4), +porDefecto.slice(5) - (anios.includes(ref.getFullYear()) ? 0 : 1), 1); return X.ymDe(d.getFullYear(), d.getMonth()); }
+  return porDefecto;
+}
+
+const PRECIOS = [
+  { re: / (nocturn\w*|noche|noches) /, campo: 'nocturno_hora', nombre: 'La hora de nocturnidad', art: 17 },
+  { re: / (festivo|festivos|sabado|sabados|domingo|domingos|sdf|finde) /, campo: 'plus_sdf_hora', nombre: 'El plus de sábado, domingo y festivo, por hora,', art: 18 },
+];
+
+/**
+ * ctx = { datos, usuario, calcular(ym) -> resultado de Mi nómina, anios, ref, tipo }
+ */
+export function nomina(q, ctx) {
+  const s = limpiar(q);
+  const { datos, usuario: u, calcular, anios, ref, tipo } = ctx;
+  if (!datos) return null;
+  // Subir nómina
+  if (has(s, / (nomina|nominas) /) && has(s, / (subo|subir|sube|anado|anadir|guardo|guardar|compruebo|comprobar|comprueba|reviso|revisar|leer|lee|analiza\w*) /))
+    return { texto: 'Ve a Documentación > Mis nóminas y pulsa «Subir nómina» con el PDF original. Se guarda solo en tu móvil, la app la lee, compara los precios con las tablas y te deja usar esos datos para calcular.' };
+
+  const ym = mesPreguntado(s, ref, anios);
+  const hoyYm = X.ymDe(ref.getFullYear(), ref.getMonth());
+  const tabla = X.tablaEn(ym, datos) || datos.tablas[datos.tablas.length - 1];
+  const p = X.vigente(u.params, ym) || u.params[u.params.length - 1] || null;
+  const esc = p ? tabla.escalones.find((e) => e.escalon === p.escalon) : null;
+
+  // ¿Cuándo se cobran las pagas extra?
+  if (has(s, / (paga|pagas) /) && has(s, / (cuando|que dia|que meses|fechas?) /) && !has(s, / beneficios /))
+    return { texto: 'Las pagas extra son en marzo, julio, octubre y diciembre, y se abonan el día 15 (convenio, art. 21).' };
+
+  // Precio de una hora
+  if (has(s, / hora /) && has(s, / (cuanto|precio|valor|vale|pagan|paga|cobro) /)) {
+    if (has(s, / (extra|extras) /)) {
+      if (!esc) return { texto: SIN_DATOS };
+      const cat = tabla.quinquenios.find((x) => x.categoria === p.categoria);
+      const nq = cat ? X.quinquenios(p.antiguedad, ym, datos.reglas.años_por_quinquenio) : 0;
+      const valor = (esc.calculo_horas_extra_mes + nq * (cat?.fijo_mes || 0)) * datos.reglas.pagas_al_año / datos.reglas.horas_año * (1 + datos.reglas.recargo_hora_extra);
+      return { texto: `Tu hora extra (escalón ${p.escalon}${nq ? `, con ${plural(nq, 'quinquenio', 'quinquenios')}` : ''}) sale a unos ${X.euros(valor)}, con el recargo del 75 % (art. 23). También puedes compensarla: 1 hora extra da 2 horas de descanso.` };
+    }
+    const c = PRECIOS.find((x) => x.re.test(s));
+    if (c) return esc ? { texto: `${c.nombre} en tu escalón ${p.escalon} es de ${X.euros(esc[c.campo])}: ${X.euros(esc[c.campo] * datos.reglas.horas_jornada)} por una jornada de ${datos.reglas.horas_jornada} h (art. ${c.art}, tabla ${tabla.id}).` } : null;
+  }
+
+  // Lo mío
+  if (has(s, / (mi|que|tengo|estoy) /) && has(s, / escalon /) && !has(s, / (convenio|tabla|consolid\w*|cambi\w*|sube|subir) /))
+    return { texto: p ? `Tienes guardado el escalón ${p.escalon}${p.categoria ? ` (${p.categoria})` : ''}. Se cambia en Ajustes > Mis datos de nómina.` : SIN_DATOS };
+  if (has(s, / (cuantos|cuando|mis|mi) /) && has(s, / (quinquenio|quinquenios) /)) {
+    if (!p?.antiguedad) return { texto: 'No tengo tu fecha de antigüedad. Ponla en Ajustes > Mis datos de nómina, o sube tu nómina.' };
+    const cada = datos.reglas.años_por_quinquenio, n = X.quinquenios(p.antiguedad, hoyYm, cada);
+    let sig = hoyYm;
+    for (let i = 0; i < cada * 12 + 2 && X.quinquenios(p.antiguedad, sig, cada) === n; i++) { const d = new Date(+sig.slice(0, 4), +sig.slice(5), 1); sig = X.ymDe(d.getFullYear(), d.getMonth()); }
+    return { texto: `Con antigüedad del ${p.antiguedad.split('-').reverse().join('/')}, ahora tienes ${plural(n, 'quinquenio', 'quinquenios')}. El siguiente empieza en ${X.nombreMes(sig)} (art. 20).` };
+  }
+  if (has(s, / (irpf|retencion|seguridad social|cotizacion) /) && has(s, / (mi|tengo|me|cuanto|que) /)) {
+    const irpf = X.vigente(u.irpf, ym);
+    const ss = tabla.ss_trabajador ? Object.values(tabla.ss_trabajador).reduce((a, v) => a + v, 0) : null;
+    const t = [];
+    if (irpf) t.push(`IRPF: ${num(irpf.pct)} %${irpf.origen === 'nomina' ? ' (leído de tu nómina)' : ''}.`);
+    else t.push('No tengo tu IRPF: sube tu nómina o ponlo en Mi nómina > Neto. Lo fija la empresa según tu situación y puede cambiar de un mes a otro.');
+    if (ss !== null) t.push(`Seguridad Social del trabajador: ${num(Math.round(ss * 100) / 100)} % sobre la base de cotización.`);
+    return { texto: t.join(' ') };
+  }
+
+  // Cuánto voy a cobrar
+  const cuanto = has(s, / (cuanto|cuanta|que) .*(cobro|cobrare|cobrar|cobre|gano|ganare|ingreso|ingresare) /) || has(s, / (mi|la) nomina (de|del) /) ||
+    has(s, / (cuanto|cuanta) .*(neto|bruto|sueldo|paga extra|de paga) /) || has(s, / (mi) (sueldo|neto|bruto|salario|paga extra) /);
+  if (!cuanto || has(s, / (baja|boda|permiso|muer\w*|fallec\w*|convenio|tabla) /)) return null;
+  if (!u.params.length) return { texto: SIN_DATOS };
+  if (!anios.includes(+ym.slice(0, 4))) return { texto: `Solo puedo calcular los meses con calendario cargado (${anios.join(', ')}).` };
+  const r = calcular(ym);
+  if (r.faltan) return { texto: r.faltan === 'tabla' ? `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` : `Para ${X.nombreMes(ym)} no tengo tus datos. Revisa Ajustes > Mis datos de nómina.` };
+  if (has(s, / paga /)) {
+    const paga = r.lineas.find((x) => x.id === 'paga');
+    if (!paga) return { texto: `En ${X.nombreMes(ym)} no hay paga extra: son en marzo, julio, octubre y diciembre.` };
+    return { texto: paga.importe === null ? paga.texto : `La paga extra de ${X.nombreMes(ym)} te sale en unos ${X.euros(paga.importe)} brutos. Es una estimación.` };
+  }
+  const lineas = r.lineas.filter((x) => x.importe !== null).map((x) => `• ${x.concepto}: ${X.euros(x.importe)}`).join('\n');
+  const tablaDe = tabla.desde.slice(0, 4) < ym.slice(0, 4) ? ` Con las tablas de ${tabla.desde.slice(0, 4)}, hasta que haya convenio nuevo.` : '';
+  return { texto: `${tipo === 'eventual' ? 'Con los días apuntados, en' : 'Previsión de'} ${X.nombreMes(ym)}: ${X.euros(r.bruto)} brutos${r.neto !== null ? ` y unos ${X.euros(r.neto)} netos` : ''}${r.incompleto ? ` (falta ${r.incompleto})` : ''}.\n\n${lineas}\n\nEs una estimación según tu calendario y tus datos.${r.neto === null ? ' Para ver el neto falta tu IRPF.' : ''}${tablaDe}` };
+}

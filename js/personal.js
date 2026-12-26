@@ -5,9 +5,9 @@
 import * as D from './datos.js';
 import { LIMITES } from './config.js';
 import * as B from './bajas.js';
+import { leer, escribir } from './almacen.js';
 
-export const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
-export const escribir = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+export { leer, escribir };
 
 // ================= Cambios por día =================
 // gsw2.cambios = { "2027-03-12": { relevo, tipo: 'libre'|'medio'|'salida'|'cambio', turno?, nota? } }
@@ -110,18 +110,20 @@ export function marcarVistas(ids) { escribir('gsw2.notas', notas().map((x) => (i
 let dbP;
 function db() {
   dbP ||= new Promise((ok, ko) => {
-    const r = indexedDB.open('gsw-yourzone', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('nominas', { keyPath: 'id' });
+    const r = indexedDB.open('gsw-yourzone', 2);
+    r.onupgradeneeded = () => {
+      for (const s of ['nominas', 'documentos']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'id' });
+    };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => ko(r.error);
   });
   return dbP;
 }
-async function tx(modo, fn) {
+async function tx(modo, fn, almacen = 'nominas') {
   const base = await db();
   return new Promise((ok, ko) => {
-    const t = base.transaction('nominas', modo);
-    const res = fn(t.objectStore('nominas'));
+    const t = base.transaction(almacen, modo);
+    const res = fn(t.objectStore(almacen));
     t.oncomplete = () => ok(res?.result ?? res);
     t.onerror = () => ko(t.error);
   });
@@ -129,6 +131,11 @@ async function tx(modo, fn) {
 export const listarNominas = async () => ((await tx('readonly', (s) => s.getAll())) || []).sort((a, b) => b.mes.localeCompare(a.mes) || b.creada - a.creada);
 export const guardarNomina = (n) => tx('readwrite', (s) => s.put(n));
 export const borrarNomina = (id) => tx('readwrite', (s) => s.delete(id));
+
+// Documentos añadidos por el administrador (en este móvil hasta que se publiquen)
+export const listarDocumentos = async () => (await tx('readonly', (s) => s.getAll(), 'documentos')) || [];
+export const guardarDocumento = (d) => tx('readwrite', (s) => s.put(d), 'documentos');
+export const borrarDocumento = (id) => tx('readwrite', (s) => s.delete(id), 'documentos');
 
 /** Borra la base de datos de nóminas (reinicio completo de la app) */
 export async function borrarTodo() {

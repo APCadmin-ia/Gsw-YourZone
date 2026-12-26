@@ -164,13 +164,15 @@ const FAQ = [
   { re: / (oscuro|tema|modo noche|claro|colores) /, texto: () => 'En Ajustes > Apariencia > Tema: automático, claro u oscuro.' },
   { re: / (letra|texto mas grande|tamano|grande|pequeno|zoom) /, texto: () => 'En Ajustes > Apariencia > Tamaño del texto: pequeño, mediano o grande.' },
   { re: / (nota|notas|recordatorio|recordatorios|apunte|avisame|aviso) /, texto: () => 'En Calendario > Mis notas, o tocando un día. Si la nota tiene fecha, te avisamos al abrir la app el día antes y ese mismo día.' },
-  { re: / (nomina|nominas) /, texto: () => 'En Documentación > Mis nóminas puedes guardar tus nóminas en este móvil (nadie más las ve). Más adelante la app comparará lo cobrado con lo que te corresponde.' },
+  { re: / (nomina|nominas) /, texto: () => 'En Documentación > Mis nóminas subes el PDF: se guarda solo en tu móvil, se lee solo y se compara con las tablas. En Mi nómina ves la previsión de cada mes.' },
+  { re: / (documentacion|documento|documentos|pdf) /, texto: () => 'En Documentación tienes el calendario oficial, el convenio colectivo y tus nóminas.' },
+  { re: / (vista|lista|cuadricula) .*(calendario)?/, solo: / (vista lista|en lista|como lista|cuadricula) /, texto: () => 'En Calendario, arriba, puedes cambiar entre «Calendario» (cuadrícula) y «Lista».' },
   { re: / (sin conexion|sin internet|offline|sin datos|sin cobertura) /, texto: () => 'Sí: la app funciona sin conexión. El calendario, tus días y el agente están guardados en el móvil.' },
   { re: / (actualizar|actualizacion|version nueva|nueva version) /, texto: () => 'La app se actualiza sola. Si quieres comprobarlo, Ajustes > Aplicación > Buscar actualizaciones.' },
-  { re: / (sugerencia|sugerir|error|fallo|falla|reportar|quejarme|mejora) /, texto: () => 'En Ajustes > Sugerencias y errores. Escribe lo que quieras y pulsa Enviar.' },
-  { re: / (tutorial|ayuda de la seccion|interrogacion|explicacion|como funciona la app|como se usa) /, texto: () => 'Toca el botón «?» arriba a la derecha y te explicamos la sección en la que estés. Para que vuelva a salir en todas: Ajustes > Ayuda > Repetir.' },
-  { re: / (quien ve|quien puede ver|privad|mis datos se|donde se guardan|se guardan) /, texto: () => 'Tus días, vacaciones, horas, notas y nóminas se guardan solo en este móvil. Solo se envía tu nombre, tipo de trabajador, zona y la fecha de uso, para saber quién usa la app.' },
-  { re: / (reiniciar|borrar todo|empezar de cero|resetear) /, texto: () => 'En Ajustes > Pruebas > Reiniciar la app se borra todo lo guardado y vuelves al registro. Si solo quieres cambiar de tipo de trabajador, usa Cambio de puesto.' },
+  { re: / (sugerencia|sugerir|error|fallo|falla|reportar|quejarme|mejora) /, texto: () => 'En Ajustes, abre «Sugerencias y errores». Escribe lo que quieras y pulsa Enviar.' },
+  { re: / (tutorial|ayuda de la seccion|interrogacion|explicacion|como funciona la app|como se usa) /, texto: () => 'Toca el botón «?» arriba a la derecha y te explicamos la sección en la que estés.' },
+  { re: / (quien ve|quien puede ver|privad|mis datos se|donde se guardan|se guardan) /, texto: () => 'Tus días, vacaciones, horas, notas, contactos y nóminas se guardan solo en este móvil. Solo se envía tu nombre, tipo de trabajador, zona y la fecha de uso, para saber quién usa la app.' },
+  { re: / (reiniciar|borrar todo|empezar de cero|resetear) /, texto: () => 'Si quieres cambiar de tipo de trabajador y empezar de cero, ve a Ajustes > Mi perfil > Cambio de puesto. Para borrar todo, desinstala la app o borra los datos del navegador.' },
   // Por perfil
   { tipo: 'eventual', re: / (apunto|apuntar|anadir|anado|añadir|marco|marcar|meto|meter|registro|registrar) .*(dia|dias|turno|jornada|trabajado|asignado)/, texto: () => 'Pulsa «Añadir día trabajado» en el calendario (o toca el día). Elige la fecha (puedes añadir varias), el turno y el puesto. El relevo, la noche y el festivo se ponen solos.' },
   { tipo: 'eventual', re: / (cambiar|cambio|editar|modificar|borrar|quitar) .*(dia|turno|jornada)/, texto: () => 'Toca el día en el calendario (o en Próximos días) y pulsa el lápiz: puedes cambiar fecha, turno o puesto, o borrarlo.' },
@@ -200,7 +202,7 @@ export const SUGERENCIAS_PERFIL = {
 
 export function textoAyuda(p) {
   const t = p?.tipo || 'relevos';
-  const comun = 'qué turno tiene cualquier relevo un día, quién trabaja de mañana, tarde o noche, festivos, vacaciones de los relevos y cómo usar la app';
+  const comun = 'qué turno tiene cualquier relevo un día, quién trabaja de mañana, tarde o noche, festivos, vacaciones de los relevos tu nómina (cuánto cobrarás y el precio de cada plus), los números de Contactos y cómo usar la app';
   if (t === 'oficina') return `Puedo decirte tus vacaciones y las que te quedan, tus horas extra por mes, si trabajas un día concreto, y también ${comun}.`;
   if (t === 'eventual') return `Puedo contarte los días, noches y festivos que llevas (por mes o en el año), tus próximos días y lo que tienes apuntado un día, y también ${comun}.`;
   return `Puedo decirte tus turnos, libres, vacaciones, días libres por exceso y salidas, cuántas noches o festivos haces, cuándo libras a la vez que otro relevo, y también ${comun}.`;

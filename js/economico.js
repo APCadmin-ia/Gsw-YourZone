@@ -23,6 +23,12 @@ export async function cargarEconomico(cargador = () => fetch('data/economico.jso
   return d;
 }
 export const datosEconomicos = () => DATOS;
+/** Usa otros datos (los que carga el administrador). Devuelve la lista de errores; si hay alguno, no se cambian. */
+export function ponerDatos(d) {
+  const errores = validarDatos(d);
+  if (!errores.length) DATOS = d;
+  return errores;
+}
 
 /** Comprueba que el archivo de datos está completo y que ninguna tabla se solapa con otra. */
 export function validarDatos(d) {
@@ -174,13 +180,16 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
         add('descpaga', 'Descuento de paga por bajas', -descuento, `${diasITPeriodo} ${diasITPeriodo === 1 ? 'día' : 'días'} de baja × 1/${diasDescuento} de la paga.`, true);
       }
     } else if (pe === null) {
+      res.incompleto = 'la paga extra';
       add('paga', 'Paga extra', null, 'No se puede calcular: faltan tus datos (escalón, categoría, fecha de antigüedad) de alguno de los 6 meses que cubre. Añade «desde qué mes» más atrás en Mis datos.');
     }
   }
   if (uso.noches > 0) add('nocturno', 'Nocturnidad', uso.noches * horas * b.esc.nocturno_hora, `${f(uso.noches)} ${uso.noches === 1 ? 'noche' : 'noches'} × ${horas} h × ${euros(b.esc.nocturno_hora)} la hora (art. 17).`, true);
   if (uso.festivos > 0) add('festivo', 'Plus sábado, domingo y festivo', uso.festivos * horas * b.esc.plus_sdf_hora, `${f(uso.festivos)} ${uso.festivos === 1 ? 'día' : 'días'} × ${horas} h × ${euros(b.esc.plus_sdf_hora)} la hora (art. 18).`, true);
+  if (uso.horasSdfExtra > 0) add('festivo', 'Plus sábado, domingo y festivo', uso.horasSdfExtra * b.esc.plus_sdf_hora, `${f(uso.horasSdfExtra)} h extra hechas en sábado, domingo o festivo × ${euros(b.esc.plus_sdf_hora)} la hora (art. 18; con más de 4 h se cobra la jornada entera).`, true);
   const tpp = (b.t.tpp || []).find((x) => x.puntos === b.p.tpp);
-  if (b.p.tpp > 0 && tpp && uso.trabajados > 0) add('tpp', 'Plus tóxico, penoso y peligroso', uso.trabajados * horas * tpp.euros_hora, `${f(uso.trabajados)} ${uso.trabajados === 1 ? 'día' : 'días'} × ${horas} h × ${euros(tpp.euros_hora)} la hora (${f(tpp.puntos)} ${tpp.puntos === 1 ? 'punto' : 'puntos'}, art. 19).`, true);
+  const diasTpp = uso.diasTpp ?? (uso.trabajados || 0); // con vacaciones incluidas: en ellas se mantienen los complementos del puesto (art. 26)
+  if (b.p.tpp > 0 && tpp && diasTpp > 0) add('tpp', 'Plus tóxico, penoso y peligroso', diasTpp * horas * tpp.euros_hora, `${f(diasTpp)} ${diasTpp === 1 ? 'día' : 'días'}${uso.diasTpp > uso.trabajados ? ' (vacaciones incluidas, art. 26)' : ''} × ${horas} h × ${euros(tpp.euros_hora)} la hora (${f(tpp.puntos)} ${tpp.puntos === 1 ? 'punto' : 'puntos'}, art. 19).`, true);
   if (uso.horasExtra > 0) {
     const base = b.esc.calculo_horas_extra_mes + (b.cat ? b.nq * b.cat.fijo_mes : 0);
     const valor = base * R.pagas_al_año / R.horas_año * (1 + R.recargo_hora_extra);
@@ -211,7 +220,11 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   let brDia = opciones.baseRegDia ?? null, brEstimada = false;
   const diasPago = (it?.d13 || 0) + (it?.d415 || 0);
   if (diasPago > 0 && uso.tipo !== 'eventual') {
-    if (brDia === null) { brDia = redondear((redondear(ordinaria) + prorrata) / diasMesIT); brEstimada = true; }
+    if (brDia === null) {
+      // Sin la base del mes anterior se estima con un mes completo normal (no con el sueldo ya recortado por la propia baja)
+      const sinBaja = res.lineas.filter((x) => ORD.includes(x.id) && x.id !== 'ausencias').reduce((a, x) => a + (x.importe || 0), 0);
+      brDia = redondear((redondear(sinBaja) + redondear((b.salario + b.antiguedad) * (R.pagas_prorrata ?? 5) / 12)) / diasMesIT); brEstimada = true;
+    }
     const unit = redondear(brDia * (R.it_porcentaje ?? 60) / 100);
     if (it.d415 > 0) add('it', 'Prestación por baja', it.d415 * unit, `${it.d415} ${it.d415 === 1 ? 'día' : 'días'} (del 4.º al ${R.it_dias_empresa ?? 15}.º) × ${euros(unit)} (el ${R.it_porcentaje ?? 60} % de ${euros(brDia)} diarios${brEstimada ? ', calculado con este mes' : ', según la cotización del mes anterior'}).`, true);
     if (it.d13 > 0) add('itc', 'Complemento de la empresa por baja', it.d13 * unit, `${it.d13} ${it.d13 === 1 ? 'día' : 'días'} (del 1.º al 3.º) × ${euros(unit)} (el ${R.it_porcentaje ?? 60} % de ${euros(brDia)} diarios; art. 86).`, true);
@@ -222,7 +235,11 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   if (uso.tipo === 'eventual') res.baseCot = res.bruto;
 
   if (it && it.d16 > 0) res.avisos.push(`A partir del día 16 de baja paga la Seguridad Social directamente, así que no sale en tu nómina (${it.d16} ${it.d16 === 1 ? 'día' : 'días'} este mes).`);
-  if (it && it.otros > 0) res.avisos.push('Alguna baja no es de enfermedad común: el cálculo la trata como si lo fuera.');
+  if (it && it.otros > 0) res.avisos.push('Alguna baja está apuntada como «Otra»: el cálculo la trata como enfermedad común.');
+  if (nat > 0) res.avisos.push('No incluyo el complemento hasta el 100 % de la baja común (art. 86): depende del absentismo de la fábrica y descuenta las primeras 40 horas. En hospitalización sí se complementa.');
+  if (uso.accidente > 0) res.avisos.push('Los días de baja por accidente de trabajo o enfermedad profesional se calculan como trabajados: la empresa complementa hasta el 100 % (art. 86).');
+  if (b.p.categoria && !b.cat) res.avisos.push('No reconozco tu categoría de quinquenios en las tablas: no estoy sumando antigüedad.');
+  if (b.cat && !b.p.antiguedad) res.avisos.push('Falta tu fecha de antigüedad: no estoy sumando quinquenios.');
   if (res.descuentoPagaFuturo > 0) res.avisos.push(`Por los días de baja de este mes se anotará un descuento de ${euros(res.descuentoPagaFuturo)} que se restará en la próxima paga extra.`);
   if (brEstimada) res.avisos.push('No tengo la nómina del mes anterior, así que la base de la baja se ha calculado con este mes.');
   if (uso.futuro) res.avisos.push('Es un mes que aún no ha pasado: es una previsión según tu calendario.');

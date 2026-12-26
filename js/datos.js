@@ -5,8 +5,11 @@ export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'ju
 export const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 export const DIAS_CORTOS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
 
-// Años disponibles. Para añadir un año: subir data/calendario_AAAA.json y añadirlo aquí.
+import * as A from './admin-datos.js';
+
+// Años disponibles. Para añadir un año: subir data/calendario_AAAA.json y ponerlo en data/indice.json.
 export const ANIOS = [2027];
+export const publicados = {}; // año -> calendario tal como está publicado (sin cambios del administrador)
 
 const cal = {};      // año -> objeto del archivo
 const festivos = {}; // 'AAAA-MM-DD' -> tipo
@@ -28,21 +31,46 @@ export function validar(c, anio) {
   return errores;
 }
 
+const pedir = async (url) => (await fetch(url, { cache: 'no-cache' })).json();
+
 export async function cargar() {
   const errores = [];
-  await Promise.all(ANIOS.map(async (a) => {
+  let anios = [2027];
+  try {
+    const i = await pedir('data/indice.json');
+    const l = (i?.calendarios || []).filter((a) => Number.isInteger(a) && a >= 2027 && a <= 2100);
+    if (l.length) anios = l;
+  } catch { /* sin índice: el calendario de siempre */ }
+  await Promise.all(anios.map(async (a) => {
     try {
-      const res = await fetch(`data/calendario_${a}.json`, { cache: 'no-cache' });
-      const c = await res.json();
+      const c = await pedir(`data/calendario_${a}.json`);
       const e = validar(c, a);
       if (e.length) errores.push(...e.map((x) => `${a}: ${x}`));
-      cal[a] = c;
-      for (const f of c.festivos || []) festivos[f.fecha] = f.tipo;
+      publicados[a] = c;
     } catch (err) {
       errores.push(`${a}: no se pudo cargar (${err.message})`);
     }
   }));
+  aplicar();
   return errores;
+}
+
+/** Junta lo publicado con los calendarios cargados por el administrador en este móvil */
+export function aplicar() {
+  const c = A.cambios();
+  let limpiar = false;
+  for (const k of Object.keys(cal)) delete cal[k];
+  for (const k of Object.keys(festivos)) delete festivos[k];
+  Object.assign(cal, publicados);
+  for (const [a, x] of Object.entries(c.calendarios)) {
+    const v = A.vigente(x, publicados[a]);
+    if (v.descartar) { delete c.calendarios[a]; limpiar = true; }
+    else if (v.datos && !validar(v.datos, +a).length) cal[a] = v.datos;
+  }
+  if (limpiar) A.guardar(c);
+  const anios = Object.keys(cal).map(Number).sort((a, b) => a - b);
+  ANIOS.splice(0, ANIOS.length, ...(anios.length ? anios : [2027]));
+  for (const x of Object.values(cal)) for (const f of x.festivos || []) festivos[f.fecha] = f.tipo;
 }
 
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

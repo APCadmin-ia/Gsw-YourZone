@@ -14,7 +14,12 @@ import * as O from './oficina.js';
 import * as E from './eventual.js';
 import * as AP from './agente-personal.js';
 import * as VE from './vista-eventual.js';
-import { pintarNomina, tarjetaNominaAjustes } from './vista-nomina.js';
+import { pintarNomina, tarjetaNominaAjustes, leerNomina, revisarNomina, calcularConContexto } from './vista-nomina.js';
+import * as AG from './agente-datos.js';
+import { pintarContactos } from './vista-contactos.js';
+import * as CO from './contactos.js';
+import { gestoAdmin } from './admin.js';
+import * as AD from './admin-datos.js';
 import { camposEconomicos } from './campos-economicos.js';
 import * as X from './economico.js';
 import { cargarPuestos } from './puestos.js';
@@ -33,7 +38,7 @@ function aplicarTema(t) {
 // ================= Navegación: menú lateral =================
 // El menú se abre con el botón de 3 rayas o deslizando desde el borde izquierdo (móvil).
 // Ya no se pasa de una sección a otra deslizando por la pantalla.
-const PANELES = ['calendario', 'nomina', 'agente', 'documentacion', 'ajustes'];
+const PANELES = ['calendario', 'nomina', 'agente', 'documentacion', 'contactos', 'ajustes'];
 let actual = 0;
 const esEscritorio = () => matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px)').matches;
 function irA(i, animar = true) {
@@ -51,6 +56,7 @@ function irA(i, animar = true) {
   setTimeout(() => { titulo.textContent = document.querySelectorAll('.panel')[actual].dataset.titulo; titulo.style.opacity = 1; }, 120);
   localStorage.setItem('gsw.sec', PANELES[actual]);
   if (PANELES[actual] === 'nomina') pintarNomina();
+  if (PANELES[actual] === 'contactos') pintarContactos();
   if (PANELES[actual] === 'agente') setTimeout(() => $('#panel-agente').scrollTo({ top: 1e6 }), 50);
   // Ayuda guiada: sale sola la primera vez en cada sección
   const sec = PANELES[actual];
@@ -192,7 +198,7 @@ function pintarCalendario() {
   };
   $('#f-relevos', filtros).onclick = () => abrirRuedas('r');
   $('#f-meses', filtros).onclick = () => abrirRuedas('m');
-  activarSeg($('#f-vista', filtros), (b) => { estadoCal.vista = b.dataset.v; localStorage.setItem('gsw.vista', b.dataset.v); pintarMeses(); const av = $('#aj-vista'); if (av) { av.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === b.dataset.v)); seg(av); } });
+  activarSeg($('#f-vista', filtros), (b) => { estadoCal.vista = b.dataset.v; localStorage.setItem('gsw.vista', b.dataset.v); pintarMeses(); });
   pintarMeses();
   pintarExtrasCal();
 }
@@ -225,7 +231,7 @@ function pintarMeses() {
   };
   if (propio) {
     const meses = mesesDisponibles().filter((x) => estadoCal.mes === 'todos' || x.k === estadoCal.mes);
-    const marcarFest = localStorage.getItem('gsw.festivos') !== 'no';
+    const marcarFest = true;
     const conNota = new Set(P.notas().filter((x) => x.fecha && x.texto.trim()).map((x) => x.fecha));
     (p.tipo === 'oficina' ? VO.pintarMiCalendario : VE.pintarMisDias)(cont, meses, estadoCal.vista, marcarFest, conNota);
     if (estadoCal.mes === 'todos') requestAnimationFrame(() => cont.querySelector(`.mes[data-k="${mesInicial()}"]`) && bajarA(cont.querySelector(`.mes[data-k="${mesInicial()}"]`)));
@@ -235,7 +241,7 @@ function pintarMeses() {
   const rels = estadoCal.relevo === 'todos' ? D.RELEVOS : [estadoCal.relevo];
   const meses = mesesDisponibles().filter((x) => estadoCal.mes === 'todos' || x.k === estadoCal.mes);
   const hoyD = D.hoy();
-  const marcarFest = localStorage.getItem('gsw.festivos') !== 'no';
+  const marcarFest = true;
   const conNota = new Set(P.notas().filter((x) => x.fecha && x.texto.trim()).map((x) => x.fecha));
   cont.append(h(`<div class="leyenda">${['M', 'T', 'N', 'V'].map((t) => `<span><i class="turno ${t}"></i>${D.NOMBRE_TURNO[t]}</span>`).join('')}<span><i class="L"></i>Libre</span>${marcarFest ? '<span><i class="F"></i>Festivo</span>' : ''}<span><i class="Nt"></i>Nota</span></div>`));
   for (const { a, m } of meses) {
@@ -500,6 +506,8 @@ function burbujaBot(r, animar = true) {
   if (animar) $('#panel-agente').scrollTo({ top: 1e6, behavior: comportamiento() });
 }
 const sugerencias = () => AP.SUGERENCIAS_PERFIL[perfil()?.tipo] || SUGERENCIAS;
+/** Lo que el agente necesita para hablar de tu nómina */
+const contextoNomina = (p) => ({ datos: X.datosEconomicos(), usuario: X.usuario(), anios: D.ANIOS, ref: D.hoy(), tipo: p?.tipo, calcular: (ym) => calcularConContexto(p, ym, X.usuario(), X.datosEconomicos()) });
 /** Datos del móvil que el agente necesita para responder sobre la persona */
 const datosAgente = () => ({ cambios: P.cambios(), vacaciones: O.vacaciones(), horas: O.horasExtra(), jornadas: E.jornadas(), bajas: B.bajas() });
 
@@ -518,7 +526,7 @@ function preguntar(q) {
     try {
       const s = CV.sinTildes(q);
       if (/ (articulo|art) \d/.test(` ${s} `)) r = await CV.buscar(q, { forzar: true });
-      else r = CV.permisos(s) || (NORMATIVA.test(` ${s} `) && CV.tema(s)) || AP.responderPersonal(q, p, datosAgente()) || CV.tema(s) || responder(q, p) || AP.ayudaFinal(q, p) || await CV.buscar(q, { forzar: CV.pideConvenio(s) });
+      else r = CV.permisos(s) || AG.contactos(q) || AG.nomina(q, contextoNomina(p)) || (NORMATIVA.test(` ${s} `) && CV.tema(s)) || AP.responderPersonal(q, p, datosAgente()) || CV.tema(s) || responder(q, p) || AP.ayudaFinal(q, p) || await CV.buscar(q, { forzar: CV.pideConvenio(s) });
     } catch (err) { console.error(err); r = null; }
     esc2.remove();
     if (!r) {
@@ -539,6 +547,34 @@ const DOCUMENTACION = [
     { titulo: 'IX Convenio colectivo de Global Steel Wire', desc: 'PDF · BOC 30-01-2025 · 65 páginas', vista: 'docs/convenio_vista.jpg', pdf: 'docs/convenio_colectivo_gsw_2024_2026.pdf' },
   ] },
 ];
+/** Documentos publicados después (data/documentos.json) */
+let DOCS_PUBLICADOS = [];
+async function cargarDocumentos() {
+  try {
+    const d = await (await fetch('data/documentos.json', { cache: 'no-cache' })).json();
+    DOCS_PUBLICADOS = (d.documentos || []).filter((x) => typeof x.titulo === 'string' && /^docs\/[\w.-]+$/.test(x.archivo));
+  } catch { DOCS_PUBLICADOS = []; }
+}
+/** Apartado con los documentos añadidos: los publicados y, en el móvil del administrador, los que aún no lo están */
+function panelDocumentosNuevos() {
+  const det = h(`<details class="grupo" data-id="doc-nuevos" hidden><summary><span class="ico">${ICO.convenio}</span><span><b>Otros documentos</b><small></small></span>${ICO.flecha}</summary><div class="grupo-cuerpo"></div></details>`);
+  const cuerpo = $('.grupo-cuerpo', det);
+  const fila = (titulo, sub, href, nombre) => {
+    const f = h(`<div class="fila"><span class="fila-texto"><b>${esc(titulo)}</b><small>${esc(sub)}</small></span><a class="chip" target="_blank" rel="noopener">Abrir</a></div>`);
+    const a = $('a', f); a.href = href; if (nombre) a.download = nombre;
+    return f;
+  };
+  (async () => {
+    let locales = [];
+    try { locales = await P.listarDocumentos(); } catch (e) { console.warn(e); }
+    for (const d of DOCS_PUBLICADOS) cuerpo.append(fila(d.titulo, 'Documento de la empresa', d.archivo));
+    for (const d of locales) cuerpo.append(fila(d.titulo, 'Solo en este móvil (sin publicar)', URL.createObjectURL(d.archivo), d.nombre));
+    const n = DOCS_PUBLICADOS.length + locales.length;
+    $('small', det).textContent = `${n} ${n === 1 ? 'documento' : 'documentos'}`;
+    det.hidden = !n;
+  })();
+  return det;
+}
 function pintarDocumentacion() {
   const panel = $('#panel-documentacion');
   panel.innerHTML = '';
@@ -565,15 +601,15 @@ function pintarDocumentacion() {
     }
     panel.append(det);
   }
-  panel.append(panelNominas());
+  panel.append(panelDocumentosNuevos(), panelNominas());
 }
 // ---------- Mis nóminas (solo en este móvil) ----------
 function panelNominas() {
   const det = h(`<details class="grupo" id="g-nominas" data-id="doc-nominas">
     <summary><span class="ico">${ICO.nomina}</span><span><b>Mis nóminas</b><small>Solo en este móvil</small></span>${ICO.flecha}</summary>
     <div class="grupo-cuerpo">
-      <div class="aviso-suave">${ICO.candado}<span>Tus nóminas se guardan solo en este móvil. Nadie más puede verlas. Si cambias de móvil o borras la app, se pierden: descárgalas antes.</span></div>
-      <label class="boton secundario pequeno subir">${ICO.subir} Añadir nómina<input type="file" class="solo-lectores" accept="application/pdf,image/*"></label>
+      <div class="aviso-suave">${ICO.candado}<span>Sube el PDF original de tu nómina: la app la guarda solo en este móvil, la lee sola y te dice si los precios coinciden con las tablas. Nadie más puede verla. Si cambias de móvil o borras la app, se pierde: descárgala antes.</span></div>
+      <label class="boton pequeno subir">${ICO.subir} Subir nómina<input type="file" class="solo-lectores" accept="application/pdf,image/*"></label>
       <div class="nominas"></div>
     </div></details>`);
   const lista = $('.nominas', det);
@@ -586,9 +622,17 @@ function panelNominas() {
       const [a, m] = n.mes.split('-').map(Number);
       const el = h(`<div class="nomina"><span class="ci-ico">${n.tipo.startsWith('image') ? ICO.ver : ICO.convenio}</span>
         <span class="fila-texto"><b>${cap1(D.MESES[m - 1])} ${a}</b><small>${esc(n.nombre)} · ${Math.max(1, Math.round(n.tam / 1024))} KB</small></span>
-        <span class="nomina-acc"><button class="icono-btn" data-a="ver" aria-label="Ver">${ICO.ver}</button><button class="icono-btn" data-a="bajar" aria-label="Descargar">${ICO.pdf}</button><button class="icono-btn" data-a="borrar" aria-label="Borrar">${IC.basura}</button></span></div>`);
+        <span class="nomina-acc">${n.tipo.startsWith('image') ? '' : `<button class="icono-btn" data-a="revisar" aria-label="Comprobar">${IC.check}</button>`}<button class="icono-btn" data-a="ver" aria-label="Ver">${ICO.ver}</button><button class="icono-btn" data-a="bajar" aria-label="Descargar">${ICO.pdf}</button><button class="icono-btn" data-a="borrar" aria-label="Borrar">${IC.basura}</button></span></div>`);
       el.onclick = async (e) => {
         const b = e.target.closest('[data-a]'); if (!b) return;
+        if (b.dataset.a === 'revisar') {
+          toast('Leyendo la nómina…');
+          try {
+            const leida = await leerNomina(n.archivo);
+            if (leida) revisarNomina(leida); else toast('No reconozco este PDF como una nómina de la empresa.');
+          } catch { toast('No he podido abrir ese archivo.'); }
+          return;
+        }
         const url = URL.createObjectURL(n.archivo);
         if (b.dataset.a === 'ver') {
           if (n.tipo.startsWith('image')) abrirVisor({ titulo: `Nómina ${D.MESES[m - 1]} ${a}`, imagen: url });
@@ -604,22 +648,38 @@ function panelNominas() {
       lista.append(el);
     }
   };
-  $('input[type=file]', det).onchange = (e) => {
-    const file = e.target.files[0]; e.target.value = '';
-    if (!file) return;
+  const guardar = async (file, mes) => {
+    const ya = (await P.listarNominas()).some((n) => n.mes === mes && n.nombre === file.name && n.tam === file.size);
+    if (!ya) await P.guardarNomina({ id: 'nom' + Date.now(), mes, nombre: file.name, tipo: file.type || 'application/pdf', tam: file.size, creada: Date.now(), archivo: file });
+    navigator.storage?.persist?.();
+    await pintar();
+    return ya;
+  };
+  const pedirMes = (file) => {
     const hoyD = D.hoy();
-    const hoja = h(`<div><h3>¿De qué mes es?</h3><div class="sub">${esc(file.name)}</div>
+    const hoja = h(`<div><h3>¿De qué mes es?</h3><div class="sub">${esc(file.name)}: no he podido leerlo como nómina, así que solo se guarda.</div>
       <input type="month" class="campo" id="nom-mes" value="${hoyD.getFullYear()}-${String(hoyD.getMonth() + 1).padStart(2, '0')}">
       <button class="boton" id="nom-ok" style="margin-top:1rem">Guardar en este móvil</button></div>`);
     abrirHoja(hoja);
     $('#nom-ok').onclick = async () => {
       const mes = $('#nom-mes').value; if (!mes) return;
-      try {
-        await P.guardarNomina({ id: 'nom' + Date.now(), mes, nombre: file.name, tipo: file.type || 'application/pdf', tam: file.size, creada: Date.now(), archivo: file });
-        navigator.storage?.persist?.();
-        cerrarHoja(); vibrar(); toast('Nómina guardada'); pintar();
-      } catch (err) { console.error(err); toast('No se ha podido guardar'); }
+      try { await guardar(file, mes); cerrarHoja(); vibrar(); toast('Nómina guardada'); } catch (err) { console.error(err); toast('No se ha podido guardar'); }
     };
+  };
+  $('input[type=file]', det).onchange = async (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    let leida = null;
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+      toast('Leyendo la nómina…');
+      try { leida = await leerNomina(file); } catch (err) { console.warn(err); }
+    }
+    if (!leida) { pedirMes(file); return; }
+    try {
+      const ya = await guardar(file, leida.ym);
+      vibrar(); toast(ya ? 'Esa nómina ya estaba guardada' : `Nómina de ${X.nombreMes(leida.ym)} guardada`);
+      revisarNomina(leida, { guardada: true });
+    } catch (err) { console.error(err); toast('No se ha podido guardar'); }
   };
   pintar();
   return det;
@@ -635,6 +695,19 @@ function abrirVisor(d) {
 }
 
 // ================= Ajustes =================
+/** Qué apartados de Ajustes están abiertos (cerrados al entrar; se recuerdan si la sección se repinta) */
+const abiertosAj = new Set();
+/** Convierte una tarjeta en un apartado desplegable: fuera solo el título, al abrir salen los datos */
+function plegable(id, icono, titulo, sub, tarjeta) {
+  const d = h(`<details class="grupo ajuste" data-id="${id}" ${abiertosAj.has(id) ? 'open' : ''}>
+    <summary><span class="ico">${icono}</span><span><b>${esc(titulo)}</b><small>${esc(sub)}</small></span>${ICO.flecha}</summary><div class="grupo-cuerpo"></div></details>`);
+  tarjeta.className = 'grupo-interior';
+  tarjeta.removeAttribute('data-id');
+  tarjeta.querySelector(':scope > h2')?.remove();
+  $('.grupo-cuerpo', d).append(tarjeta);
+  d.addEventListener('toggle', () => { if (d.open) abiertosAj.add(id); else abiertosAj.delete(id); });
+  return d;
+}
 const TAMANOS = { pequeno: 0.9, mediano: 1, grande: 1.12 };
 function aplicarTamano(t) {
   localStorage.setItem('gsw.texto', t);
@@ -661,13 +734,6 @@ function pintarAjustes() {
         <button data-t="pequeno" class="${tam === 'pequeno' ? 'on' : ''}" style="font-size:.85rem">Pequeño</button>
         <button data-t="mediano" class="${tam === 'mediano' ? 'on' : ''}">Mediano</button>
         <button data-t="grande" class="${tam === 'grande' ? 'on' : ''}" style="font-size:1.08rem">Grande</button></div></div>`);
-  const calCard = h(`<div class="tarjeta"><h2>Calendario</h2>
-      <div class="fila-texto" style="margin-bottom:.55rem"><b>Vista por defecto</b></div>
-      <div class="segmentado" id="aj-vista">
-        <button data-v="mes" class="${estadoCal.vista === 'mes' ? 'on' : ''}">Calendario</button>
-        <button data-v="lista" class="${estadoCal.vista === 'lista' ? 'on' : ''}">Lista</button></div>
-      <div class="fila" style="margin-top:.4rem"><span class="fila-texto"><b>Marcar festivos</b><small>Punto rojo en los días festivos</small></span>
-        <label class="interruptor"><input type="checkbox" id="aj-festivos" ${localStorage.getItem('gsw.festivos') !== 'no' ? 'checked' : ''}><span></span></label></div></div>`);
   const instalada = esInstalada();
   const appCard = h(`<div class="tarjeta"><h2>Aplicación</h2>
       ${instalada ? '' : `<div class="fila"><span class="fila-texto"><b>Instalar en el teléfono</b><small>Ábrela como una app desde tu pantalla de inicio</small></span><button class="chip on" id="aj-instalar">Instalar</button></div>`}
@@ -678,11 +744,16 @@ function pintarAjustes() {
       <div class="segmentado" id="sug-tipo"><button data-t="sugerencia" class="on">Sugerencia</button><button data-t="error">Error</button></div>
       <textarea class="campo" id="sug-texto" rows="4" placeholder="Escribe aquí…" style="margin-top:.75rem;resize:none"></textarea>
       <button class="boton" id="sug-enviar" style="margin-top:.75rem" disabled>Enviar</button></div>`);
-  const ayudaCard = h(`<div class="tarjeta" data-id="aj-ayuda"><h2>Ayuda</h2>
-      <div class="fila"><span class="fila-texto"><b>Ver otra vez la ayuda</b><small>Vuelve a salir la explicación de cada sección (botón «?» de arriba)</small></span><button class="chip" id="aj-repetir">Repetir</button></div></div>`);
-  const pruebasCard = h(`<div class="tarjeta pruebas"><h2>Pruebas (temporal)</h2>
-      <div class="fila"><span class="fila-texto"><b>Reiniciar la app</b><small>Borra todo lo guardado en este móvil y vuelve al registro, como recién instalada</small></span><button class="chip peligro" id="aj-reiniciar">Reiniciar</button></div></div>`);
-  panel.append(perfilCard, tarjetaNominaAjustes(), datosCard, aparienciaCard, calCard, sugCard, ayudaCard, appCard, pruebasCard, h(`<p class="version"><img class="logo logo-claro" src="img/logo_azul.png" alt=""><img class="logo logo-oscuro" src="img/logo_blanco.png" alt="">GSW YourZone · versión ${VERSION}</p>`));
+  const version = h(`<p class="version" data-id="aj-version"><img class="logo logo-claro" src="img/logo_azul.png" alt=""><img class="logo logo-oscuro" src="img/logo_blanco.png" alt="">GSW YourZone · versión ${VERSION}</p>`);
+  gestoAdmin(version, opcionesAdmin);
+  panel.append(
+    plegable('aj-perfil', IC.usuario, 'Mi perfil', [p?.nombre, TIPOS[p?.tipo]?.corto].filter(Boolean).join(' · ') || 'Nombre, zona y puesto', perfilCard),
+    tarjetaNominaAjustes(),
+    plegable('aj-datos', IC.descargar, 'Mis datos', 'Copia de seguridad en Excel', datosCard),
+    plegable('aj-apariencia', IC.sol, 'Apariencia', 'Tema y tamaño del texto', aparienciaCard),
+    plegable('aj-sugerencias', IC.nota, 'Sugerencias y errores', 'Cuéntanos qué mejorar', sugCard),
+    plegable('aj-app', IC.estrella, 'Aplicación', `Versión ${VERSION}`, appCard),
+    version);
   let sugTipo = 'sugerencia';
   activarSeg($('#sug-tipo', sugCard), (b) => { sugTipo = b.dataset.t; $('#sug-texto', sugCard).placeholder = sugTipo === 'error' ? '¿Qué ha fallado? ¿En qué pantalla?' : 'Escribe aquí…'; });
   const sugTxt = $('#sug-texto', sugCard), sugBtn = $('#sug-enviar', sugCard);
@@ -694,12 +765,8 @@ function pintarAjustes() {
     setTimeout(() => { sugBtn.classList.remove('enviado'); sugBtn.textContent = 'Enviar'; }, 2500);
   };
 
-  $('#aj-repetir', ayudaCard).onclick = () => { R.repetirTodo(); toast('La ayuda volverá a salir en cada sección'); setTimeout(() => R.lanzarSeccion(PANELES[actual], true), 400); };
-  $('#aj-reiniciar', pruebasCard).onclick = confirmarReinicio;
   activarSeg($('#aj-tema', aparienciaCard), (b) => aplicarTema(b.dataset.t));
   activarSeg($('#aj-texto', aparienciaCard), (b) => { aplicarTamano(b.dataset.t); requestAnimationFrame(() => document.querySelectorAll('.segmentado').forEach(seg)); });
-  activarSeg($('#aj-vista', calCard), (b) => { estadoCal.vista = b.dataset.v; localStorage.setItem('gsw.vista', b.dataset.v); pintarCalendario(); });
-  $('#aj-festivos', calCard).onchange = (e) => { localStorage.setItem('gsw.festivos', e.target.checked ? 'si' : 'no'); pintarCalendario(); };
   if (!instalada) $('#aj-instalar', appCard).onclick = instalar;
   $('#aj-borrar', appCard).onclick = () => { pintarAgente(); toast('Conversación borrada'); };
   $('#aj-actualizar', appCard).onclick = async () => {
@@ -1020,8 +1087,28 @@ function registrarSW() {
   });
 }
 
+// ================= Administrador =================
+let publicadoEco = null, publicadosContactos = [];
+/** Usa encima de lo publicado lo que el administrador ha cargado en este móvil (y olvida lo que ya se publicó) */
+function aplicarCambiosAdmin() {
+  publicadoEco = X.datosEconomicos(); publicadosContactos = CO.oficiales();
+  const c = AD.cambios();
+  let limpiar = false;
+  const eco = publicadoEco ? AD.vigente(c.economico, publicadoEco) : { datos: null };
+  if (eco.datos) X.ponerDatos(eco.datos); else if (eco.descartar) { c.economico = null; limpiar = true; }
+  const con = AD.vigente(c.contactos, publicadosContactos);
+  if (con.datos) CO.ponerOficiales(con.datos); else if (con.descartar) { c.contactos = null; limpiar = true; }
+  if (limpiar) AD.guardar(c);
+}
+const opcionesAdmin = {
+  refrescar: () => pintarTodo(),
+  reiniciar: () => confirmarReinicio(),
+  economicoPublicado: () => publicadoEco,
+  contactosPublicados: () => publicadosContactos,
+};
+
 // ================= Inicio =================
-function pintarTodo() { pintarCalendario(); pintarNomina(); pintarAgente(); pintarDocumentacion(); pintarAjustes(); }
+function pintarTodo() { pintarCalendario(); pintarNomina(); pintarAgente(); pintarDocumentacion(); pintarContactos(); pintarAjustes(); }
 
 async function iniciar() {
   limpiarV1();
@@ -1029,6 +1116,9 @@ async function iniciar() {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => aplicarTema(localStorage.getItem('gsw.tema') || 'auto'));
   const errores = await D.cargar();
   try { await X.cargarEconomico(); await cargarPuestos(); } catch (e) { console.warn(e); }
+  await CO.cargarOficiales();
+  aplicarCambiosAdmin();
+  await cargarDocumentos();
   if (errores.length) { console.warn(errores); toast('Revisa el archivo del calendario: ' + errores[0]); }
   pintarTodo();
   activarMenu();
