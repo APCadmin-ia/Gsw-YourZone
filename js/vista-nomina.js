@@ -23,17 +23,23 @@ const mesPorDefecto = () => {
 };
 
 /** Datos del mes según el tipo de trabajador */
+/** Bajas que recortan la nómina: en accidente de trabajo se cobra como trabajando (art. 86) */
+const bajasQueDescuentan = () => B.bajas().filter((x) => x.tipo !== 'accidente');
+
 export function usoDelMes(p, ym) {
-  const a = +ym.slice(0, 4), m = +ym.slice(5) - 1;
+  const bajas = bajasQueDescuentan(), a = +ym.slice(0, 4), m = +ym.slice(5) - 1;
   const hoy = D.hoy();
   const futuro = new Date(a, m, 1) > hoy;
+  const accidente = B.diasITMes(a, m, B.bajas().filter((x) => x.tipo === 'accidente')).naturales;
   if (p.tipo === 'relevos') {
-    const r = P.resumenMes(p.relevo, a, m, true, B.bajas());
-    return { tipo: 'relevos', trabajados: r.trabajados, noches: r.noches, festivos: r.festivos, salidas: r.salidas, bajas: r.baja, vacaciones: r.vacaciones, it: B.diasITMes(a, m), horasExtra: 0, futuro };
+    const r = P.resumenMes(p.relevo, a, m, true, bajas);
+    return { tipo: 'relevos', trabajados: r.trabajados, noches: r.noches, festivos: r.festivos, salidas: r.salidas, bajas: r.baja, vacaciones: r.vacaciones, diasTpp: r.trabajados + r.vacaciones, it: B.diasITMes(a, m, bajas), accidente, horasExtra: 0, futuro };
   }
   if (p.tipo === 'oficina') {
-    const r = O.resumenMesOficina(a, m);
-    return { tipo: 'oficina', trabajados: r.trabajo, noches: 0, festivos: 0, salidas: 0, bajas: r.baja, it: B.diasITMes(a, m), horasExtra: r.horas, futuro };
+    const r = O.resumenMesOficina(a, m, O.vacaciones(), O.horasExtra(), bajas);
+    // Horas extra en sábado, domingo o festivo: llevan además el plus SDF (art. 18); más de 4 h = jornada entera
+    const horasSdfExtra = O.horasPeriodo(a, m).dias.filter((x) => D.diaPlus(x.fecha)).reduce((s, x) => s + (x.horas > 4 ? 8 : x.horas), 0);
+    return { tipo: 'oficina', trabajados: r.trabajo, diasTpp: r.trabajo + r.vacaciones, noches: 0, festivos: 0, salidas: 0, bajas: r.baja, it: B.diasITMes(a, m, bajas), accidente, horasExtra: r.horas, horasSdfExtra, futuro };
   }
   const c = E.contador(a, m);
   return { tipo: 'eventual', trabajados: c.trabajados, noches: c.nochesTrabajadas, festivos: c.festivosTrabajados, salidas: 0, bajas: 0, horasExtra: 0, pendientes: c.pendientes, futuro };
@@ -60,7 +66,7 @@ export function calcularConContexto(p, ym, u, datos) {
     let salidas = 0, diasIT = 0;
     for (let y = +pe.desde.slice(0, 4), m = +pe.desde.slice(5) - 1; X.ymDe(y, m) <= pe.hasta; m++) {
       if (m > 11) { m = 0; y++; }
-      diasIT += B.diasITMes(y, m).naturales;
+      diasIT += B.diasITMes(y, m, bajasQueDescuentan()).naturales;
       if (p.tipo === 'relevos') salidas += salidasEfectivas(p.relevo, y, m);
     }
     opciones.paga = { salidas, diasIT };
@@ -101,7 +107,7 @@ export function pintarNomina() {
   if (!u.params.length) {
     panel.append(tarjetaSubir(true));
     panel.append(h(`<div class="tarjeta" data-id="nom-datos"><h2>Faltan tus datos de nómina</h2>
-      <p class="ayuda">Lo más fácil es subir tu nómina. Si no la tienes a mano, rellénalos tú.</p>
+      <p class="ayuda">¿No tienes la nómina a mano? Rellénalos tú.</p>
       <button class="boton secundario" data-a="datos">Rellenar a mano</button></div>`));
   } else {
     const r = calcularConContexto(p, mesSel, u, datos);
@@ -140,8 +146,9 @@ function tarjetaResultado(r, u, datos) {
 
   // 1. Bruto
   const filas = r.lineas.map((x) => lineaDesglose(x.concepto, x.importe === null ? '—' : eur(x.importe), x.texto, x.estimado)).join('');
-  const bruto = cajaPlegable('bruto', 'nom-total', 'Bruto', `<b class="nom-caja-total">${eur(r.bruto)}</b>`,
-    `${filas}<div class="nom-total"><span>Total bruto</span><b>${eur(r.bruto)}</b></div>`);
+  const falta = r.incompleto ? `<p class="nom-falta">Sin ${esc(r.incompleto)}: el total está incompleto.</p>` : '';
+  const bruto = cajaPlegable('bruto', 'nom-total', r.incompleto ? 'Bruto parcial' : 'Bruto', `<b class="nom-caja-total">${eur(r.bruto)}</b>`,
+    `${filas}<div class="nom-total"><span>Total bruto</span><b>${eur(r.bruto)}</b></div>${falta}`);
   frag.append(bruto);
 
   // 2. Neto: lo que se descuenta y el resultado
@@ -172,7 +179,8 @@ function tarjetaResultado(r, u, datos) {
   const guardar = (clave, el) => {
     const t = el.value.trim();
     let nuevo = X.limpiarUsuario(X.usuario());
-    nuevo[clave] = nuevo[clave].filter((x) => x.desde !== r.ym);
+    // Al vaciar la Seguridad Social se vuelve al cálculo automático (también se quita un porcentaje puesto en meses anteriores)
+    nuevo[clave] = nuevo[clave].filter((x) => (clave === 'ss' && !t ? x.desde > r.ym : x.desde !== r.ym));
     if (t) {
       const n = Number(t.replace(',', '.'));
       if (!(n >= 0 && n <= 60)) { toast('Escribe un porcentaje entre 0 y 60'); return; }
@@ -186,32 +194,52 @@ function tarjetaResultado(r, u, datos) {
   return frag;
 }
 
-// ---------------------------------------------------------------- Subir una nómina en PDF
+// ---------------------------------------------------------------- Nóminas (se suben en Documentación)
 
-/** Tarjeta para subir una nómina: se lee en el móvil, no se envía ni se guarda */
+/** Tarjeta que lleva a Documentación, donde se suben las nóminas (se guardan allí y se leen solas) */
 function tarjetaSubir(sinDatos = false) {
-  const c = h(`<div class="tarjeta" data-id="nom-subir"><div class="fila"><span class="fila-texto"><b>${sinDatos ? 'Empieza con tu nómina' : 'Comprobar mi nómina'}</b><small>Sube el PDF: se lee en tu móvil, no se envía ni se guarda.</small></span>
-    <label class="boton ${sinDatos ? '' : 'secundario '}pequeno subir">${ICO.subir} Subir PDF<input type="file" class="solo-lectores" accept="application/pdf,.pdf" aria-label="Subir una nómina en PDF"></label></div></div>`);
-  const entrada = c.querySelector('input');
-  entrada.onchange = async () => {
-    const archivo = entrada.files && entrada.files[0];
-    entrada.value = '';
-    if (!archivo) return;
-    toast('Leyendo la nómina…');
-    try {
-      const a = NP.analizarTexto(await NP.textoDePDF(archivo));
-      if (!a.ym || (!a.escalon && !a.sueldo)) { toast('No he podido leer esta nómina. Prueba con el PDF original, no con una foto.'); return; }
-      hojaNomina(a, NP.comprobar(a, X.datosEconomicos()));
-    } catch { toast('No he podido abrir ese archivo. Tiene que ser el PDF de tu nómina.'); }
-  };
+  const c = h(`<div class="tarjeta" data-id="nom-subir"><div class="fila"><span class="fila-texto"><b>${sinDatos ? 'Empieza con tu nómina' : '¿Tienes una nómina nueva?'}</b><small>Súbela en Documentación: se guarda en tu móvil, se lee sola y se compara con las tablas.</small></span>
+    <button class="boton ${sinDatos ? '' : 'secundario '}pequeno" data-a="docs">Ir a Documentación</button></div></div>`);
+  c.querySelector('button').onclick = () => { vibrar(); document.dispatchEvent(new CustomEvent('gsw-ir', { detail: { seccion: 'documentacion', abrir: 'doc-nominas' } })); };
   return c;
 }
 
+/** Añade a la comprobación las noches y festivos que dice tu calendario (solo si hay calendario de ese año) */
+function compararConCalendario(a, c) {
+  const p = perfil();
+  if (!p || p.tipo !== 'relevos' || !a.ym || !D.ANIOS.includes(+a.ym.slice(0, 4))) return;
+  const uso = usoDelMes(p, a.ym), horas = X.datosEconomicos().reglas.horas_jornada;
+  const fila = (id, concepto, trio, segun, palabra) => {
+    const pagadas = (trio?.unidades || 0) / horas;
+    if (!pagadas && !segun) return;
+    const igual = pagadas === segun;
+    c.filas.push({ id, concepto, nomina: pagadas, calculo: segun, unidad: palabra, estado: igual ? 'verde' : 'amarillo',
+      texto: igual ? `Coincide con tu calendario de ${X.nombreMes(a.ym)}.` : `Tu calendario de ${X.nombreMes(a.ym)} tiene ${pctTxt(segun)} ${palabra}. Puede que se paguen el mes siguiente o que falte apuntar algún cambio.` });
+  };
+  fila('cal-noches', 'Noches pagadas', a.noct, uso.noches, 'noches');
+  fila('cal-festivos', 'Sábados, domingos y festivos pagados', a.sdf, uso.festivos, 'días');
+}
+
+/** Lee un PDF de nómina y devuelve lo leído, o null si no parece una nómina de la empresa */
+export async function leerNomina(archivo) {
+  const a = NP.analizarTexto(await NP.textoDePDF(archivo));
+  return a.ym && (a.escalon || a.sueldo) ? a : null;
+}
+
+/** Abre el resultado de la comprobación de una nómina ya leída */
+export function revisarNomina(a, opciones) {
+  const datos = X.datosEconomicos();
+  if (!datos) { toast('Los datos económicos no están disponibles ahora mismo.'); return; }
+  const c = NP.comprobar(a, datos);
+  if (c.tablaOk) compararConCalendario(a, c);
+  hojaNomina(a, c, opciones);
+}
+
 const ESTADOS = { verde: ['✓', 'Correcto'], amarillo: ['!', 'Revisa'], rojo: ['✕', 'No coincide'] };
-const valorFila = (f) => (f.porcentaje ? `${pctTxt(f.nomina)} %` : eur(f.nomina));
+const valorFila = (f) => (f.porcentaje ? `${pctTxt(f.nomina)} %` : f.unidad ? `${pctTxt(f.nomina)} ${f.unidad}` : eur(f.nomina));
 
 /** Hoja con lo que se ha leído, la comprobación y el botón para usar los datos */
-function hojaNomina(a, c) {
+function hojaNomina(a, c, { guardada = false } = {}) {
   const datos = X.datosEconomicos(), p = c.propuesta, nombre = X.nombreMes(a.ym);
   const leido = [
     p.escalon ? `Escalón ${p.escalon}` : null,
@@ -223,12 +251,13 @@ function hojaNomina(a, c) {
   const filas = c.filas.map((f) => `<div class="nom-comp"><span class="nom-sem ${f.estado}" aria-hidden="true">${ESTADOS[f.estado][0]}</span>
       <span class="fila-texto"><b>${esc(f.concepto)} · ${ESTADOS[f.estado][1]}</b><small>${esc(f.texto)}</small></span><span class="nom-imp">${valorFila(f)}</span></div>`).join('');
   const v = h(`<div class="form-hoja"><h3>Tu nómina de ${esc(nombre)}</h3>
-    <div class="sub">Esto es lo que he leído. Todavía no se ha guardado nada.</div>
+    <div class="sub">${guardada ? 'El PDF está guardado en «Mis nóminas», solo en este móvil. Tus datos de cálculo aún no han cambiado.' : 'Esto es lo que he leído. Tus datos de cálculo aún no han cambiado.'}</div>
     <p class="nom-leido">${leido.length ? esc(leido.join(' · ')) : 'No he encontrado tus datos.'}</p>
     ${c.tablaOk ? `<div class="nom-comps">${filas || '<p class="ayuda">No he encontrado importes que comprobar.</p>'}</div>` : `<p class="ayuda">Todavía no tengo las tablas de sueldos de ${esc(nombre.split(' ').pop())}, así que no puedo comprobar los importes. Sí puedo usar tus datos.</p>`}
     ${c.avisos.map((x) => `<p class="ayuda">${esc(x)}</p>`).join('')}
-    <p class="ayuda">Al pulsar «Usar estos datos» se guardan solo estos números en este móvil. El PDF no se guarda.</p>
-    <button class="boton" id="n-usar">Usar estos datos</button><button class="boton secundario" id="n-cerrar">Cerrar sin guardar</button></div>`);
+    ${c.filas.length ? '<p class="ayuda">«Correcto» significa que el precio de cada concepto coincide con las tablas. Las horas y los días son los que pone la nómina: compruébalos tú.</p>' : ''}
+    ${!X.usuario().params.length && p.escalon && datos?.tablas?.[0] && a.ym > datos.tablas[0].desde ? `<p class="ayuda">Como es tu primer dato, se usará desde ${esc(X.nombreMes(datos.tablas[0].desde))}. Si tu escalón cambió después, corrígelo en Ajustes.</p>` : ''}
+    <button class="boton" id="n-usar">Usar estos datos para calcular</button><button class="boton secundario" id="n-cerrar">Cerrar sin cambiar mis datos</button></div>`);
   $('#n-cerrar', v).onclick = () => cerrarHoja();
   $('#n-usar', v).onclick = () => {
     let nuevo = X.limpiarUsuario(X.usuario());

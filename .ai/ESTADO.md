@@ -7,9 +7,19 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Entorno de Codex Cloud (necesario para encargarle programación): PENDIENTE. Pedírselo al propietario en el mensaje inicial si se va a delegar programación.
 
 ## Comandos
-- Pruebas: `npm test` → 92/92 batería del agente + 79/79 perfiles + 66/66 convenio/bajas/horario + 83/83 económico (22-dic).
+- Pruebas: `npm test` (batería, perfiles, convenio, económico, nómina en PDF y v3; todas en verde).
+- Publicar un paquete del administrador: `node tools/aplicar_paquete.mjs <paquete.json>`, revisar el diff, subir VERSION y abrir PR.
 
 ## Estado actual
+- Versión 3.0.0 (26-dic, en PR; publicar solo si Codex la aprueba, autorizado por Adrián para esta actualización):
+  - Ajustes en apartados plegados; fuera el cuadro de Calendario y el de Ayuda.
+  - Sección Contactos: propios en el móvil (`gsw2.contactos`, van en la copia Excel) y lista oficial `data/contactos.json` VACÍA. **Pendiente: recordar a Adrián que consiga la lista de números internos.**
+  - Las nóminas se suben en Documentación y se leen solas; Mi nómina ya no tiene tarjeta de subida.
+  - Sección oculta de administrador (tocar 5 veces la versión al final de Ajustes; clave vacía, `CLAVE_ADMIN_SHA256`). Sin Drive: lo cargado vale solo en ese móvil hasta publicar el paquete. Calendarios nuevos: `data/calendario_AAAA.json` + `data/indice.json`.
+  - Económico (auditoría de Codex): líneas repetidas del PDF, mes incompleto, importe de Seguridad Social, accidente de trabajo al 100 %, TPP en vacaciones, plus SDF en horas extra de fin de semana (oficina), base de baja sin mes anterior, total marcado como incompleto si falta la paga.
+  - Agente: responde sobre contactos y sobre la nómina propia (`js/agente-datos.js`).
+  - Fuera a propósito: paga de beneficios (decisión de Adrián) y complemento de baja del art. 86 (se avisa).
+- Versiones 2.4.0 a 2.9.0 PUBLICADAS (25 y 26-dic).
 - Versión 2.3.0 PUBLICADA (22 dic): los datos de nómina se piden UNA vez en el registro (puesto de una lista por zona, antigüedad, puntos TPP) y se cambian en Ajustes → «Mis datos de nómina» (y en «Cambiar de puesto o zona»). Al elegir el puesto se rellenan solos el escalón y la categoría de quinquenios (`data/puestos.json` sale de la disposición novena del convenio: nivel + categoría; las marcadas `revisar` son propuestas). Los quinquenios se cuentan solos por la antigüedad. TPP solo con el número. PDF del convenio en Documentación (`docs/convenio_colectivo_gsw_2024_2026.pdf`). Mi nómina ya no pide datos: avisa si faltan.
 - Versión 2.2.0 PUBLICADA el 22-dic (PR #12): menú lateral y «Mi nómina» (`js/economico.js` motor puro, `js/vista-nomina.js`, `data/economico.json` con vigencias). Confirmado con nómina real: salario, antigüedad y paga extra. «Estimación»: nocturnidad, plus festivo, TPP, horas extra. No incluido: descuento de salidas, pago en baja (art. 86).
 - Versión 2.1.0 PUBLICADA el 18-dic (PR #11): 25 días de oficina, horario por zona, bajas, agente con convenio sin IA, avisos arts. 23/31/34. El PDF del convenio NO se ha añadido a Documentación (pendiente de confirmar con Adrián).
@@ -17,10 +27,9 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Apps Script desplegado por el propietario (18-dic) y `URL_REGISTRO` configurada en v2.0.1. Falta comprobar que llegan registros a la hoja. Opcional futuro: sección de administrador con clave comprobada en Apps Script.
 
 ## Pendiente (para más adelante)
-- Quitar el botón temporal «Reiniciar la app» de Ajustes cuando acaben las pruebas.
-- Próxima actualización «económica»: nóminas, lista de puestos con escalón, tablas salariales, contador por puesto (ya preparado `porPuesto()`), análisis del convenio (confirmar si las vacaciones de oficina son laborables o naturales: `VACACIONES_OFICINA` en `js/config.js`).
-- Interfaz del jefe para asignar días a eventuales (modelo en `js/asignaciones.js`).
-- Comprobación automática de PR y revisión de seguridad periódica.
+- Lista oficial de números internos (la consigue Adrián).
+- Clave del administrador (ahora vacía).
+- Escala de eventuales (art. 24), puntos TPP por puesto, paga de beneficios.
 
 ## Falta para cerrar lo económico
 1. Nómina MENSUAL real (con noches y festivos) para confirmar nocturnidad y plus festivo (¿por hora o por día?), horas extra y descuento de salidas/bajas.

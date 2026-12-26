@@ -2,6 +2,7 @@
 // Se usan en el registro, en «Cambiar de puesto o zona» y en Ajustes → Mis datos de nómina.
 // Al elegir el puesto de la lista, el escalón y la categoría se rellenan solos (se pueden corregir a mano).
 import * as X from './economico.js';
+import * as D from './datos.js';
 import * as PU from './puestos.js';
 import * as NP from './nomina-pdf.js';
 import { h, esc, toast, ICO } from './ui.js';
@@ -18,7 +19,8 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
   const datos = X.datosEconomicos();
   const t = datos.tablas[datos.tablas.length - 1];
   const grupos = [...new Set(t.quinquenios.map((x) => x.grupo))];
-  const meses = (() => { const out = []; for (let a = 2026; a <= 2027; a++) for (let m = 0; m < 12; m++) out.push(X.ymDe(a, m)); return out; })();
+  const a0 = new Date().getFullYear();
+  const meses = (() => { const out = []; for (let a = 2026; a <= Math.max(...D.ANIOS, a0); a++) for (let m = 0; m < 12; m++) out.push(X.ymDe(a, m)); return out; })();
   const el = h(`<div class="campos-eco">
     <label class="boton pequeno subir">${ICO.subir} Rellenar con mi nómina (PDF)<input type="file" class="solo-lectores" data-c="pdf" accept="application/pdf,.pdf" aria-label="Rellenar con mi nómina en PDF"></label>
     <p class="ayuda" data-c="leida">Se lee en tu móvil, no se envía ni se guarda. O rellénalo a mano.</p>

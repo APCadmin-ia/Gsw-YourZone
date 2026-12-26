@@ -64,7 +64,7 @@ t('no guarda nombre, DNI ni datos personales en el resultado', !/PRUEBA|00000000
 // ---------- Comprobación ----------
 const c = N.comprobar(a, datos);
 t('hay tablas para 2026', c.tablaOk === true);
-t('todo coincide → todo en verde', c.filas.length === 6 && c.filas.every((f) => f.estado === 'verde'), JSON.stringify(c.filas.map((f) => [f.id, f.estado])));
+t('todo coincide → todo en verde', c.filas.length === 7 && c.filas.every((f) => f.estado === 'verde'), JSON.stringify(c.filas.map((f) => [f.id, f.estado])));
 t('propuesta de datos: escalón, categoría, antigüedad, TPP e IRPF', c.propuesta.escalon === 18 && c.propuesta.categoria === 'Oficial 1' && c.propuesta.antiguedad === '2017-07-05' && c.propuesta.tpp === 1 && c.propuesta.irpfPct === 24.56);
 t('cuenta los quinquenios de la antigüedad', c.nq === 1, String(c.nq));
 

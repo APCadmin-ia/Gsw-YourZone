@@ -55,6 +55,7 @@ export function lanzar(clave, onFin = null) {
   document.body.append(capa);
   activo = { clave, pasos, i: 0, capa, foco: capa.querySelector('.rc-foco'), caja: capa.querySelector('.rc-caja'), onFin };
   capa.addEventListener('click', (e) => {
+    if (!activo) return; // toque mientras se está cerrando
     if (e.target.closest('.rc-cerrar')) { cerrar(false); return; }
     if (e.target.closest('.rc-atras')) { ir(activo.i - 1); return; }
     ir(activo.i + 1);

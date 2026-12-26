@@ -1,7 +1,7 @@
 {
  "formato": "economico",
  "version": 1,
- "aviso": "Datos económicos de GSW YourZone. Para actualizarlos basta con añadir una tabla nueva a «tablas» con su fecha «desde» (formato AAAA-MM); la app usa la vigente en cada mes. Las tablas anteriores se conservan para los meses pasados.",
+ "aviso": "Datos económicos de GSW YourZone. Para actualizarlos añade una tabla nueva a «tablas» con su fecha «desde» (formato AAAA-MM) y pon «hasta» (el mes anterior) en la que había; la app usa la vigente en cada mes. Las tablas anteriores se conservan para los meses pasados.",
  "tablas": [
   {
    "id": "2026+0,5",
