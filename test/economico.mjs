@@ -73,7 +73,8 @@ t('basura no rompe', X.limpiarUsuario('hola').params.length === 0 && X.limpiarUs
   t('nocturnidad = noches × 8 h × 4,46 (estimación)', noc.importe === 5 * 8 * 4.46 && noc.estimado, noc.importe);
   t('plus festivo = días × 8 h × 9,76 (estimación)', casi(sdf.importe, 4 * 8 * 9.76) && sdf.estimado);
   t('el salario y la antigüedad no son estimación', !r.lineas.find((x) => x.id === 'salario').estimado && !r.lineas.find((x) => x.id === 'antiguedad').estimado);
-  t('avisos de salidas y bajas', r.avisos.length === 2);
+  const aus = r.lineas.find((x) => x.id === 'ausencias');
+  t('2 días de baja y 1 salida = 20 h retenidas a 18,23 €/h', aus && casi(aus.importe, -20 * 18.23) && !aus.estimado, aus?.importe);
   t('total = suma de líneas', casi(r.bruto, r.lineas.reduce((s, x) => s + x.importe, 0)));
 }
 {
@@ -143,6 +144,55 @@ t('basura no rompe', X.limpiarUsuario('hola').params.length === 0 && X.limpiarUs
   t('puestoId raro se descarta', X.limpiarUsuario({ params: [{ desde: '2026-01', escalon: 18, puestoId: '<x>' }] }).params[0].puestoId === '');
   const malo = JSON.parse(JSON.stringify(dp)); malo.puestos[0].nivel = 99;
   t('un puesto con nivel inexistente se detecta', PU.validarPuestos(malo, datos, ZONAS).length > 0);
+}
+
+
+// ---------- Contraste con 5 nóminas reales de 2026 (escalón 18, 1 quinquenio, 1 punto TPP) ----------
+{
+  const uN = X.limpiarUsuario({ params: [{ desde: '2025-01', escalon: 18, categoria: 'Oficial 1', antiguedad: '2017-07-05', tpp: 1 }] });
+  const lin = (r, id) => r.lineas.find((x) => x.id === id);
+  // Agosto 2026: 10 días de vacaciones (el sueldo no cambia; se añade una media de nocturno y festivo)
+  const ago = X.calcularMes('2026-08', { tipo: 'relevos', trabajados: 24, noches: 4, festivos: 5, vacaciones: 10 }, uN, datos);
+  t('ago-26: plus de vacaciones 369,90', casi(lin(ago, 'vacaciones').importe, 369.90, 0.05), lin(ago, 'vacaciones')?.importe);
+  t('ago-26: base de cotización 5033,52', casi(ago.baseCot, 5033.52, 0.05), ago.baseCot);
+  t('ago-26: Seguridad Social 327,18', casi(ago.ss, 327.18, 0.02) && ago.ssAuto === true, ago.ss);
+  // Septiembre 2026: 7 días de baja (5 laborables), 1 salida; base reguladora de agosto
+  const sep = X.calcularMes('2026-09', { tipo: 'relevos', trabajados: 13.5, noches: 4, festivos: 2, bajas: 5, salidas: 1, it: { d13: 3, d415: 4, d16: 0, naturales: 7, otros: 0 } }, uN, datos, { baseRegDia: 167.78 });
+  t('sep-26: ausencias −802,12 (44 h × 18,23)', casi(lin(sep, 'ausencias').importe, -802.12, 0.02), lin(sep, 'ausencias')?.importe);
+  t('sep-26: prestación 4 días = 402,68', casi(lin(sep, 'it').importe, 402.68, 0.02), lin(sep, 'it')?.importe);
+  t('sep-26: complemento 3 primeros días ≈ 302,00', casi(lin(sep, 'itc').importe, 302.00, 0.02), lin(sep, 'itc')?.importe);
+  t('sep-26: base de cotización 4494,88', casi(sep.baseCot, 4494.88, 0.05), sep.baseCot);
+  t('sep-26: Seguridad Social 292,16', casi(sep.ss, 292.16, 0.02), sep.ss);
+  t('sep-26: descuento futuro de paga ≈ 167,45', casi(sep.descuentoPagaFuturo, 167.45, 0.03), sep.descuentoPagaFuturo);
+  // Octubre 2026: paga extra al 98,29 % y descuento por la baja de septiembre
+  const oct = X.calcularMes('2026-10', { tipo: 'relevos', trabajados: 19, noches: 7, festivos: 6 }, uN, datos, { fraccionPaga: 0.9829, paga: { salidas: 0, diasIT: 7 } });
+  t('oct-26: paga extra 2821,82', casi(lin(oct, 'paga').importe, 2761.74 + 60.08, 0.03), lin(oct, 'paga')?.importe);
+  t('oct-26: descuento de paga por bajas ≈ −167,45', casi(lin(oct, 'descpaga').importe, -167.45, 0.03), lin(oct, 'descpaga')?.importe);
+  t('oct-26: base de cotización 4835,54 (sin la paga)', casi(oct.baseCot, 4835.54, 0.05), oct.baseCot);
+  t('oct-26: Seguridad Social 314,31', casi(oct.ss, 314.31, 0.02), oct.ss);
+  // Marzo 2026: 6 días de vacaciones
+  const mar = X.calcularMes('2026-03', { tipo: 'relevos', trabajados: 22, noches: 6, festivos: 4, vacaciones: 6 }, uN, datos);
+  t('mar-26: base de cotización 4873,56', casi(mar.baseCot, 4873.56, 0.06), mar.baseCot);
+  t('mar-26: Seguridad Social 316,78', casi(mar.ss, 316.78, 0.03), mar.ss);
+  // IRPF: lo pone el usuario; la Seguridad Social sale sola
+  const conIrpf = X.calcularMes('2026-08', { tipo: 'relevos', trabajados: 24, noches: 4, festivos: 5, vacaciones: 10 }, { ...uN, irpf: [{ desde: '2026-01', pct: 24.31 }] }, datos);
+  t('ago-26 con IRPF 24,31 %: retención 932,85', casi(conIrpf.irpf, 932.85, 0.03), conIrpf.irpf);
+  t('ago-26: neto = bruto − IRPF − Seguridad Social', casi(conIrpf.neto, conIrpf.bruto - conIrpf.irpf - conIrpf.ss), conIrpf.neto);
+  const propia = X.calcularMes('2026-08', { tipo: 'relevos', trabajados: 24, noches: 4, festivos: 5 }, { ...uN, ss: [{ desde: '2026-01', pct: 7 }] }, datos);
+  t('un porcentaje de Seguridad Social puesto a mano manda sobre el automático', propia.ssAuto === false && casi(propia.ss, propia.baseCot * 0.07, 0.02));
+  t('sin baja: ni prestación ni descuento de paga', !lin(ago, 'it') && !lin(ago, 'itc') && !lin(ago, 'descpaga'));
+  const salida = X.calcularMes('2026-08', { tipo: 'relevos', trabajados: 20, noches: 0, festivos: 0, salidas: 2 }, uN, datos);
+  t('2 salidas = 8 h retenidas', casi(lin(salida, 'ausencias').importe, -8 * 18.23, 0.02));
+  // Casos límite: una baja de mes completo no genera sueldo ni cotización negativos
+  const mesBaja = X.calcularMes('2027-04', { tipo: 'oficina', trabajados: 0, noches: 0, festivos: 0, bajas: 22, it: { d13: 0, d415: 0, d16: 30, naturales: 30, otros: 0 } }, uN, datos);
+  t('baja de mes completo: el descuento no pasa de la mensualidad', casi(lin(mesBaja, 'ausencias').importe, -(2809.79 + 61.13), 0.01) && mesBaja.bruto >= -0.01, mesBaja.bruto);
+  t('baja de mes completo: base y Seguridad Social no son negativas', mesBaja.baseCot >= 0 && mesBaja.ss >= 0, `${mesBaja.baseCot} ${mesBaja.ss}`);
+  const entero = X.calcularMes('2027-04', { tipo: 'relevos', trabajados: 0, noches: 0, festivos: 0, bajas: 17, it: { d13: 0, d415: 0, d16: 30, naturales: 30, otros: 0 } }, uN, datos);
+  t('baja de abril entero (17 jornadas): sueldo y antigüedad agotados', casi(entero.bruto, 0, 0.01) && casi(lin(entero, 'ausencias').importe, -(2809.79 + 61.13), 0.01), entero.bruto);
+  const larga = X.calcularMes('2026-10', { tipo: 'relevos', trabajados: 19, noches: 0, festivos: 0 }, uN, datos, { paga: { salidas: 4, diasIT: 183 } });
+  t('bajas de más de 120 días: la paga no pasa a negativa', casi(lin(larga, 'paga').importe + lin(larga, 'descpaga').importe, 0, 0.01), `${lin(larga, 'paga').importe} ${lin(larga, 'descpaga').importe}`);
+  const decSal = X.calcularMes('2026-10', { tipo: 'relevos', trabajados: 19, noches: 0, festivos: 0 }, uN, datos, { paga: { salidas: 4, diasIT: 0 } });
+  t('4 salidas en el período reducen la paga un 1,67 %', casi(lin(decSal, 'paga').importe, 2870.92 * (1 - 2 / 120), 0.05) && lin(decSal, 'paga').estimado, lin(decSal, 'paga')?.importe);
 }
 
 // ---------- Copia: la transacción también restaura los datos económicos ----------

@@ -393,7 +393,12 @@
      "puntos": 3,
      "euros_hora": 1.63
     }
-   ]
+   ],
+   "ss_trabajador": {
+    "contingencias": 4.85,
+    "desempleo": 1.55,
+    "formacion": 0.1
+   }
   }
  ],
  "reglas": {
@@ -444,6 +449,15 @@
     ]
    }
   },
-  "pagas_extra_nota": "Art. 21: marzo (oct-mar), julio (ene-jun), octubre (abr-sep), diciembre (jul-dic). Formato [desplazamiento de año, mes]."
+  "pagas_extra_nota": "Art. 21: marzo (oct-mar), julio (ene-jun), octubre (abr-sep), diciembre (jul-dic). Formato [desplazamiento de año, mes].",
+  "horas_mes_ausencia": 157.5,
+  "vacaciones_horas_noche_dia": 2.67,
+  "vacaciones_horas_sdf_dia": 2.57,
+  "pagas_prorrata": 5,
+  "descuento_paga_dias": 120,
+  "it_porcentaje": 60,
+  "it_dias_empresa": 15,
+  "dias_mes_it": 30,
+  "reglas_nota_2": "Sacado de 7 nóminas reales (2025-2026): ausencias = (sueldo+antigüedad)÷157,5 por hora no trabajada; vacaciones pagan una media de nocturno y festivo por día; baja por enfermedad = 60 % de la base reguladora (base de cotización del mes anterior ÷ 30) los días 1 a 15; prorrata de pagas = (sueldo+antigüedad)×5÷12; cada día de baja descuenta 1/120 de la paga."
  }
 }
