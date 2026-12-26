@@ -511,8 +511,10 @@ const contextoNomina = (p) => ({ datos: X.datosEconomicos(), usuario: X.usuario(
 /** Datos del móvil que el agente necesita para responder sobre la persona */
 const datosAgente = () => ({ cambios: P.cambios(), vacaciones: O.vacaciones(), horas: O.horasExtra(), jornadas: E.jornadas(), bajas: B.bajas() });
 
-/** Preguntas que hablan de dinero, salud, familia o teléfonos (o llevan números): no salen del móvil */
-const PRIVADA = /\d{3,}|€|nomina|sueldo|salario|cobr|pag[ao]|irpf|euro|dinero|embargo|baja|medic|enferm|hospital|operac|embaraz|muert|fallec|hij[oa]|mujer|marido|pareja|telefono|movil|dni|cuenta|sancion|despido|juicio/;
+/** Solo se envían las preguntas no entendidas que hablan del calendario o de la app y no tocan nada personal */
+const DE_LA_APP = /turno|relevo|calendario|festivo|libre|vacaciones|horario|noche|manana|tarde|semana|contacto|documento|ajustes|aplicacion|\bapp\b|agente|convenio/;
+const PRIVADA = /\d{3,}|€|nomina|sueldo|salario|cobr|pag[ao]|irpf|euro|dinero|embargo|baja|medic|enferm|salud|ansiedad|depres|dolor|hospital|operac|operan|embaraz|muert|muri|fallec|hij[oa]|mujer|marido|pareja|divorc|telefono|movil|dni|cuenta|sancion|despido|juicio|denunci/;
+const sePuedeEnviar = (q) => { const t = CV.sinTildes(q); return DE_LA_APP.test(t) && !PRIVADA.test(t); };
 
 /** Palabras que indican que se pregunta por lo que dice el convenio y no por los datos personales */
 const NORMATIVA = / (convenio|pagan|paga|pago|recargo|cobr\w*|compens\w*|derecho|corresponden|da el|dan) /;
@@ -534,7 +536,7 @@ function preguntar(q) {
     esc2.remove();
     if (!r) {
       // Para mejorar el agente se envían las preguntas no entendidas, salvo las que puedan llevar datos personales
-      if (!PRIVADA.test(CV.sinTildes(q))) enviar('pregunta_no_entendida', p, { texto: String(q).slice(0, LIMITES.texto) });
+      if (sePuedeEnviar(q)) enviar('pregunta_no_entendida', p, { texto: String(q).slice(0, LIMITES.texto) });
       r = { texto: `No he entendido bien la pregunta. ${AP.textoAyuda(p)} Prueba con alguna de estas:`, sugerencias: sugerencias().slice(0, 5) };
     }
     burbujaBot(r);

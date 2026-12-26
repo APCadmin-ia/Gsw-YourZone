@@ -188,5 +188,9 @@ t('el agente respeta mi Seguridad Social', /8 %/.test(AG.nomina('¿cuánto me qu
   for (const q of ['¿cuánto voy a cobrar en marzo?', 'mi sueldo de este mes de enero', 'cuánto me queda neto el mes que viene']) t(`sí es de un mes: ${q}`, AG.nomina(q, ctx({ ref: new Date(2027, 0, 5) })) !== null);
 }
 
+t('«cuándo se paga la hora extra» no habla de las pagas', !/marzo, julio/.test(AG.nomina('cuándo se paga la hora extra', ctx())?.texto || ''));
+t('quinquenios: mes anterior y siguiente mes', /junio de 2027 tienes 1/.test(nom('cuántos quinquenios tengo el mes anterior', { ref: new Date(2027, 6, 10) })) && /julio de 2027 tienes 2/.test(nom('cuántos quinquenios tengo el siguiente mes', { ref: new Date(2027, 5, 10) })), nom('cuántos quinquenios tengo el mes anterior', { ref: new Date(2027, 6, 10) }) + nom('cuántos quinquenios tengo el siguiente mes', { ref: new Date(2027, 5, 10) }));
+t('tabla con escalones que no son lista: no rompe', X.validarDatos({ ...datos, tablas: [{ ...datos.tablas[0], escalones: {} }] }).length > 0);
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

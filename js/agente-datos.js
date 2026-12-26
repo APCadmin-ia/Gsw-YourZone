@@ -52,6 +52,10 @@ export function mesPreguntado(s, ref, anios) {
   return porDefecto;
 }
 
+/** Si la pregunta nombra un mes (por su nombre o «el que viene», «el anterior»…) */
+const RELATIVO = / (este mes|mes pasado|mes anterior|ultimo mes|mes que viene|proximo mes|siguiente mes) /;
+const nombraMes = (s) => MESES.some((m) => s.includes(` ${m} `)) || RELATIVO.test(s) || / 20\d\d /.test(s);
+
 const PRECIOS = [
   { re: / (nocturn\w*|noche|noches) /, campo: 'nocturno_hora', nombre: 'La hora de nocturnidad', art: 17 },
   { re: / (festivo|festivos|sabado|sabados|domingo|domingos|sdf|finde) /, campo: 'plus_sdf_hora', nombre: 'El plus de sábado, domingo y festivo, por hora,', art: 18 },
@@ -83,7 +87,7 @@ export function nomina(q, ctx) {
   const esc = p && tabla ? tabla.escalones.find((e) => e.escalon === p.escalon) : null;
 
   // ¿Cuándo se cobran las pagas extra?
-  if (has(s, / (paga|pagas) /) && has(s, / (cuando|que dia|que meses|fechas?) /) && !has(s, / beneficios /))
+  if (has(s, / (pagas? extras?|paga extraordinaria|pagas extraordinarias|la paga|las pagas|mi paga) /) && has(s, / (cuando|que dia|que meses|fechas?) /) && !has(s, / (beneficios|horas?) /))
     return { texto: 'Las pagas extra son en marzo, julio, octubre y diciembre, y se abonan el día 15 (convenio, art. 21).' };
 
   const sinDatos = u.params.length ? `Para ${X.nombreMes(ym)} no tengo tus datos: los que has guardado empiezan después.` : SIN_DATOS;
@@ -117,7 +121,7 @@ export function nomina(q, ctx) {
   if (has(s, / (cuantos|cuando|mis|mi) /) && has(s, / (quinquenio|quinquenios) /)) {
     if (!p?.antiguedad) return { texto: 'No tengo tu fecha de antigüedad. Ponla en Ajustes > Mis datos de nómina, o sube tu nómina.' };
     // Si se nombra un mes, se cuenta a esa fecha; si no, a día de hoy
-    const conMes = MESES.some((m) => s.includes(` ${m} `)) || / (mes pasado|mes que viene|proximo mes|20\d\d) /.test(s);
+    const conMes = nombraMes(s);
     const cuando = conMes ? ym : hoyYm;
     const cada = datos.reglas.años_por_quinquenio, n = X.quinquenios(p.antiguedad, cuando, cada);
     let sig = cuando;
