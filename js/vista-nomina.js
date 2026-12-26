@@ -32,7 +32,9 @@ export function usoDelMes(p, ym) {
   const futuro = new Date(a, m, 1) > hoy;
   const accidente = B.diasITMes(a, m, B.bajas().filter((x) => x.tipo === 'accidente')).naturales;
   if (p.tipo === 'relevos') {
-    const r = P.resumenMes(p.relevo, a, m, true, bajas);
+    // una salida apuntada en un día de baja por accidente no descuenta: ese día se cobra entero
+    const deAccidente = B.bajas().filter((x) => x.tipo === 'accidente');
+    const r = P.resumenMes(p.relevo, a, m, true, bajas, (d) => !!B.enBaja(d, deAccidente));
     return { tipo: 'relevos', trabajados: r.trabajados, noches: r.noches, festivos: r.festivos, salidas: r.salidas, bajas: r.baja, vacaciones: r.vacaciones, diasTpp: r.trabajados + r.vacaciones, it: B.diasITMes(a, m, bajas), accidente, horasExtra: 0, futuro };
   }
   if (p.tipo === 'oficina') {
@@ -56,7 +58,7 @@ function salidasEfectivas(relevo, a, m) {
 /** Calcula un mes con el contexto que necesita: la cotización del mes anterior (base de las bajas) y las ausencias del período de la paga */
 export function calcularConContexto(p, ym, u, datos) {
   // Sin el calendario de ese año no se calcula: saldría un mes sin noches, festivos ni jornadas
-  if (p.tipo !== 'eventual' && !D.hayCalendario(+ym.slice(0, 4))) return { ym, faltan: 'calendario', lineas: [], avisos: [], bruto: 0, irpf: null, ss: null, neto: null };
+  if (!D.hayCalendario(+ym.slice(0, 4))) return { ym, faltan: 'calendario', lineas: [], avisos: [], bruto: 0, irpf: null, ss: null, neto: null };
   const uso = usoDelMes(p, ym), opciones = {};
   const lista = mesesLista(), k = lista.indexOf(ym);
   if (uso.it && uso.it.d13 + uso.it.d415 > 0 && k > 0) {

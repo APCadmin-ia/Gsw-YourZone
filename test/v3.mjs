@@ -164,5 +164,18 @@ t('el agente respeta mi Seguridad Social', /8 %/.test(AG.nomina('¿cuánto me qu
   t('tabla sin todos los puntos TPP: no válida', X.validarDatos(poco).length > 0);
 }
 
+{
+  t('mes pasado y mes que viene', AG.mesPreguntado(' cuanto cobre el mes pasado ', new Date(2027, 7, 10), [2027]) === '2027-07' && AG.mesPreguntado(' el mes que viene ', new Date(2027, 7, 10), [2027]) === '2027-09');
+  const tarde = X.limpiarUsuario({ params: [{ desde: '2027-07', escalon: 18, categoria: 'Oficial 1', antiguedad: '2017-07-05', tpp: 1 }] });
+  t('no usa datos futuros para un mes anterior', !/3[0-9],\d\d €/.test(AG.nomina('cuánto vale mi hora extra en enero', ctx({ usuario: tarde })).texto));
+  const P = await import('../js/personal.js');
+  D.aplicar();
+  let dia = null;
+  for (let i = 1; i <= 31 && !dia; i++) if (D.trabaja(D.turno('A', new Date(2027, 0, i)))) dia = i;
+  localStorage.setItem('gsw2.cambios', JSON.stringify({ [`2027-01-${String(dia).padStart(2, '0')}`]: { relevo: 'A', tipo: 'salida' } }));
+  const con = P.resumenMes('A', 2027, 0, true, []), sin = P.resumenMes('A', 2027, 0, true, [], () => true);
+  t('salida anulada por accidente: se cuenta el día entero', con.salidas === 1 && sin.salidas === 0 && sin.trabajados === con.trabajados + 0.5);
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

@@ -48,20 +48,21 @@ function factor(relevo, d) {
 }
 
 /** Resumen de un mes para un relevo: noches, festivos trabajados (sáb, dom y festivos), días trabajados y salidas */
-export function resumenMes(relevo, a, m, conCambios = true, bajas = []) {
+export function resumenMes(relevo, a, m, conCambios = true, bajas = [], sinSalida = null) {
   let noches = 0, festivos = 0, trabajados = 0, salidas = 0, vacaciones = 0, baja = 0;
   const ultimo = new Date(a, m + 1, 0).getDate();
   for (let i = 1; i <= ultimo; i++) {
     const d = new Date(a, m, i);
     const t = conCambios ? turnoReal(relevo, d) : D.turno(relevo, d);
-    const f = conCambios ? factor(relevo, d) : 1;
+    const anulada = !!sinSalida && cambio(relevo, d)?.tipo === 'salida' && sinSalida(d);
+    const f = conCambios && !anulada ? factor(relevo, d) : 1;
     if (t === 'V' && !(bajas.length && B.enBaja(d, bajas))) vacaciones++;
     if (!D.trabaja(t)) continue;
     if (bajas.length && B.enBaja(d, bajas)) { baja++; continue; }
     trabajados += f;
     if (t === 'N') noches += f;
     if (D.diaPlus(d)) festivos += f;
-    if (conCambios && cambio(relevo, d)?.tipo === 'salida') salidas++;
+    if (conCambios && !anulada && cambio(relevo, d)?.tipo === 'salida') salidas++;
   }
   return { noches, festivos, trabajados, salidas, vacaciones, baja };
 }
@@ -144,7 +145,8 @@ export async function tipoSeguro(blob) {
   if (b[0] === 0x89 && t.slice(1, 4) === 'PNG') return 'image/png';
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
   if (t.startsWith('RIFF') && t.slice(8, 12) === 'WEBP') return 'image/webp';
-  if (t.slice(4, 8) === 'ftyp' && /^(heic|heix|mif1|heif|avif)/.test(t.slice(8, 12))) return 'image/heic';
+  if (t.slice(4, 8) === 'ftyp' && /^avif/.test(t.slice(8, 12))) return 'image/avif';
+  if (t.slice(4, 8) === 'ftyp' && /^(heic|heix|mif1|heif)/.test(t.slice(8, 12))) return 'image/heic';
   return null;
 }
 

@@ -41,10 +41,13 @@ const SIN_DATOS = 'Todavía no tengo tus datos de nómina. Sube tu nómina en Do
 /** Mes del que se habla. ref = hoy; anios = años con calendario */
 export function mesPreguntado(s, ref, anios) {
   const porDefecto = anios.includes(ref.getFullYear()) ? X.ymDe(ref.getFullYear(), ref.getMonth()) : X.ymDe(anios[0], 0);
+  // Referencias relativas: siempre respecto a hoy (si ese año no tiene calendario, se dirá)
+  const relativo = (n) => { const d = new Date(ref.getFullYear(), ref.getMonth() + n, 1); return X.ymDe(d.getFullYear(), d.getMonth()); };
+  if (has(s, / (mes pasado|mes anterior|ultimo mes) /)) return relativo(-1);
   const anio = (s.match(/ (20\d\d) /) || [])[1];
   const m = MESES.findIndex((x) => s.includes(` ${x} `));
   if (m >= 0) return X.ymDe(anio ? +anio : (anios.includes(ref.getFullYear()) ? ref.getFullYear() : anios[0]), m);
-  if (has(s, / (mes que viene|proximo mes|siguiente mes) /)) { const d = new Date(+porDefecto.slice(0, 4), +porDefecto.slice(5) - (anios.includes(ref.getFullYear()) ? 0 : 1), 1); return X.ymDe(d.getFullYear(), d.getMonth()); }
+  if (has(s, / (mes que viene|proximo mes|siguiente mes) /)) return relativo(1);
   return porDefecto;
 }
 
@@ -66,24 +69,30 @@ export function nomina(q, ctx) {
 
   const ym = mesPreguntado(s, ref, anios);
   const hoyYm = X.ymDe(ref.getFullYear(), ref.getMonth());
-  const tabla = X.tablaEn(ym, datos) || datos.tablas[datos.tablas.length - 1];
-  const p = X.vigente(u.params, ym) || u.params[u.params.length - 1] || null;
-  const esc = p ? tabla.escalones.find((e) => e.escalon === p.escalon) : null;
+  // Nunca se usan datos ni tablas de después para un mes anterior
+  const tabla = X.tablaEn(ym, datos);
+  const p = X.vigente(u.params, ym);
+  const esc = p && tabla ? tabla.escalones.find((e) => e.escalon === p.escalon) : null;
 
   // ¿Cuándo se cobran las pagas extra?
   if (has(s, / (paga|pagas) /) && has(s, / (cuando|que dia|que meses|fechas?) /) && !has(s, / beneficios /))
     return { texto: 'Las pagas extra son en marzo, julio, octubre y diciembre, y se abonan el día 15 (convenio, art. 21).' };
 
+  const sinDatos = u.params.length ? `Para ${X.nombreMes(ym)} no tengo tus datos: los que has guardado empiezan después.` : SIN_DATOS;
+  const sinTabla = { texto: `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` };
+
   // Precio de una hora
   if (has(s, / hora /) && has(s, / (cuanto|precio|valor|vale|pagan|paga|cobro) /)) {
+    if (!tabla) return sinTabla;
     if (has(s, / (extra|extras) /)) {
-      if (!esc) return { texto: SIN_DATOS };
+      if (!esc) return { texto: sinDatos };
       const cat = tabla.quinquenios.find((x) => x.categoria === p.categoria);
       const nq = cat ? X.quinquenios(p.antiguedad, ym, datos.reglas.años_por_quinquenio) : 0;
       const valor = (esc.calculo_horas_extra_mes + nq * (cat?.fijo_mes || 0)) * datos.reglas.pagas_al_año / datos.reglas.horas_año * (1 + datos.reglas.recargo_hora_extra);
       return { texto: `Tu hora extra (escalón ${p.escalon}${nq ? `, con ${plural(nq, 'quinquenio', 'quinquenios')}` : ''}) sale a unos ${X.euros(valor)}, con el recargo del 75 % (art. 23). También puedes compensarla: 1 hora extra da 2 horas de descanso.` };
     }
     const c = PRECIOS.find((x) => x.re.test(s));
+    if (c && !esc) return { texto: sinDatos };
     if (c) return esc ? { texto: `${c.nombre} en tu escalón ${p.escalon} es de ${X.euros(esc[c.campo])}: ${X.euros(esc[c.campo] * datos.reglas.horas_jornada)} por una jornada de ${datos.reglas.horas_jornada} h (art. ${c.art}, tabla ${tabla.id}).` } : null;
   }
 
@@ -99,7 +108,7 @@ export function nomina(q, ctx) {
   }
   if (has(s, / (irpf|retencion|seguridad social|cotizacion) /) && has(s, / (mi|tengo|me|cuanto|que) /)) {
     const irpf = X.vigente(u.irpf, ym);
-    const ss = tabla.ss_trabajador ? Object.values(tabla.ss_trabajador).reduce((a, v) => a + v, 0) : null;
+    const ss = tabla?.ss_trabajador ? Object.values(tabla.ss_trabajador).reduce((a, v) => a + v, 0) : null;
     const t = [];
     if (irpf) t.push(`IRPF: ${num(irpf.pct)} %${irpf.origen === 'nomina' ? ' (leído de tu nómina)' : ''}.`);
     else t.push('No tengo tu IRPF: sube tu nómina o ponlo en Mi nómina > Neto. Lo fija la empresa según tu situación y puede cambiar de un mes a otro.');
@@ -125,6 +134,6 @@ export function nomina(q, ctx) {
     return { texto: paga.importe === null ? paga.texto : `La paga extra de ${X.nombreMes(ym)} te sale en unos ${X.euros(paga.importe + (desc?.importe || 0))} brutos${desc ? ` (ya restados ${X.euros(-desc.importe)} por días de baja)` : ''}. Es una estimación.` };
   }
   const lineas = r.lineas.filter((x) => x.importe !== null).map((x) => `• ${x.concepto}: ${X.euros(x.importe)}`).join('\n');
-  const tablaDe = tabla.desde.slice(0, 4) < ym.slice(0, 4) ? ` Con las tablas de ${tabla.desde.slice(0, 4)}, hasta que haya convenio nuevo.` : '';
+  const tablaDe = tabla && tabla.desde.slice(0, 4) < ym.slice(0, 4) ? ` Con las tablas de ${tabla.desde.slice(0, 4)}, hasta que haya convenio nuevo.` : '';
   return { texto: `${tipo === 'eventual' ? 'Con los días apuntados, en' : 'Previsión de'} ${X.nombreMes(ym)}: ${X.euros(r.bruto)} brutos${r.neto !== null ? ` y unos ${X.euros(r.neto)} netos` : ''}${r.incompleto ? ` (falta ${r.incompleto})` : ''}.\n\n${lineas}\n\nEs una estimación según tu calendario y tus datos.${r.neto === null ? ' Para ver el neto falta tu IRPF.' : ''}${tablaDe}` };
 }
