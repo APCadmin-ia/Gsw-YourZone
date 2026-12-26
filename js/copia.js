@@ -174,7 +174,12 @@ export async function leerCopia(file) {
 /** Aplica una copia ya validada: sustituye los datos de trabajo y añade las notas que falten */
 export function aplicarCopia(copia) {
   const d = copia.datos;
-  // Se calcula antes de tocar nada: si las notas no caben, no se cambia ningún dato
+  // Se calcula antes de tocar nada: si las notas o los contactos no caben, no se cambia ningún dato
+  const mios = CO.propios(), clave = (x) => `${x.nombre}|${x.numero}`, hay = new Set(mios.map(clave));
+  const faltan = (d.contactos || []).filter((x) => !hay.has(clave(x)));
+  if (mios.length + faltan.length > CO.MAX_CONTACTOS) {
+    throw new ErrorCopia(`Con esta copia tendrías ${mios.length + faltan.length} contactos y el máximo es ${CO.MAX_CONTACTOS}: borra algunos antes de cargarla`);
+  }
   const actuales = P.notas();
   const ids = new Set(actuales.map((n) => n.id));
   const mismas = new Set(actuales.map((n) => n.fecha + '|' + n.texto));
@@ -191,11 +196,7 @@ export function aplicarCopia(copia) {
   if (d.jornadas) E.guardarTodas(d.jornadas);
   if (nuevas.length) P.escribir('gsw2.notas', [...actuales, ...nuevas]);
   // Contactos: igual que las notas, se suman los que falten
-  if (d.contactos?.length) {
-    const mios = CO.propios(), clave = (x) => `${x.nombre}|${x.numero}`, hay = new Set(mios.map(clave));
-    const faltan = d.contactos.filter((x) => !hay.has(clave(x)));
-    if (faltan.length) CO.guardarPropios([...mios, ...faltan]);
-  }
+  if (faltan.length) CO.guardarPropios([...mios, ...faltan]);
   return { notasNuevas: nuevas.length };
 }
 

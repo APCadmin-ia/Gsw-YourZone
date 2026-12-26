@@ -131,5 +131,13 @@ delete D.publicados[2027]; D.aplicar();
 t('si no se descarga el publicado, el cambio local no se borra', !!A.cambios().calendarios[2027]);
 D.publicados[2027] = cal; A.guardar({ calendarios: {}, economico: null, contactos: null }); D.aplicar();
 
+{
+  const mal = JSON.parse(JSON.stringify(datos)); delete mal.reglas.pagas_extra;
+  t('tablas sin pagas extra: no válidas', X.validarDatos(mal).length > 0);
+  const txt = JSON.parse(JSON.stringify(datos)); txt.tablas[0].escalones[0].mes_y_pagas = '2000';
+  t('importe como texto: no válido', X.validarDatos(txt).length > 0);
+  t('las tablas publicadas siguen siendo válidas', X.validarDatos(datos).length === 0, X.validarDatos(datos)[0]);
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

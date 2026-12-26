@@ -34,8 +34,18 @@ export function ponerDatos(d) {
 export function validarDatos(d) {
   const e = [];
   if (!d || d.formato !== 'economico' || !Array.isArray(d.tablas) || !d.tablas.length) return ['formato no válido'];
+  // Los importes tienen que ser números de verdad: un texto rompería las sumas
+  const num = (x) => typeof x === 'number' && Number.isFinite(x);
+  const pos = (x) => num(x) && x > 0;
+  const opc = (x) => x === undefined || (num(x) && x >= 0);
   const r = d.reglas || {};
-  for (const k of ['pagas_al_año', 'horas_año', 'recargo_hora_extra', 'horas_jornada', 'años_por_quinquenio']) if (!(r[k] > 0)) e.push(`falta la regla ${k}`);
+  for (const k of ['pagas_al_año', 'horas_año', 'recargo_hora_extra', 'horas_jornada', 'años_por_quinquenio']) if (!pos(r[k])) e.push(`falta la regla ${k}`);
+  for (const k of ['horas_mes_ausencia', 'dias_mes_it', 'descuento_paga_dias']) if (r[k] !== undefined && !pos(r[k])) e.push(`regla ${k} no válida`);
+  for (const k of ['vacaciones_horas_noche_dia', 'vacaciones_horas_sdf_dia', 'pagas_prorrata', 'it_porcentaje', 'it_dias_empresa']) if (!opc(r[k])) e.push(`regla ${k} no válida`);
+  const par = (x) => Array.isArray(x) && x.length === 2 && Number.isInteger(x[0]) && Math.abs(x[0]) <= 1 && Number.isInteger(x[1]) && x[1] >= 1 && x[1] <= 12;
+  const pagas = r.pagas_extra;
+  if (!pagas || typeof pagas !== 'object' || !Object.keys(pagas).length || !Object.entries(pagas).every(([m, p]) => +m >= 1 && +m <= 12 && p && par(p.desde) && par(p.hasta) && p.hasta[0] * 12 + p.hasta[1] >= p.desde[0] * 12 + p.desde[1])) e.push('las pagas extra no son válidas');
+  if (!d.tablas.every((t) => t && typeof t.desde === 'string')) return [...e, 'hay una tabla sin fecha «desde»'];
   const orden = [...d.tablas].sort((a, b) => a.desde.localeCompare(b.desde));
   orden.forEach((t, i) => {
     if (!MES_RE.test(t.desde)) e.push(`tabla ${t.id}: «desde» no es AAAA-MM`);
@@ -44,10 +54,11 @@ export function validarDatos(d) {
     const sig = orden[i + 1];
     if (sig && (!t.hasta || t.hasta >= sig.desde)) e.push(`tablas ${t.id} y ${sig.id} se solapan`);
     if (!Array.isArray(t.escalones) || !t.escalones.length) e.push(`tabla ${t.id}: sin escalones`);
-    for (const x of t.escalones || []) for (const c of ['escalon', 'salario_base_dia', 'salario_hora', 'nocturno_hora', 'mes_y_pagas', 'plus_sdf_hora', 'calculo_horas_extra_mes']) if (!(x[c] > 0)) e.push(`tabla ${t.id}: escalón ${x.escalon} sin ${c}`);
+    for (const x of t.escalones || []) for (const c of ['escalon', 'salario_base_dia', 'salario_hora', 'nocturno_hora', 'mes_y_pagas', 'plus_sdf_hora', 'calculo_horas_extra_mes']) if (!pos(x?.[c])) e.push(`tabla ${t.id}: escalón ${x?.escalon} sin ${c}`);
     if (!Array.isArray(t.quinquenios) || !t.quinquenios.length) e.push(`tabla ${t.id}: sin quinquenios`);
-    for (const x of t.quinquenios || []) if (!x.categoria || !(x.fijo_mes > 0)) e.push(`tabla ${t.id}: quinquenio ${x.categoria} incompleto`);
-    for (const x of t.tpp || []) if (!(x.puntos > 0) || !(x.euros_hora > 0)) e.push(`tabla ${t.id}: TPP incompleto`);
+    for (const x of t.quinquenios || []) if (typeof x?.categoria !== 'string' || !x.categoria || !pos(x.fijo_mes) || !opc(x.valor_hora)) e.push(`tabla ${t.id}: quinquenio ${x?.categoria} incompleto`);
+    for (const x of t.tpp || []) if (!pos(x?.puntos) || !pos(x?.euros_hora)) e.push(`tabla ${t.id}: TPP incompleto`);
+    if (t.ss_trabajador !== undefined && !Object.values(t.ss_trabajador || { x: null }).every((v) => num(v) && v >= 0 && v < 30)) e.push(`tabla ${t.id}: Seguridad Social no válida`);
   });
   return e;
 }
