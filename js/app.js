@@ -407,7 +407,7 @@ function detalleDia(f) {
       const t = r === mio ? P.turnoReal(r, f) : D.turno(r, f);
       const hr = D.trabaja(t) ? D.horario(t, f.getFullYear()).join('–') : '';
       return `<div class="fila${r === mio ? ' mia' : ''}"><span class="fila-izq"><span class="badge-relevo">${r}</span>${r === mio ? '<span class="sub">Tú</span>' : ''}</span>
-        <span class="fila-der">${hr ? `<small>${hr}</small>` : ''}<span class="pildora turno ${t}">${D.NOMBRE_TURNO[t]}</span></span></div>`;
+        <span class="fila-der">${hr ? `<small>${esc(hr)}</small>` : ''}<span class="pildora turno ${t}">${D.NOMBRE_TURNO[t]}</span></span></div>`;
     }).join('')}</div></div>`);
 
   if (p?.tipo === 'oficina') $('.sub', cont).after(VO.seccionDia(f, refrescarCal));

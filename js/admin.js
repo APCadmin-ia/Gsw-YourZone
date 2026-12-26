@@ -120,6 +120,8 @@ function secCalendario(c) {
     if (!Number.isInteger(anio) || anio < 2027 || anio > 2100) throw new Error('El archivo no dice de qué año es (2027 o posterior).');
     const errores = D.validar(cal, anio);
     if (errores.length) { toast(`No es válido: ${errores[0]}`); return; }
+    // Sin saber qué hay publicado no se guarda: al volver la conexión se perdería el cambio
+    if (!D.listados || (D.listados.includes(anio) && !D.publicados[anio])) throw new Error('No se ha podido comprobar lo publicado. Conéctate, vuelve a abrir la app e inténtalo.');
     const n = A.cambios();
     n.calendarios[anio] = { datos: cal, base: A.huella(D.publicados[anio]) };
     A.guardar(n);
@@ -205,20 +207,21 @@ function secContactos(c) {
      ${lista.map((x) => `<div class="fila"><span class="fila-texto"><b>${esc(x.nombre)} · ${esc(x.numero)}</b><small>${esc(x.grupo || 'Otros')}</small></span><button class="chip" data-quitar="${esc(x.id)}">Quitar</button></div>`).join('')}
      ${c.contactos ? '<button class="boton secundario pequeno" data-a="quitar-con">Volver a la lista publicada</button>' : ''}`);
   const usar = (nueva) => {
+    if (!C.oficialCargada()) { toast('No se ha podido comprobar la lista publicada. Conéctate y vuelve a abrir la app.'); return false; }
     const limpia = C.limpiarContactos(nueva), n = A.cambios();
     n.contactos = { datos: limpia, base: n.contactos?.base || A.huella(opciones.contactosPublicados?.() || []) };
     A.guardar(n); C.ponerOficiales(limpia);
+    return true;
   };
   $('#ad-num', d).onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target), nombre = String(f.get('nombre')).trim(), numero = String(f.get('numero')).trim();
     if (!nombre || !C.limpiarNumero(numero)) { toast('Escribe un nombre y un número válido'); return; }
-    usar([...C.oficiales(), { id: C.nuevoId(), nombre, numero, grupo: String(f.get('grupo')) }]);
-    refrescar('Número añadido');
+    if (usar([...C.oficiales(), { id: C.nuevoId(), nombre, numero, grupo: String(f.get('grupo')) }])) refrescar('Número añadido');
   };
   d.addEventListener('click', (e) => {
     const q = e.target.closest('[data-quitar]');
-    if (q) { usar(C.oficiales().filter((x) => x.id !== q.dataset.quitar)); refrescar('Número quitado'); }
+    if (q && usar(C.oficiales().filter((x) => x.id !== q.dataset.quitar))) refrescar('Número quitado');
     if (e.target.closest('[data-a="quitar-con"]')) { const n = A.cambios(); n.contactos = null; A.guardar(n); C.ponerOficiales(opciones.contactosPublicados?.() || []); refrescar('Lista publicada'); }
   });
   return d;

@@ -25,7 +25,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('gsw-yourzone-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
@@ -33,8 +33,11 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // Datos del calendario: primero red (para tener siempre la última versión), si no hay conexión, caché
   if (url.pathname.includes('/data/')) {
-    e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); return r; })
-      .catch(() => caches.match(e.request, { ignoreSearch: true })));
+    // Solo se guardan respuestas correctas; si el servidor falla, se usa lo guardado
+    e.respondWith(fetch(e.request).then((r) => {
+      if (!r.ok) return caches.match(e.request, { ignoreSearch: true }).then((g) => g || r);
+      const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); return r;
+    }).catch(() => caches.match(e.request, { ignoreSearch: true })));
     return;
   }
   // Resto: caché primero, actualizando en segundo plano

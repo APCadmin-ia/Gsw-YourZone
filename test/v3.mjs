@@ -123,6 +123,9 @@ t('reconoce las categorías de las tablas', cats.every((c) => N.categoriaApp(c, 
 
 // ---------- Revisión de Codex ----------
 t('festivos con formato malo: no válido', D.validar({ ...cal, festivos: {} }, 2027).length > 0);
+t('horarios incompletos o con código: no válido', D.validar({ ...cal, horarios: {} }, 2027).length > 0 && D.validar({ ...cal, horarios: { M: ['<b>', '1'], T: ['14:00', '22:00'], N: ['22:00', '06:00'] } }, 2027).length > 0);
+t('días libres con texto: no válido', D.validar({ ...cal, dias_libres: { A: '<img>' } }, 2027).length > 0);
+t('el calendario publicado sigue siendo válido', D.validar(cal, 2027).length === 0);
 A.guardar({ calendarios: { 2027: { datos: cal, base: 'otra-huella' } }, economico: null, contactos: null });
 delete D.publicados[2027]; D.aplicar();
 t('si no se descarga el publicado, el cambio local no se borra', !!A.cambios().calendarios[2027]);
