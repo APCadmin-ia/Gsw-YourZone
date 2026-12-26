@@ -911,3 +911,15 @@ label.subir:focus-within { outline: .18rem solid var(--acento); outline-offset: 
 .nom-caja > summary:focus-visible, .nom-det > summary:focus-visible, .nom-avisos > summary:focus-visible, .nom-avanzado > summary:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: .6rem; }
 @media (prefers-reduced-motion: reduce) { .nom-caja .flecha, .nom-det .flecha, .nom-avisos .flecha { transition: none; } .nom-caja-cuerpo { animation: none; } }
 .nom-caja > summary:focus-visible { outline-offset: -3px; border-radius: 1rem; }
+
+/* ---------- v2.8 Subir una nómina ---------- */
+.nom-leido { margin: .2rem 0 1rem; font-weight: 700; line-height: 1.5; }
+.nom-comp { display: flex; align-items: flex-start; gap: .7rem; padding: .7rem 0; border-bottom: 1px solid var(--borde); }
+.nom-comp:last-child { border-bottom: 0; }
+.nom-comp .fila-texto { flex: 1; min-width: 0; }
+.nom-comp small { display: block; color: var(--texto-2); font-size: .85rem; line-height: 1.4; margin-top: .2rem; }
+.nom-sem { flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: .95rem; margin-top: .05rem; }
+.nom-sem.verde { background: #1b7f46; }
+.nom-sem.amarillo { background: #a85d00; }
+.nom-sem.rojo { background: #c0392b; }
+.form-hoja .boton + .boton { margin-top: .6rem; }
