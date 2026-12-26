@@ -143,5 +143,8 @@ D.publicados[2027] = cal; A.guardar({ calendarios: {}, economico: null, contacto
   t('las tablas publicadas siguen siendo válidas', X.validarDatos(datos).length === 0, X.validarDatos(datos)[0]);
 }
 
+t('las tablas importadas quedan ordenadas', X.ordenar({ tablas: [{ desde: '2028-01' }, { desde: '2026-01' }] }).tablas[0].desde === '2026-01');
+t('el agente respeta mi Seguridad Social', /8 %/.test(AG.nomina('¿cuánto me quitan de seguridad social?', ctx({ usuario: X.limpiarUsuario({ ...u, ss: [{ desde: '2026-01', pct: 8 }] }) })).texto));
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

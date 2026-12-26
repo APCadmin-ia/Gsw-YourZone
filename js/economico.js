@@ -19,14 +19,16 @@ export async function cargarEconomico(cargador = () => fetch('data/economico.jso
   const d = await cargador();
   const errores = validarDatos(d);
   if (errores.length) throw new Error('Datos económicos incorrectos: ' + errores[0]);
-  DATOS = d;
-  return d;
+  DATOS = ordenar(d);
+  return DATOS;
 }
 export const datosEconomicos = () => DATOS;
+/** Las tablas siempre de la más antigua a la más nueva (la app da por hecho que la última es la vigente) */
+export const ordenar = (d) => ({ ...d, tablas: [...d.tablas].sort((a, b) => a.desde.localeCompare(b.desde)) });
 /** Usa otros datos (los que carga el administrador). Devuelve la lista de errores; si hay alguno, no se cambian. */
 export function ponerDatos(d) {
   const errores = validarDatos(d);
-  if (!errores.length) DATOS = d;
+  if (!errores.length) DATOS = ordenar(d);
   return errores;
 }
 

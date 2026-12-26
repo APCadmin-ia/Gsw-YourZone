@@ -139,6 +139,7 @@ function secCalendario(c) {
 function usarEconomico(datos) {
   const errores = X.validarDatos(datos);
   if (errores.length) { toast(`No es válido: ${errores[0]}`); return false; }
+  datos = X.ordenar(datos);
   const n = A.cambios();
   n.economico = { datos, base: n.economico?.base || A.huella(opciones.economicoPublicado?.()) };
   A.guardar(n);

@@ -664,11 +664,11 @@ function panelNominas() {
   const pedirMes = (file) => {
     const hoyD = D.hoy();
     const hoja = h(`<div><h3>¿De qué mes es?</h3><div class="sub">${esc(file.name)}: no he podido leerlo como nómina, así que solo se guarda.</div>
-      <input type="month" class="campo" id="nom-mes" value="${hoyD.getFullYear()}-${String(hoyD.getMonth() + 1).padStart(2, '0')}">
+      <input type="month" class="campo" id="doc-nom-mes" value="${hoyD.getFullYear()}-${String(hoyD.getMonth() + 1).padStart(2, '0')}">
       <button class="boton" id="nom-ok" style="margin-top:1rem">Guardar en este móvil</button></div>`);
     abrirHoja(hoja);
     $('#nom-ok').onclick = async () => {
-      const mes = $('#nom-mes').value; if (!mes) return;
+      const mes = $('#doc-nom-mes').value; if (!mes) return;
       try { await guardar(file, mes); cerrarHoja(); vibrar(); toast('Nómina guardada'); } catch (err) { console.error(err); toast('No se ha podido guardar'); }
     };
   };

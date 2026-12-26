@@ -103,7 +103,9 @@ export function nomina(q, ctx) {
     const t = [];
     if (irpf) t.push(`IRPF: ${num(irpf.pct)} %${irpf.origen === 'nomina' ? ' (leído de tu nómina)' : ''}.`);
     else t.push('No tengo tu IRPF: sube tu nómina o ponlo en Mi nómina > Neto. Lo fija la empresa según tu situación y puede cambiar de un mes a otro.');
-    if (ss !== null) t.push(`Seguridad Social del trabajador: ${num(Math.round(ss * 100) / 100)} % sobre la base de cotización.`);
+    const mia = X.vigente(u.ss, ym); // el porcentaje puesto a mano manda, como en Mi nómina
+    if (mia) t.push(`Seguridad Social: ${num(mia.pct)} % (el porcentaje que has puesto tú) sobre la base de cotización.`);
+    else if (ss !== null) t.push(`Seguridad Social del trabajador: ${num(Math.round(ss * 100) / 100)} % sobre la base de cotización.`);
     return { texto: t.join(' ') };
   }
 
