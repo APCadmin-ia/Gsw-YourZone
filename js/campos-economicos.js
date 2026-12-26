@@ -95,7 +95,7 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
       poner('esc', p.escalon); poner('cat', p.categoria); poner('ant', p.antiguedad); poner('tpp', p.tpp);
       escAuto = false; catAuto = false;
       const inicio = datos.tablas[0].desde;
-      if (mostrarDesde) poner('desde', sinDatos && a.ym >= inicio ? inicio : a.ym);
+      if (mostrarDesde) poner('desde', sinDatos ? inicio : a.ym); // sin datos previos valen desde que empiezan las tablas, aunque la nómina sea anterior
       irpfLeido = p.irpfPct !== null ? { desde: a.ym, pct: p.irpfPct, origen: 'nomina' } : null;
       q('leida').textContent = `Rellenado con tu nómina de ${X.nombreMes(a.ym)}${irpfLeido ? ` (IRPF ${num(irpfLeido.pct)} %)` : ''}. Revísalo y guarda.`;
     } catch { toast('No he podido abrir ese archivo. Tiene que ser el PDF de tu nómina.'); }
