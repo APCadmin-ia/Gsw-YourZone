@@ -59,7 +59,7 @@ export function validarDatos(d) {
     for (const x of t.escalones || []) for (const c of ['escalon', 'salario_base_dia', 'salario_hora', 'nocturno_hora', 'mes_y_pagas', 'plus_sdf_hora', 'calculo_horas_extra_mes']) if (!pos(x?.[c])) e.push(`tabla ${t.id}: escalón ${x?.escalon} sin ${c}`);
     if (!Array.isArray(t.quinquenios) || !t.quinquenios.length) e.push(`tabla ${t.id}: sin quinquenios`);
     for (const x of t.quinquenios || []) if (typeof x?.categoria !== 'string' || !x.categoria || !pos(x.fijo_mes) || !opc(x.valor_hora)) e.push(`tabla ${t.id}: quinquenio ${x?.categoria} incompleto`);
-    if (!Array.isArray(t.tpp) || !t.tpp.length) e.push(`tabla ${t.id}: sin puntos TPP`);
+    if (!Array.isArray(t.tpp) || ![1, 1.5, 2, 2.5, 3].every((n) => t.tpp.some((x) => x?.puntos === n))) e.push(`tabla ${t.id}: faltan puntos TPP (1, 1,5, 2, 2,5 y 3)`);
     for (const x of Array.isArray(t.tpp) ? t.tpp : []) if (!pos(x?.puntos) || !pos(x?.euros_hora)) e.push(`tabla ${t.id}: TPP incompleto`);
     if (!['contingencias', 'desempleo', 'formacion'].every((k) => num(t.ss_trabajador?.[k]) && t.ss_trabajador[k] >= 0 && t.ss_trabajador[k] < 30)) e.push(`tabla ${t.id}: Seguridad Social no válida`);
   });
@@ -204,6 +204,7 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   const tpp = (b.t.tpp || []).find((x) => x.puntos === b.p.tpp);
   const diasTpp = uso.diasTpp ?? (uso.trabajados || 0); // con vacaciones incluidas: en ellas se mantienen los complementos del puesto (art. 26)
   if (b.p.tpp > 0 && tpp && diasTpp > 0) add('tpp', 'Plus tóxico, penoso y peligroso', diasTpp * horas * tpp.euros_hora, `${f(diasTpp)} ${diasTpp === 1 ? 'día' : 'días'}${uso.diasTpp > uso.trabajados ? ' (vacaciones incluidas, art. 26)' : ''} × ${horas} h × ${euros(tpp.euros_hora)} la hora (${f(tpp.puntos)} ${tpp.puntos === 1 ? 'punto' : 'puntos'}, art. 19).`, true);
+  if (b.p.tpp > 0 && !tpp && diasTpp > 0) { res.incompleto = 'el plus tóxico'; res.avisos.push(`La tabla no tiene precio para ${f(b.p.tpp)} puntos TPP: no está sumado.`); }
   if (uso.horasExtra > 0) {
     const base = b.esc.calculo_horas_extra_mes + (b.cat ? b.nq * b.cat.fijo_mes : 0);
     const valor = base * R.pagas_al_año / R.horas_año * (1 + R.recargo_hora_extra);

@@ -116,6 +116,7 @@ export function nomina(q, ctx) {
   if (!u.params.length) return { texto: SIN_DATOS };
   if (!anios.includes(+ym.slice(0, 4))) return { texto: `Solo puedo calcular los meses con calendario cargado (${anios.join(', ')}).` };
   const r = calcular(ym);
+  if (r.faltan === 'calendario') return { texto: 'No se ha podido cargar el calendario de ese año. Conéctate y vuelve a abrir la app.' };
   if (r.faltan) return { texto: r.faltan === 'tabla' ? `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` : `Para ${X.nombreMes(ym)} no tengo tus datos. Revisa Ajustes > Mis datos de nómina.` };
   if (has(s, / paga /)) {
     const paga = r.lineas.find((x) => x.id === 'paga');

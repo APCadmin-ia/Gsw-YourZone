@@ -55,6 +55,8 @@ function salidasEfectivas(relevo, a, m) {
 
 /** Calcula un mes con el contexto que necesita: la cotización del mes anterior (base de las bajas) y las ausencias del período de la paga */
 export function calcularConContexto(p, ym, u, datos) {
+  // Sin el calendario de ese año no se calcula: saldría un mes sin noches, festivos ni jornadas
+  if (p.tipo !== 'eventual' && !D.hayCalendario(+ym.slice(0, 4))) return { ym, faltan: 'calendario', lineas: [], avisos: [], bruto: 0, irpf: null, ss: null, neto: null };
   const uso = usoDelMes(p, ym), opciones = {};
   const lista = mesesLista(), k = lista.indexOf(ym);
   if (uso.it && uso.it.d13 + uso.it.d415 > 0 && k > 0) {
@@ -142,6 +144,7 @@ function cajaPlegable(clave, id, titulo, resumenHtml, cuerpoHtml) {
 /** Devuelve los dos cuadros (bruto y neto) y los avisos, ya montados */
 function tarjetaResultado(r, u, datos) {
   const nombre = X.nombreMes(r.ym);
+  if (r.faltan === 'calendario') return h('<div class="tarjeta"><p class="ayuda">No se ha podido cargar el calendario de ese año. Conéctate y vuelve a abrir la app.</p></div>');
   if (r.faltan === 'tabla') return h(`<div class="tarjeta"><p class="ayuda">Todavía no tengo las tablas de sueldos de ${esc(nombre)}.</p></div>`);
   if (r.faltan === 'datos') return h(`<div class="tarjeta" data-id="nom-total"><p class="ayuda">Para ${esc(nombre)} no tengo tus datos: los que has guardado empiezan en un mes posterior. Añade tus datos «desde» un mes anterior.</p><button class="boton secundario" data-a="datos">Cambiar mis datos</button></div>`);
   const frag = document.createDocumentFragment();
@@ -165,9 +168,9 @@ function tarjetaResultado(r, u, datos) {
       <label class="nom-ss-lab"><span class="nom-sub">Déjalo vacío para que se calcule solo.</span>
       <input class="campo" id="nom-ss" inputmode="decimal" placeholder="Automático" aria-label="Porcentaje de Seguridad Social" value="${ssU ? pctTxt(ssU.pct) : ''}"></label></details>`;
   const cierre = r.neto !== null
-    ? `<div class="nom-total nom-neto"><span>Neto aproximado</span><b>${eur(r.neto)}</b></div><p class="nom-sub">Orientativo: tu nómina real puede variar.</p>`
+    ? `<div class="nom-total nom-neto"><span>${r.incompleto ? `Neto parcial (sin ${esc(r.incompleto)})` : 'Neto aproximado'}</span><b>${eur(r.neto)}</b></div><p class="nom-sub">Orientativo: tu nómina real puede variar.</p>`
     : '<p class="nom-sub">Escribe el IRPF que te retienen para ver tu neto aproximado.</p>';
-  const neto = cajaPlegable('neto', 'nom-irpf', 'Neto',
+  const neto = cajaPlegable('neto', 'nom-irpf', r.incompleto && r.neto !== null ? 'Neto parcial' : 'Neto',
     r.neto !== null ? `<b class="nom-caja-total">${eur(r.neto)}</b>` : '<span class="nom-caja-total vacio">Pon tu IRPF</span>',
     `${filaIrpf}${filaSS}${ajusteSS}${cierre}`);
   frag.append(neto);
@@ -210,7 +213,7 @@ function tarjetaSubir(sinDatos = false) {
 /** Añade a la comprobación las noches y festivos que dice tu calendario (solo si hay calendario de ese año) */
 function compararConCalendario(a, c) {
   const p = perfil();
-  if (!p || p.tipo !== 'relevos' || !a.ym || !D.ANIOS.includes(+a.ym.slice(0, 4))) return;
+  if (!p || p.tipo !== 'relevos' || !a.ym || !D.hayCalendario(+a.ym.slice(0, 4))) return;
   const uso = usoDelMes(p, a.ym), horas = X.datosEconomicos().reglas.horas_jornada;
   const fila = (id, concepto, trio, segun, palabra) => {
     const pagadas = (trio?.unidades || 0) / horas;

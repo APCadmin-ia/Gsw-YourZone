@@ -156,5 +156,13 @@ t('el agente respeta mi Seguridad Social', /8 %/.test(AG.nomina('¿cuánto me qu
   t('un mes 13 en el PDF no se acepta', N.analizarTexto('Período de liquidación: 01.13.26 a 31.13.26\nSubgrupo Prof:ESC. 18 25').ym === null);
 }
 
+{
+  const P = await import('../js/personal.js');
+  t('un HTML no pasa como nómina', (await P.tipoSeguro(new Blob(['<html><script>1</script>']))) === null && (await P.tipoSeguro(new Blob(['%PDF-1.4']))) === 'application/pdf');
+  t('festivo de otro año: no válido', D.validar({ ...cal, festivos: [{ fecha: '2028-01-01', tipo: 'nacional' }] }, 2027).length > 0 && D.validar({ ...cal, festivos: [{ fecha: '2027-02-30', tipo: 'nacional' }] }, 2027).length > 0);
+  const poco = JSON.parse(JSON.stringify(datos)); poco.tablas[0].tpp = poco.tablas[0].tpp.slice(0, 2);
+  t('tabla sin todos los puntos TPP: no válida', X.validarDatos(poco).length > 0);
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

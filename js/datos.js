@@ -19,7 +19,7 @@ export function validar(c, anio) {
   const errores = [];
   if (!c || typeof c !== 'object') return ['el archivo está vacío'];
   if (c.formato !== 'calendario-relevos') errores.push('formato desconocido');
-  if (c.festivos !== undefined && !(Array.isArray(c.festivos) && c.festivos.every((f) => f && /^\d{4}-\d{2}-\d{2}$/.test(f.fecha) && typeof f.tipo === 'string'))) errores.push('la lista de festivos no es válida');
+  if (c.festivos !== undefined && !(Array.isArray(c.festivos) && c.festivos.every((f) => f && /^\d{4}-\d{2}-\d{2}$/.test(f.fecha) && typeof f.tipo === 'string' && f.fecha.startsWith(`${anio}-`) && iso(deIso(f.fecha)) === f.fecha))) errores.push('la lista de festivos no es válida (cada fecha tiene que existir y ser de ese año)');
   const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
   if (c.dias_libres !== undefined && !(c.dias_libres && typeof c.dias_libres === 'object' && Object.values(c.dias_libres).every((n) => typeof n === 'number' && n >= 0 && n <= 60))) errores.push('los días libres no son válidos');
   if (c.horarios !== undefined && !['M', 'T', 'N'].every((t) => Array.isArray(c.horarios?.[t]) && c.horarios[t].length === 2 && c.horarios[t].every((x) => typeof x === 'string' && HORA.test(x)))) errores.push('los horarios no son válidos (hacen falta M, T y N con horas HH:MM)');
@@ -89,6 +89,7 @@ export const sumarDias = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.get
 export const mismoDia = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 export function hayDatos(d) { return !!cal[d.getFullYear()]; }
+export const hayCalendario = (anio) => !!cal[anio];
 export function rango() {
   const a = Math.min(...ANIOS), b = Math.max(...ANIOS);
   return { desde: new Date(a, 0, 1), hasta: new Date(b, 11, 31) };

@@ -243,6 +243,7 @@ function secDocumentos() {
   };
   alElegir(d, 'input[type=file]', async (file) => {
     if (!(file.type === 'application/pdf' || /^image\/(png|jpe?g|webp)$/.test(file.type))) throw new Error('Tiene que ser un PDF o una imagen.');
+    if (!(await P.tipoSeguro(file))) throw new Error('El contenido no es un PDF ni una imagen.');
     if (file.size > MAX_DOC) throw new Error('Máximo 8 MB por documento.');
     const titulo = $('#ad-doc-titulo', d).value.trim() || file.name.replace(/\.\w+$/, '');
     await P.guardarDocumento({ id: 'doc' + Date.now(), titulo: titulo.slice(0, 80), nombre: file.name, tipo: file.type, tam: file.size, archivo: file });

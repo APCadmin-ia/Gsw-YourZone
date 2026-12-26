@@ -114,8 +114,12 @@ function db() {
     r.onupgradeneeded = () => {
       for (const s of ['nominas', 'documentos']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'id' });
     };
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => ko(r.error);
+    r.onsuccess = () => {
+      r.result.onversionchange = () => { r.result.close(); dbP = null; }; // otra pestaña con una versión nueva: se le deja paso
+      ok(r.result);
+    };
+    r.onerror = () => { dbP = null; ko(r.error); };
+    r.onblocked = () => { dbP = null; ko(new Error('Cierra las otras ventanas de la app y vuelve a intentarlo')); };
   });
   return dbP;
 }
@@ -131,6 +135,18 @@ async function tx(modo, fn, almacen = 'nominas') {
 export const listarNominas = async () => ((await tx('readonly', (s) => s.getAll())) || []).sort((a, b) => b.mes.localeCompare(a.mes) || b.creada - a.creada);
 export const guardarNomina = (n) => tx('readwrite', (s) => s.put(n));
 export const borrarNomina = (id) => tx('readwrite', (s) => s.delete(id));
+
+/** Tipo real de un archivo mirando su contenido: solo PDF o foto. null si es otra cosa (p. ej. una página web) */
+export async function tipoSeguro(blob) {
+  const b = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  const t = String.fromCharCode(...b);
+  if (t.startsWith('%PDF-')) return 'application/pdf';
+  if (b[0] === 0x89 && t.slice(1, 4) === 'PNG') return 'image/png';
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (t.startsWith('RIFF') && t.slice(8, 12) === 'WEBP') return 'image/webp';
+  if (t.slice(4, 8) === 'ftyp' && /^(heic|heix|mif1|heif|avif)/.test(t.slice(8, 12))) return 'image/heic';
+  return null;
+}
 
 // Documentos añadidos por el administrador (en este móvil hasta que se publiquen)
 export const listarDocumentos = async () => (await tx('readonly', (s) => s.getAll(), 'documentos')) || [];

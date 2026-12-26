@@ -568,7 +568,10 @@ function panelDocumentosNuevos() {
     let locales = [];
     try { locales = await P.listarDocumentos(); } catch (e) { console.warn(e); }
     for (const d of DOCS_PUBLICADOS) cuerpo.append(fila(d.titulo, 'Documento de la empresa', d.archivo));
-    for (const d of locales) cuerpo.append(fila(d.titulo, 'Solo en este móvil (sin publicar)', URL.createObjectURL(d.archivo), d.nombre));
+    for (const d of locales) {
+      const tipo = await P.tipoSeguro(d.archivo);
+      if (tipo) cuerpo.append(fila(d.titulo, 'Solo en este móvil (sin publicar)', URL.createObjectURL(new Blob([d.archivo], { type: tipo })), d.nombre));
+    }
     const n = DOCS_PUBLICADOS.length + locales.length;
     $('small', det).textContent = `${n} ${n === 1 ? 'documento' : 'documentos'}`;
     det.hidden = !n;
@@ -633,7 +636,10 @@ function panelNominas() {
           } catch { toast('No he podido abrir ese archivo.'); }
           return;
         }
-        const url = URL.createObjectURL(n.archivo);
+        // También los guardados antes: solo se abre si de verdad es un PDF o una foto
+        const tipo = await P.tipoSeguro(n.archivo);
+        if (!tipo && b.dataset.a === 'ver') { toast('Este archivo no es un PDF ni una foto: no se abre'); return; }
+        const url = URL.createObjectURL(new Blob([n.archivo], { type: tipo || 'application/octet-stream' }));
         if (b.dataset.a === 'ver') {
           if (n.tipo.startsWith('image')) abrirVisor({ titulo: `Nómina ${D.MESES[m - 1]} ${a}`, imagen: url });
           else window.open(url, '_blank');
@@ -649,6 +655,7 @@ function panelNominas() {
     }
   };
   const guardar = async (file, mes) => {
+    const tipo = await P.tipoSeguro(file);
     const bytes = async (b) => new Uint8Array(await b.arrayBuffer());
     let ya = false;
     for (const n of await P.listarNominas()) {
@@ -656,7 +663,7 @@ function panelNominas() {
       const [x, y] = [await bytes(n.archivo), await bytes(file)];
       if (x.length === y.length && x.every((v, i) => v === y[i])) { ya = true; break; }
     }
-    if (!ya) await P.guardarNomina({ id: 'nom' + Date.now(), mes, nombre: file.name, tipo: file.type || 'application/pdf', tam: file.size, creada: Date.now(), archivo: file });
+    if (!ya) await P.guardarNomina({ id: 'nom' + Date.now(), mes, nombre: file.name, tipo, tam: file.size, creada: Date.now(), archivo: file });
     navigator.storage?.persist?.();
     await pintar();
     return ya;
@@ -675,6 +682,7 @@ function panelNominas() {
   $('input[type=file]', det).onchange = async (e) => {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
+    if (!(await P.tipoSeguro(file))) { toast('Solo se pueden guardar el PDF o una foto de la nómina'); return; }
     let leida = null;
     if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
       toast('Leyendo la nómina…');
