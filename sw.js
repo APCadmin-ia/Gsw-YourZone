@@ -1,12 +1,12 @@
 // Service worker: funciona sin conexión y se actualiza solo.
 // IMPORTANTE: subir VERSION en cada publicación para que los móviles descarguen la nueva versión.
-const VERSION = 'v2.7.0';
+const VERSION = 'v2.8.0';
 const CACHE = 'gsw-yourzone-' + VERSION;
 const ARCHIVOS = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/app.js', 'js/datos.js', 'js/agente.js', 'js/usuario.js', 'js/config.js', 'js/personal.js', 'js/tema.js',
   'js/ui.js', 'js/zonas.js', 'js/oficina.js', 'js/eventual.js', 'js/vista-oficina.js', 'js/vista-eventual.js', 'js/vista-bajas.js', 'js/bajas.js', 'js/convenio.js',
-  'js/copia.js', 'js/excel.js', 'js/recorrido.js', 'js/ayuda.js', 'js/agente-personal.js', 'js/economico.js', 'js/vista-nomina.js', 'js/puestos.js', 'js/campos-economicos.js',
+  'js/copia.js', 'js/excel.js', 'js/recorrido.js', 'js/ayuda.js', 'js/agente-personal.js', 'js/economico.js', 'js/nomina-pdf.js', 'js/vista-nomina.js', 'js/puestos.js', 'js/campos-economicos.js',
   'data/calendario_2027.json', 'data/convenio.json', 'data/economico.json', 'data/puestos.json',
   'img/logo_azul.png', 'img/logo_blanco.png',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',

@@ -6,6 +6,7 @@ import * as B from './bajas.js';
 import * as O from './oficina.js';
 import * as E from './eventual.js';
 import * as X from './economico.js';
+import * as NP from './nomina-pdf.js';
 import { perfil } from './usuario.js';
 import * as PU from './puestos.js';
 import { camposEconomicos } from './campos-economicos.js';
@@ -97,10 +98,12 @@ export function pintarNomina() {
     panel.append(h(`<div class="tarjeta" data-id="nom-datos"><h2>Faltan tus datos de nómina</h2>
       <p class="ayuda">Se piden una sola vez al registrarte. Complétalos para ver tu desglose; después los cambias en Ajustes.</p>
       <button class="boton" data-a="datos">Completar mis datos</button></div>`));
+    panel.append(tarjetaSubir());
   } else {
     const r = calcularConContexto(p, mesSel, u, datos);
     panel.append(tarjetaResultado(r, u, datos));
     panel.append(tarjetaResumen(u));
+    panel.append(tarjetaSubir());
   }
   panel.onclick = (e) => { if (e.target.closest('[data-a="datos"]')) { vibrar(); hojaDatos(); } };
 }
@@ -176,6 +179,68 @@ function tarjetaResultado(r, u, datos) {
   neto.querySelector('#nom-irpf').onchange = (e) => guardar('irpf', e.target);
   neto.querySelector('#nom-ss').onchange = (e) => guardar('ss', e.target);
   return frag;
+}
+
+// ---------------------------------------------------------------- Subir una nómina en PDF
+
+/** Tarjeta para subir una nómina: se lee en el móvil, no se envía ni se guarda */
+function tarjetaSubir() {
+  const c = h(`<div class="tarjeta" data-id="nom-subir"><div class="fila"><span class="fila-texto"><b>Comprobar mi nómina</b><small>Sube el PDF: se lee en tu móvil, no se envía ni se guarda.</small></span>
+    <label class="boton secundario pequeno subir">${ICO.subir} Subir PDF<input type="file" class="solo-lectores" accept="application/pdf,.pdf" aria-label="Subir una nómina en PDF"></label></div></div>`);
+  const entrada = c.querySelector('input');
+  entrada.onchange = async () => {
+    const archivo = entrada.files && entrada.files[0];
+    entrada.value = '';
+    if (!archivo) return;
+    toast('Leyendo la nómina…');
+    try {
+      const a = NP.analizarTexto(await NP.textoDePDF(archivo));
+      if (!a.ym || (!a.escalon && !a.sueldo)) { toast('No he podido leer esta nómina. Prueba con el PDF original, no con una foto.'); return; }
+      hojaNomina(a, NP.comprobar(a, X.datosEconomicos()));
+    } catch { toast('No he podido abrir ese archivo. Tiene que ser el PDF de tu nómina.'); }
+  };
+  return c;
+}
+
+const ESTADOS = { verde: ['✓', 'Correcto'], amarillo: ['!', 'Revisa'], rojo: ['✕', 'No coincide'] };
+const valorFila = (f) => (f.porcentaje ? `${pctTxt(f.nomina)} %` : eur(f.nomina));
+
+/** Hoja con lo que se ha leído, la comprobación y el botón para usar los datos */
+function hojaNomina(a, c) {
+  const datos = X.datosEconomicos(), p = c.propuesta, nombre = X.nombreMes(a.ym);
+  const leido = [
+    p.escalon ? `Escalón ${p.escalon}` : null,
+    p.categoria ? p.categoria : (a.categoria ? `${a.categoria} (no la reconozco en las tablas)` : null),
+    p.antiguedad ? `${c.nq !== undefined ? `${c.nq} ${c.nq === 1 ? 'quinquenio' : 'quinquenios'}` : 'Antigüedad leída'}` : null,
+    p.tpp ? `TPP ${pctTxt(p.tpp)}` : null,
+    p.irpfPct !== null ? `IRPF ${pctTxt(p.irpfPct)} %` : null,
+  ].filter(Boolean);
+  const filas = c.filas.map((f) => `<div class="nom-comp"><span class="nom-sem ${f.estado}" aria-hidden="true">${ESTADOS[f.estado][0]}</span>
+      <span class="fila-texto"><b>${esc(f.concepto)} · ${ESTADOS[f.estado][1]}</b><small>${esc(f.texto)}</small></span><span class="nom-imp">${valorFila(f)}</span></div>`).join('');
+  const v = h(`<div class="form-hoja"><h3>Tu nómina de ${esc(nombre)}</h3>
+    <div class="sub">Esto es lo que he leído. Todavía no se ha guardado nada.</div>
+    <p class="nom-leido">${leido.length ? esc(leido.join(' · ')) : 'No he encontrado tus datos.'}</p>
+    ${c.tablaOk ? `<div class="nom-comps">${filas || '<p class="ayuda">No he encontrado importes que comprobar.</p>'}</div>` : `<p class="ayuda">Todavía no tengo las tablas de sueldos de ${esc(nombre.split(' ').pop())}, así que no puedo comprobar los importes. Sí puedo usar tus datos.</p>`}
+    ${c.avisos.map((x) => `<p class="ayuda">${esc(x)}</p>`).join('')}
+    <p class="ayuda">Al pulsar «Usar estos datos» se guardan solo estos números en este móvil. El PDF no se guarda.</p>
+    <button class="boton" id="n-usar">Usar estos datos</button><button class="boton secundario" id="n-cerrar">Cerrar sin guardar</button></div>`);
+  $('#n-cerrar', v).onclick = () => cerrarHoja();
+  $('#n-usar', v).onclick = () => {
+    let nuevo = X.limpiarUsuario(X.usuario());
+    if (p.escalon) {
+      const previo = X.vigente(nuevo.params, a.ym);
+      const entrada = { desde: a.ym, escalon: p.escalon, categoria: p.categoria || previo?.categoria || '', puestoId: previo?.puestoId || '', antiguedad: p.antiguedad || previo?.antiguedad || '', tpp: p.tpp ?? previo?.tpp ?? 0 };
+      const igual = previo && ['escalon', 'categoria', 'antiguedad', 'tpp'].every((k) => previo[k] === entrada[k]);
+      if (!igual) {
+        const inicio = datos?.tablas?.[0]?.desde;
+        if (!nuevo.params.length && inicio && a.ym >= inicio) entrada.desde = inicio; // sin datos previos: valen desde que empiezan las tablas
+        nuevo = X.ponerDato(nuevo, 'params', entrada);
+      }
+    }
+    if (p.irpfPct !== null) nuevo = X.ponerDato(nuevo, 'irpf', { desde: a.ym, pct: p.irpfPct });
+    X.guardarUsuario(nuevo); cerrarHoja(); vibrar(); toast('Datos guardados'); refrescarTodo(true);
+  };
+  abrirHoja(v);
 }
 
 /** Frase corta con los datos que se están usando */
