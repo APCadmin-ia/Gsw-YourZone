@@ -50,8 +50,8 @@ export const RECORRIDOS = {
   nomina: [
     { sel: '', t: 'Mi nómina', x: 'Aquí ves lo que te correspondería cobrar cada mes, concepto a concepto, y por qué.' },
     { sel: D('nom-mes'), t: 'Elige el mes', x: 'Cambia de mes para ver su desglose. Los meses que aún no han llegado son una previsión.' },
-    { sel: D('nom-total'), t: 'El desglose', x: 'Cada línea dice cuánto es y cómo se ha calculado. Las que ponen «estimación» aún no están confirmadas con una nómina real.' },
-    { sel: D('nom-irpf'), t: 'Neto (opcional)', x: 'Si escribes el IRPF que te retienen (y la Seguridad Social), verás una cifra aproximada de lo que te queda.' },
+    { sel: D('nom-total'), t: 'El desglose', x: 'Toca el cuadro para ver el desglose. En cada línea, la flechita junto al título explica cómo se ha calculado. Las que ponen «estimación» son previsión.' },
+    { sel: D('nom-irpf'), t: 'Neto', x: 'Abre el cuadro y escribe el IRPF que te retienen: verás lo que te queda. La Seguridad Social se calcula sola.' },
     { sel: D('nom-datos'), t: 'Mis datos', x: 'Con qué datos se ha calculado. Se piden una sola vez al registrarte; si cambian, los cambias en Ajustes.' },
   ],
   agente: [

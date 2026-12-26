@@ -105,28 +105,62 @@ export function pintarNomina() {
   panel.onclick = (e) => { if (e.target.closest('[data-a="datos"]')) { vibrar(); hojaDatos(); } };
 }
 
+/** Qué cuadros están abiertos (se recuerda al cambiar de mes; por defecto, cerrados) */
+const abierto = { bruto: false, neto: false };
+
+/** Una línea del desglose: el título lleva una flechita que muestra u oculta su explicación (cerrada por defecto) */
+function lineaDesglose(titulo, importeTxt, texto, estimado) {
+  const est = estimado ? '<span class="nom-est">estimación</span>' : '';
+  const imp = `<span class="nom-imp">${importeTxt}</span>`;
+  if (!texto) return `<div class="nom-linea"><div class="nom-linea-cab"><b>${esc(titulo)}</b>${est}${imp}</div></div>`;
+  return `<details class="nom-linea nom-det"><summary><span class="nom-tit-grupo"><b>${esc(titulo)}</b>${ICO.flecha}</span>${est}${imp}</summary><p class="nom-sub">${esc(texto)}</p></details>`;
+}
+
+function cajaPlegable(clave, id, titulo, resumenHtml, cuerpoHtml) {
+  const c = h(`<details class="tarjeta nom-caja" data-id="${id}" ${abierto[clave] ? 'open' : ''}>
+    <summary><span class="nom-caja-tit">${esc(titulo)}</span>${resumenHtml}${ICO.flecha}</summary>
+    <div class="nom-caja-cuerpo">${cuerpoHtml}</div></details>`);
+  c.addEventListener('toggle', () => { abierto[clave] = c.open; });
+  return c;
+}
+
+/** Devuelve los dos cuadros (bruto y neto) y los avisos, ya montados */
 function tarjetaResultado(r, u, datos) {
   const nombre = X.nombreMes(r.ym);
   if (r.faltan === 'tabla') return h(`<div class="tarjeta"><p class="ayuda">Todavía no tengo las tablas de sueldos de ${esc(nombre)}.</p></div>`);
   if (r.faltan === 'datos') return h(`<div class="tarjeta" data-id="nom-total"><p class="ayuda">Para ${esc(nombre)} no tengo tus datos: los que has guardado empiezan en un mes posterior. Añade tus datos «desde» un mes anterior.</p><button class="boton secundario" data-a="datos">Cambiar mis datos</button></div>`);
-  const filas = r.lineas.map((x) => `<div class="nom-linea"><div class="nom-linea-cab"><b>${esc(x.concepto)}</b>${x.estimado ? '<span class="nom-est">estimación</span>' : ''}<span class="nom-imp">${x.importe === null ? '—' : eur(x.importe)}</span></div><small>${esc(x.texto)}</small></div>`).join('');
-  const lineaSS = r.ss !== null ? `<div class="nom-linea nom-desc"><div class="nom-linea-cab"><b>Seguridad Social (${pctTxt(r.pctSs)} %)${r.ssAuto ? '' : ' · la has puesto tú'}</b>${r.ssAuto ? '<span class="nom-est">estimación</span>' : ''}<span class="nom-imp">− ${eur(r.ss)}</span></div></div>` : '';
-  const net = r.neto !== null
-    ? `<div class="nom-linea nom-desc"><div class="nom-linea-cab"><b>IRPF (${pctTxt(r.pctIrpf)} %)</b><span class="nom-imp">− ${eur(r.irpf)}</span></div></div>
-       ${lineaSS}
-       <div class="nom-total nom-neto"><span>Neto aproximado</span><b>${eur(r.neto)}</b></div>
-       <small class="nom-nota">Neto orientativo con el IRPF que has escrito. Tu nómina real puede variar.</small>` : lineaSS;
-  const card = h(`<div class="tarjeta" data-id="nom-total"><h2>${esc(nombre.replace(/^./, (c) => c.toUpperCase()))}</h2>
-    ${filas}
-    <div class="nom-total"><span>Total bruto</span><b>${eur(r.bruto)}</b></div>
-    ${net}
-    ${r.avisos.map((a) => `<p class="ayuda nom-aviso">${esc(a)}</p>`).join('')}
-    <div class="nom-impuestos" data-id="nom-irpf"><span class="etiqueta-mini">Para ver el neto (opcional): lo que te retienen, desde ${esc(nombre)}</span>
-      <div class="dos-campos"><label><span class="etiqueta-mini">IRPF %</span><input class="campo" id="nom-irpf" inputmode="decimal" placeholder="Ej. 15,5" value="${X.vigente(u.irpf, r.ym) ? pctTxt(X.vigente(u.irpf, r.ym).pct) : ''}"></label>
-      <label><span class="etiqueta-mini">Seg. Social % (vacío = automático)</span><input class="campo" id="nom-ss" inputmode="decimal" placeholder="Automático" value="${X.vigente(u.ss, r.ym) ? pctTxt(X.vigente(u.ss, r.ym).pct) : ''}"></label></div></div>
-    </div>`);
-  contar($('.nom-total:not(.nom-neto) b', card), r.bruto);
-  if (r.neto !== null) contar($('.nom-neto b', card), r.neto);
+  const frag = document.createDocumentFragment();
+
+  // 1. Bruto
+  const filas = r.lineas.map((x) => lineaDesglose(x.concepto, x.importe === null ? '—' : eur(x.importe), x.texto, x.estimado)).join('');
+  const bruto = cajaPlegable('bruto', 'nom-total', 'Bruto', `<b class="nom-caja-total">${eur(r.bruto)}</b>`,
+    `${filas}<div class="nom-total"><span>Total bruto</span><b>${eur(r.bruto)}</b></div>`);
+  frag.append(bruto);
+
+  // 2. Neto: lo que se descuenta y el resultado
+  const irpfU = X.vigente(u.irpf, r.ym), ssU = X.vigente(u.ss, r.ym);
+  const filaIrpf = `<div class="nom-linea nom-irpf-fila"><label for="nom-irpf"><b>IRPF</b></label>
+      <input class="campo nom-pct" id="nom-irpf" inputmode="decimal" placeholder="Ej. 15,5" aria-label="Porcentaje de IRPF que te retienen" value="${irpfU ? pctTxt(irpfU.pct) : ''}"><span class="nom-pct-sig">%</span>
+      <span class="nom-imp">${r.irpf !== null ? '− ' + eur(r.irpf) : '—'}</span></div>`;
+  const textoSS = r.ssAuto ? 'Calculada con los porcentajes del año (contingencias, desempleo y formación) sobre la base de cotización del mes.' : 'Es el porcentaje que has puesto tú, aplicado a la base de cotización del mes.';
+  const filaSS = r.ss !== null ? lineaDesglose(`Seguridad Social (${pctTxt(r.pctSs)} %)`, '− ' + eur(r.ss), textoSS, r.ssAuto) : '';
+  const ajusteSS = `<details class="nom-avanzado"><summary>Cambiar el porcentaje de Seguridad Social</summary>
+      <label class="nom-ss-lab"><span class="nom-sub">Déjalo vacío para que se calcule solo.</span>
+      <input class="campo" id="nom-ss" inputmode="decimal" placeholder="Automático" aria-label="Porcentaje de Seguridad Social" value="${ssU ? pctTxt(ssU.pct) : ''}"></label></details>`;
+  const cierre = r.neto !== null
+    ? `<div class="nom-total nom-neto"><span>Neto aproximado</span><b>${eur(r.neto)}</b></div><p class="nom-sub">Orientativo: tu nómina real puede variar.</p>`
+    : '<p class="nom-sub">Escribe el IRPF que te retienen para ver tu neto aproximado.</p>';
+  const neto = cajaPlegable('neto', 'nom-irpf', 'Neto',
+    r.neto !== null ? `<b class="nom-caja-total">${eur(r.neto)}</b>` : '<span class="nom-caja-total vacio">Pon tu IRPF</span>',
+    `${filaIrpf}${filaSS}${ajusteSS}${cierre}`);
+  frag.append(neto);
+
+  // 3. Avisos (plegados)
+  if (r.avisos.length) frag.append(h(`<details class="nom-avisos"><summary>Avisos (${r.avisos.length})${ICO.flecha}</summary>${r.avisos.map((a) => `<p class="nom-sub">${esc(a)}</p>`).join('')}</details>`));
+
+  contar($('.nom-caja-total:not(.vacio)', bruto), r.bruto);
+  contar($('.nom-total b', bruto), r.bruto);
+  if (r.neto !== null) { contar($('.nom-caja-total', neto), r.neto); contar($('.nom-neto b', neto), r.neto); }
   const guardar = (clave, el) => {
     const t = el.value.trim();
     let nuevo = X.limpiarUsuario(X.usuario());
@@ -136,11 +170,12 @@ function tarjetaResultado(r, u, datos) {
       if (!(n >= 0 && n <= 60)) { toast('Escribe un porcentaje entre 0 y 60'); return; }
       nuevo = X.ponerDato(nuevo, clave, { desde: r.ym, pct: n });
     }
+    abierto.neto = true; // el cuadro se queda abierto para ver el efecto
     X.guardarUsuario(nuevo); pintarNomina();
   };
-  card.querySelector('#nom-irpf').onchange = (e) => guardar('irpf', e.target);
-  card.querySelector('#nom-ss').onchange = (e) => guardar('ss', e.target);
-  return card;
+  neto.querySelector('#nom-irpf').onchange = (e) => guardar('irpf', e.target);
+  neto.querySelector('#nom-ss').onchange = (e) => guardar('ss', e.target);
+  return frag;
 }
 
 /** Frase corta con los datos que se están usando */
