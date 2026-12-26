@@ -55,7 +55,7 @@ export function resumenMes(relevo, a, m, conCambios = true, bajas = []) {
     const d = new Date(a, m, i);
     const t = conCambios ? turnoReal(relevo, d) : D.turno(relevo, d);
     const f = conCambios ? factor(relevo, d) : 1;
-    if (t === 'V') vacaciones++;
+    if (t === 'V' && !(bajas.length && B.enBaja(d, bajas))) vacaciones++;
     if (!D.trabaja(t)) continue;
     if (bajas.length && B.enBaja(d, bajas)) { baja++; continue; }
     trabajados += f;

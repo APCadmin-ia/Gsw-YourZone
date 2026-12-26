@@ -169,7 +169,9 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
         `Una mensualidad${pe.antiguedad ? ' más la antigüedad' : ''}, por el tiempo trabajado de ${MESES[+pe.desde.slice(5) - 1]} a ${MESES[+pe.hasta.slice(5) - 1]}${pe.fraccion < 1 ? ` (se ha devengado el ${f(redondear(pe.fraccion * 100))} %)` : ''}.${salidasPeriodo ? ` Incluye la reducción por ${salidasPeriodo} ${salidasPeriodo === 1 ? 'salida' : 'salidas'}.` : ''}`, salidasPeriodo > 0);
       if (diasITPeriodo > 0) {
         const completa = pagaExtra(ym, u, datos, 1);
-        add('descpaga', 'Descuento de paga por bajas', -((completa.salario + completa.antiguedad) * diasITPeriodo / diasDescuento), `${diasITPeriodo} ${diasITPeriodo === 1 ? 'día' : 'días'} de baja × 1/${diasDescuento} de la paga.`, true);
+        // nunca se descuenta más de lo que la paga tiene
+        const descuento = Math.min((completa.salario + completa.antiguedad) * diasITPeriodo / diasDescuento, pe.salario + pe.antiguedad);
+        add('descpaga', 'Descuento de paga por bajas', -descuento, `${diasITPeriodo} ${diasITPeriodo === 1 ? 'día' : 'días'} de baja × 1/${diasDescuento} de la paga.`, true);
       }
     } else if (pe === null) {
       add('paga', 'Paga extra', null, 'No se puede calcular: faltan tus datos (escalón, categoría, fecha de antigüedad) de alguno de los 6 meses que cubre. Añade «desde qué mes» más atrás en Mis datos.');
@@ -196,7 +198,7 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   if (horasAus > 0) {
     const hm = R.horas_mes_ausencia ?? 157.5;
     const pS = redondear(b.salario / hm), pA = b.antiguedad > 0 ? redondear(b.antiguedad / hm) : 0;
-    add('ausencias', 'Descuento por ausencias', -(horasAus * (pS + pA)), `${f(horasAus)} h sin trabajar (${uso.bajas ? `${uso.bajas} ${uso.bajas === 1 ? 'día' : 'días'} de baja` : ''}${uso.bajas && uso.salidas ? ' y ' : ''}${uso.salidas ? `${uso.salidas} ${uso.salidas === 1 ? 'salida' : 'salidas'}` : ''}) × ${euros(pS + pA)} la hora (sueldo y antigüedad ÷ ${f(hm)} h).`);
+    add('ausencias', 'Descuento por ausencias', -Math.min(horasAus * (pS + pA), b.salario + b.antiguedad), `${f(horasAus)} h sin trabajar (${uso.bajas ? `${uso.bajas} ${uso.bajas === 1 ? 'día' : 'días'} de baja` : ''}${uso.bajas && uso.salidas ? ' y ' : ''}${uso.salidas ? `${uso.salidas} ${uso.salidas === 1 ? 'salida' : 'salidas'}` : ''}) × ${euros(pS + pA)} la hora (sueldo y antigüedad ÷ ${f(hm)} h).`);
   }
   // ---- Remuneración ordinaria y base de cotización (necesarias para la baja y la Seguridad Social) ----
   const ORD = ['salario', 'antiguedad', 'nocturno', 'festivo', 'tpp', 'extras', 'vacaciones', 'ausencias'];
@@ -212,7 +214,7 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
     if (it.d415 > 0) add('it', 'Prestación por baja', it.d415 * unit, `${it.d415} ${it.d415 === 1 ? 'día' : 'días'} (del 4.º al ${R.it_dias_empresa ?? 15}.º) × ${euros(unit)} (el ${R.it_porcentaje ?? 60} % de ${euros(brDia)} diarios${brEstimada ? ', calculado con este mes' : ', según la cotización del mes anterior'}).`, true);
     if (it.d13 > 0) add('itc', 'Complemento de la empresa por baja', it.d13 * unit, `${it.d13} ${it.d13 === 1 ? 'día' : 'días'} (del 1.º al 3.º) × ${euros(unit)} (el ${R.it_porcentaje ?? 60} % de ${euros(brDia)} diarios; art. 86).`, true);
   }
-  res.baseCot = uso.tipo === 'eventual' ? null : redondear(ordinaria + prorrata + diasPago * (brDia || 0));
+  res.baseCot = uso.tipo === 'eventual' ? null : Math.max(0, redondear(ordinaria + prorrata + diasPago * (brDia || 0)));
   if (nat > 0 && uso.tipo !== 'eventual') res.descuentoPagaFuturo = redondear((b.salario + b.antiguedad) * nat / (R.descuento_paga_dias ?? 120));
   res.bruto = redondear(res.lineas.reduce((s, x) => s + (x.importe || 0), 0));
   if (uso.tipo === 'eventual') res.baseCot = res.bruto;

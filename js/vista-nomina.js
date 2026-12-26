@@ -45,7 +45,7 @@ export function calcularConContexto(p, ym, u, datos) {
   const uso = usoDelMes(p, ym), opciones = {};
   const lista = mesesLista(), k = lista.indexOf(ym);
   if (uso.it && uso.it.d13 + uso.it.d415 > 0 && k > 0) {
-    const prev = X.calcularMes(lista[k - 1], usoDelMes(p, lista[k - 1]), u, datos);
+    const prev = calcularConContexto(p, lista[k - 1], u, datos); // con su propio contexto (si también hubo baja)
     if (prev.baseCot) opciones.baseRegDia = Math.round((prev.baseCot / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100;
   }
   const pe = p.tipo === 'eventual' ? undefined : X.pagaExtra(ym, u, datos, 1);

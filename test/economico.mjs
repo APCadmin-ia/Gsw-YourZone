@@ -183,6 +183,12 @@ t('basura no rompe', X.limpiarUsuario('hola').params.length === 0 && X.limpiarUs
   t('sin baja: ni prestación ni descuento de paga', !lin(ago, 'it') && !lin(ago, 'itc') && !lin(ago, 'descpaga'));
   const salida = X.calcularMes('2026-08', { tipo: 'relevos', trabajados: 20, noches: 0, festivos: 0, salidas: 2 }, uN, datos);
   t('2 salidas = 8 h retenidas', casi(lin(salida, 'ausencias').importe, -8 * 18.23, 0.02));
+  // Casos límite: una baja de mes completo no genera sueldo ni cotización negativos
+  const mesBaja = X.calcularMes('2027-04', { tipo: 'oficina', trabajados: 0, noches: 0, festivos: 0, bajas: 22, it: { d13: 0, d415: 0, d16: 30, naturales: 30, otros: 0 } }, uN, datos);
+  t('baja de mes completo: el descuento no pasa de la mensualidad', casi(lin(mesBaja, 'ausencias').importe, -(2809.79 + 61.13), 0.01) && mesBaja.bruto >= -0.01, mesBaja.bruto);
+  t('baja de mes completo: base y Seguridad Social no son negativas', mesBaja.baseCot >= 0 && mesBaja.ss >= 0, `${mesBaja.baseCot} ${mesBaja.ss}`);
+  const larga = X.calcularMes('2026-10', { tipo: 'relevos', trabajados: 19, noches: 0, festivos: 0 }, uN, datos, { paga: { salidas: 4, diasIT: 183 } });
+  t('bajas de más de 120 días: la paga no pasa a negativa', casi(lin(larga, 'paga').importe + lin(larga, 'descpaga').importe, 0, 0.01), `${lin(larga, 'paga').importe} ${lin(larga, 'descpaga').importe}`);
   const decSal = X.calcularMes('2026-10', { tipo: 'relevos', trabajados: 19, noches: 0, festivos: 0 }, uN, datos, { paga: { salidas: 4, diasIT: 0 } });
   t('4 salidas en el período reducen la paga un 1,67 %', casi(lin(decSal, 'paga').importe, 2870.92 * (1 - 2 / 120), 0.05) && lin(decSal, 'paga').estimado, lin(decSal, 'paga')?.importe);
 }
