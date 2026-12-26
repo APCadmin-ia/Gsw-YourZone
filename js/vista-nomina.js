@@ -28,17 +28,38 @@ export function usoDelMes(p, ym) {
   const futuro = new Date(a, m, 1) > hoy;
   if (p.tipo === 'relevos') {
     const r = P.resumenMes(p.relevo, a, m, true, B.bajas());
-    return { tipo: 'relevos', trabajados: r.trabajados, noches: r.noches, festivos: r.festivos, salidas: r.salidas, bajas: r.baja, horasExtra: 0, futuro };
+    return { tipo: 'relevos', trabajados: r.trabajados, noches: r.noches, festivos: r.festivos, salidas: r.salidas, bajas: r.baja, vacaciones: r.vacaciones, it: B.diasITMes(a, m), horasExtra: 0, futuro };
   }
   if (p.tipo === 'oficina') {
     const r = O.resumenMesOficina(a, m);
-    return { tipo: 'oficina', trabajados: r.trabajo, noches: 0, festivos: 0, salidas: 0, bajas: r.baja, horasExtra: r.horas, futuro };
+    return { tipo: 'oficina', trabajados: r.trabajo, noches: 0, festivos: 0, salidas: 0, bajas: r.baja, it: B.diasITMes(a, m), horasExtra: r.horas, futuro };
   }
   const c = E.contador(a, m);
   return { tipo: 'eventual', trabajados: c.trabajados, noches: c.nochesTrabajadas, festivos: c.festivosTrabajados, salidas: 0, bajas: 0, horasExtra: 0, pendientes: c.pendientes, futuro };
 }
 
 const eur = X.euros;
+
+/** Calcula un mes con el contexto que necesita: la cotización del mes anterior (base de las bajas) y las ausencias del período de la paga */
+export function calcularConContexto(p, ym, u, datos) {
+  const uso = usoDelMes(p, ym), opciones = {};
+  const lista = mesesLista(), k = lista.indexOf(ym);
+  if (uso.it && uso.it.d13 + uso.it.d415 > 0 && k > 0) {
+    const prev = X.calcularMes(lista[k - 1], usoDelMes(p, lista[k - 1]), u, datos);
+    if (prev.baseCot) opciones.baseRegDia = Math.round((prev.baseCot / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100;
+  }
+  const pe = p.tipo === 'eventual' ? undefined : X.pagaExtra(ym, u, datos, 1);
+  if (pe) {
+    let salidas = 0, diasIT = 0;
+    for (let y = +pe.desde.slice(0, 4), m = +pe.desde.slice(5) - 1; X.ymDe(y, m) <= pe.hasta; m++) {
+      if (m > 11) { m = 0; y++; }
+      diasIT += B.diasITMes(y, m).naturales;
+      if (p.tipo === 'relevos') salidas += P.salidasMes(p.relevo, y, m);
+    }
+    opciones.paga = { salidas, diasIT };
+  }
+  return X.calcularMes(ym, uso, u, datos, opciones);
+}
 /** Los totales «cuentan» hasta su valor (solo si no se pide reducir el movimiento) */
 function contar(el, hasta) {
   if (!el || !Number.isFinite(hasta) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -71,7 +92,7 @@ export function pintarNomina() {
       <p class="ayuda">Se piden una sola vez al registrarte. Complétalos para ver tu desglose; después los cambias en Ajustes.</p>
       <button class="boton" data-a="datos">Completar mis datos</button></div>`));
   } else {
-    const r = X.calcularMes(mesSel, usoDelMes(p, mesSel), u, datos);
+    const r = calcularConContexto(p, mesSel, u, datos);
     panel.append(tarjetaResultado(r, u, datos));
     panel.append(tarjetaResumen(u));
   }
@@ -83,11 +104,12 @@ function tarjetaResultado(r, u, datos) {
   if (r.faltan === 'tabla') return h(`<div class="tarjeta"><p class="ayuda">Todavía no tengo las tablas de sueldos de ${esc(nombre)}.</p></div>`);
   if (r.faltan === 'datos') return h(`<div class="tarjeta" data-id="nom-total"><p class="ayuda">Para ${esc(nombre)} no tengo tus datos: los que has guardado empiezan en un mes posterior. Añade tus datos «desde» un mes anterior.</p><button class="boton secundario" data-a="datos">Cambiar mis datos</button></div>`);
   const filas = r.lineas.map((x) => `<div class="nom-linea"><div class="nom-linea-cab"><b>${esc(x.concepto)}</b>${x.estimado ? '<span class="nom-est">estimación</span>' : ''}<span class="nom-imp">${x.importe === null ? '—' : eur(x.importe)}</span></div><small>${esc(x.texto)}</small></div>`).join('');
+  const lineaSS = r.ss !== null ? `<div class="nom-linea nom-desc"><div class="nom-linea-cab"><b>Seguridad Social (${pctTxt(r.pctSs)} %)${r.ssAuto ? '' : ' · la has puesto tú'}</b>${r.ssAuto ? '<span class="nom-est">estimación</span>' : ''}<span class="nom-imp">− ${eur(r.ss)}</span></div></div>` : '';
   const net = r.neto !== null
     ? `<div class="nom-linea nom-desc"><div class="nom-linea-cab"><b>IRPF (${pctTxt(r.pctIrpf)} %)</b><span class="nom-imp">− ${eur(r.irpf)}</span></div></div>
-       ${r.ss !== null ? `<div class="nom-linea nom-desc"><div class="nom-linea-cab"><b>Seguridad Social (${pctTxt(r.pctSs)} %)</b><span class="nom-imp">− ${eur(r.ss)}</span></div></div>` : ''}
+       ${lineaSS}
        <div class="nom-total nom-neto"><span>Neto aproximado</span><b>${eur(r.neto)}</b></div>
-       <small class="nom-nota">Neto orientativo con los porcentajes que has escrito${r.ss === null ? ' (sin descontar Seguridad Social)' : ''}. Tu nómina real puede variar.</small>` : '';
+       <small class="nom-nota">Neto orientativo con el IRPF que has escrito. Tu nómina real puede variar.</small>` : lineaSS;
   const card = h(`<div class="tarjeta" data-id="nom-total"><h2>${esc(nombre.replace(/^./, (c) => c.toUpperCase()))}</h2>
     ${filas}
     <div class="nom-total"><span>Total bruto</span><b>${eur(r.bruto)}</b></div>
@@ -95,7 +117,7 @@ function tarjetaResultado(r, u, datos) {
     ${r.avisos.map((a) => `<p class="ayuda nom-aviso">${esc(a)}</p>`).join('')}
     <div class="nom-impuestos" data-id="nom-irpf"><span class="etiqueta-mini">Para ver el neto (opcional): lo que te retienen, desde ${esc(nombre)}</span>
       <div class="dos-campos"><label><span class="etiqueta-mini">IRPF %</span><input class="campo" id="nom-irpf" inputmode="decimal" placeholder="Ej. 15,5" value="${X.vigente(u.irpf, r.ym) ? pctTxt(X.vigente(u.irpf, r.ym).pct) : ''}"></label>
-      <label><span class="etiqueta-mini">Seg. Social %</span><input class="campo" id="nom-ss" inputmode="decimal" placeholder="Ej. 6,5" value="${X.vigente(u.ss, r.ym) ? pctTxt(X.vigente(u.ss, r.ym).pct) : ''}"></label></div></div>
+      <label><span class="etiqueta-mini">Seg. Social % (vacío = automático)</span><input class="campo" id="nom-ss" inputmode="decimal" placeholder="Automático" value="${X.vigente(u.ss, r.ym) ? pctTxt(X.vigente(u.ss, r.ym).pct) : ''}"></label></div></div>
     </div>`);
   contar($('.nom-total:not(.nom-neto) b', card), r.bruto);
   if (r.neto !== null) contar($('.nom-neto b', card), r.neto);

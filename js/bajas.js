@@ -82,3 +82,24 @@ export function periodoTexto(b) {
   const f = (k) => `${D.fechaCorta(D.deIso(k))} ${k.slice(0, 4)}`;
   return b.hasta ? (b.hasta === b.desde ? f(b.desde) : `${f(b.desde)} – ${f(b.hasta)}`) : `desde el ${f(b.desde)} (sigue de baja)`;
 }
+
+/**
+ * Días de baja de un mes según su orden dentro de cada baja: del 1.º al 3.º, del 4.º al 15.º (los paga la empresa)
+ * y del 16.º en adelante (los paga la Seguridad Social). «naturales» cuenta todos los días del mes en baja.
+ */
+export function diasITMes(a, m, lista = bajas(), ref = D.hoy()) {
+  const out = { d13: 0, d415: 0, d16: 0, naturales: 0, otros: 0 };
+  const ultimo = new Date(a, m + 1, 0).getDate();
+  for (const b of lista) {
+    const ini = D.deIso(b.desde), fin = D.deIso(finEfectivo(b, ref));
+    for (let i = 1; i <= ultimo; i++) {
+      const d = new Date(a, m, i);
+      if (d < ini || d > fin) continue;
+      const n = Math.round((d - ini) / 864e5) + 1;
+      out.naturales++;
+      if (b.tipo && b.tipo !== 'comun') out.otros++;
+      if (n <= 3) out.d13++; else if (n <= 15) out.d415++; else out.d16++;
+    }
+  }
+  return out;
+}
