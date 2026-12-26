@@ -877,3 +877,36 @@ label.subir:focus-within { outline: .18rem solid var(--acento); outline-offset: 
 /* barra superior translúcida para que se note la profundidad detrás */
 .topbar { background: color-mix(in srgb, var(--fondo) 82%, transparent); backdrop-filter: blur(.8rem); -webkit-backdrop-filter: blur(.8rem); }
 @media (prefers-reduced-motion: reduce) { .fondo-vivo i, .fondo-vivo::before, .fondo-vivo::after { animation: none !important; } }
+
+/* ---------- v2.7 Mi nómina: cuadros plegables (Bruto y Neto) ---------- */
+.tarjeta.nom-caja { padding: 0; overflow: hidden; margin-bottom: .9rem; }
+.nom-caja > summary { list-style: none; display: flex; align-items: center; gap: .6rem; padding: 1.15rem 1.2rem; min-height: 3.4rem; cursor: pointer; }
+.nom-caja > summary::-webkit-details-marker, .nom-det > summary::-webkit-details-marker, .nom-avisos > summary::-webkit-details-marker, .nom-avanzado > summary::-webkit-details-marker { display: none; }
+.nom-caja-tit { font-size: 1.2rem; font-weight: 800; letter-spacing: -.01em; }
+.nom-caja-total { margin-left: auto; font-size: 1.55rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.nom-caja-total.vacio { font-size: .95rem; font-weight: 700; letter-spacing: 0; color: var(--texto-2); }
+.nom-caja[open] > summary .nom-caja-total { display: none; }
+.nom-caja[open] > summary .flecha { margin-left: auto; }
+.nom-caja-cuerpo { padding: 0 1.2rem 1.2rem; animation: aparecer .3s ease; }
+.nom-caja .flecha, .nom-avisos .flecha { width: 1.3rem; height: 1.3rem; fill: none; stroke: var(--texto-2); stroke-width: 2.2; flex: none; transition: transform .25s; }
+.nom-caja[open] > summary .flecha, .nom-avisos[open] > summary .flecha { transform: rotate(180deg); }
+.nom-det > summary { list-style: none; display: flex; align-items: center; gap: .5rem; cursor: pointer; min-height: 2.2rem; }
+.nom-tit-grupo { display: inline-flex; align-items: center; gap: .4rem; flex: 0 1 auto; min-width: 0; }
+.nom-det .nom-est, .nom-det .nom-imp { flex: none; white-space: nowrap; }
+.nom-det > summary b { font-size: 1rem; }
+.nom-det .flecha { width: 1.05rem; height: 1.05rem; fill: none; stroke: var(--texto-2); stroke-width: 2.4; flex: none; transition: transform .25s; }
+.nom-det[open] .flecha { transform: rotate(180deg); }
+.nom-sub { display: block; margin: .35rem 0 0; color: var(--texto-2); font-size: .85rem; line-height: 1.4; }
+.nom-est { font-size: .6rem; padding: .05rem .38rem; }
+.nom-irpf-fila { display: flex; align-items: center; gap: .5rem; }
+.nom-irpf-fila label b { font-size: 1rem; }
+.nom-pct { width: 5.5rem; padding: .55rem .75rem; border-radius: .75rem; font-size: 1rem; }
+.nom-pct-sig { color: var(--texto-2); font-weight: 700; }
+.nom-avanzado { margin-top: .5rem; }
+.nom-avanzado > summary { list-style: none; cursor: pointer; color: var(--texto-2); font-size: .85rem; font-weight: 700; padding: .5rem 0; text-decoration: underline; text-underline-offset: .2rem; }
+.nom-ss-lab { display: grid; gap: .4rem; margin-bottom: .6rem; }
+.nom-ss-lab .campo { max-width: 11rem; }
+.nom-avisos { margin: 0 .2rem 1rem; }
+.nom-avisos > summary { list-style: none; display: flex; align-items: center; gap: .4rem; cursor: pointer; color: var(--texto-2); font-size: .9rem; font-weight: 700; padding: .6rem .2rem; }
+.nom-caja > summary:focus-visible, .nom-det > summary:focus-visible, .nom-avisos > summary:focus-visible, .nom-avanzado > summary:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: .6rem; }
+@media (prefers-reduced-motion: reduce) { .nom-caja .flecha, .nom-det .flecha, .nom-avisos .flecha { transition: none; } .nom-caja-cuerpo { animation: none; } }
