@@ -158,7 +158,7 @@ export const TEMAS = [
   { id: 'registro', claves: [/ (registro de jornada|fichar|fichaje|ficha|marcaje|marcar entrada|registrar la jornada) /], refs: ['Anexo 6'],
     texto: 'La empresa garantiza el registro diario de jornada con terminales de fichaje (con la tarjeta personal) o con la aplicación del Grupo Celsa. Hay que registrar cada día la hora de inicio y de fin. Los 30 minutos de antes y de después que se tardan en llegar y salir no cuentan como exceso de jornada. GSW YourZone es un apunte personal y no sustituye a ese registro.' },
   { id: 'salario', claves: [/ (salario|sueldo|escalon|escalones|tabla salarial|tablas salariales|subida salarial|ipc|cuanto se cobra|cuanto cobro) .*(convenio|escalon|tabla|subida|ipc|base)/, / (tablas|subida) salarial/], refs: ['Art. 14', 'Art. 15', 'Art. 27'],
-    texto: 'El sueldo se fija por escalones (del 6 al 21 según la puntuación del puesto) y se calcula con el sistema de «salario hora». Las tablas suben cada año el IPC real (con un 0,5 % a cuenta al inicio de 2025 y 2026). Los importes exactos y los cálculos de nómina los añadiremos a la app más adelante.' },
+    texto: 'El sueldo se fija por escalones (del 6 al 21 según la puntuación del puesto) y se calcula con el sistema de «salario hora». Las tablas suben cada año el IPC real (con un 0,5 % a cuenta al inicio de 2025 y 2026). En «Mi nómina» tienes el cálculo de cada mes con tu escalón, y en Documentación puedes subir tu nómina para comprobarla.' },
 ];
 
 /** Respuesta redactada para las dudas más habituales, o null */

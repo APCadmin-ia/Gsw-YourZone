@@ -13,8 +13,8 @@ const notas = { sel: D('cal-notas'), t: 'Mis notas', x: 'Apunta recordatorios. S
 export const RECORRIDOS = {
   inicio: [
     { sel: '', t: 'Bienvenido a GSW YourZone', x: 'Te enseñamos lo básico en unos pocos pasos. Toca la pantalla para seguir.' },
-    { sel: D('menu-btn'), t: 'El menú', x: 'Toca las tres rayas para abrir el menú con las secciones: Calendario, Mi nómina, Agente, Documentación y Ajustes. También puedes abrirlo deslizando el dedo desde el borde izquierdo de la pantalla.' },
-    { sel: D('nav'), t: 'Las secciones', x: 'Calendario, Mi nómina, Agente, Documentación y Ajustes. Toca una para ir a ella.' },
+    { sel: D('menu-btn'), t: 'El menú', x: 'Toca las tres rayas para abrir el menú con las secciones: Calendario, Mi nómina, Agente, Documentación, Contactos y Ajustes. También puedes abrirlo deslizando el dedo desde el borde izquierdo de la pantalla.' },
+    { sel: D('nav'), t: 'Las secciones', x: 'Calendario, Mi nómina, Agente, Documentación, Contactos y Ajustes. Toca una para ir a ella.' },
     { sel: D('ayuda-btn'), t: 'Ayuda en cada sección', x: 'Si tienes dudas, toca este botón y te explicamos la sección en la que estés.' },
   ],
   'calendario-relevos': [
@@ -52,7 +52,7 @@ export const RECORRIDOS = {
     { sel: D('nom-mes'), t: 'Elige el mes', x: 'Cambia de mes para ver su desglose. Los meses que aún no han llegado son una previsión.' },
     { sel: D('nom-total'), t: 'El desglose', x: 'Toca el cuadro para ver el desglose. En cada línea, la flechita junto al título explica cómo se ha calculado. Las que ponen «estimación» son previsión.' },
     { sel: D('nom-irpf'), t: 'Neto', x: 'Abre el cuadro y escribe el IRPF que te retienen: verás lo que te queda. La Seguridad Social se calcula sola.' },
-    { sel: D('nom-subir'), t: 'Comprueba tu nómina', x: 'Sube el PDF de tu nómina: se lee en tu móvil y no se guarda. Te rellena tus datos y te dice si los importes coinciden con las tablas.' },
+    { sel: D('nom-subir'), t: 'Comprueba tu nómina', x: 'Sube tu nómina en Documentación > Mis nóminas: se lee en tu móvil, se guarda solo ahí, te rellena tus datos y te dice si los precios coinciden con las tablas.' },
     { sel: D('nom-datos'), t: 'Mis datos', x: 'Con qué datos se ha calculado. Se piden una sola vez al registrarte; si cambian, los cambias en Ajustes.' },
   ],
   agente: [
@@ -63,13 +63,19 @@ export const RECORRIDOS = {
   documentacion: [
     { sel: '', t: 'Documentación', x: 'Documentos importantes de la fábrica, disponibles aunque no tengas conexión.' },
     { sel: D('doc-calendarios'), t: 'Calendarios', x: 'El calendario oficial de relevos. Puedes ampliarlo o descargar el PDF.' },
-    { sel: D('doc-nominas'), t: 'Mis nóminas', x: 'Guarda tus nóminas en este móvil. Nadie más puede verlas.' },
+    { sel: D('doc-nominas'), t: 'Mis nóminas', x: 'Pulsa «Subir nómina» con el PDF original: se guarda solo en este móvil, se lee sola y se compara con las tablas. Con el botón de la marca la vuelves a comprobar cuando quieras.' },
   ],
   ajustes: [
     { sel: '', t: 'Ajustes', x: 'Tu perfil, tus datos y cómo se ve la app.' },
-    { sel: D('aj-perfil'), t: 'Mi perfil', x: 'Tu nombre, tipo de trabajador, zona y puesto. En «Cambio de puesto» cambias de relevo, de zona o de tipo.' },
+    { sel: D('aj-perfil'), t: 'Mi perfil', x: 'Toca para abrirlo: nombre, tipo de trabajador, zona y puesto. En «Cambio de puesto» cambias de relevo, de zona o de tipo.' },
     { sel: D('aj-nomina'), t: 'Mis datos de nómina', x: 'Tu puesto, escalón, antigüedad y puntos TPP. Si cambian, cámbialos aquí desde el mes que toque.' },
     { sel: D('aj-datos'), t: 'Mis datos', x: 'Descarga una copia en Excel de tus datos o cárgala de nuevo cuando la necesites.' },
-    { sel: D('aj-ayuda'), t: 'Ver otra vez la ayuda', x: 'Vuelve a mostrar estas explicaciones en todas las secciones.' },
+    { sel: D('aj-apariencia'), t: 'Apariencia', x: 'Tema claro u oscuro y tamaño del texto.' },
+  ],
+  contactos: [
+    { sel: '', t: 'Contactos', x: 'Los números internos de la empresa y los tuyos, a un toque.' },
+    { sel: D('co-buscar'), t: 'Buscar', x: 'Escribe un nombre o un número.' },
+    { sel: D('co-nuevo'), t: 'Añadir contacto', x: 'Guarda nombre y número. Solo se quedan en tu móvil.' },
+    { sel: D('co-oficial'), t: 'Números de la empresa', x: 'La lista oficial aparecerá aquí cuando la tengamos.' },
   ],
 };

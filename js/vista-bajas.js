@@ -6,7 +6,8 @@ import * as O from './oficina.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1 } from './ui.js';
 
 const anioActual = () => (D.ANIOS.includes(D.hoy().getFullYear()) ? D.hoy().getFullYear() : D.ANIOS[0]);
-const minFecha = () => `${D.ANIOS[0]}-01-01`;
+// desde octubre anterior: la paga de marzo descuenta las bajas de esos meses aunque no haya calendario
+const minFecha = () => `${D.ANIOS[0] - 1}-10-01`;
 const maxFecha = () => `${D.ANIOS[D.ANIOS.length - 1]}-12-31`;
 
 /** Dice si ese día tocaba trabajar según el perfil */

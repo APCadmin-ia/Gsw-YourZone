@@ -1,9 +1,13 @@
 // Configuración general de la app
-export const VERSION = '2.9.0';
+export const VERSION = '3.0.0';
 
 // URL del script de Google (Apps Script) que guarda los usuarios en la hoja de Drive.
 // Mientras esté vacía, la app funciona igual pero no envía nada.
 export const URL_REGISTRO = 'https://script.google.com/macros/s/AKfycbxIGJf6MSIkgjElwHisPJZY3thUxn66W2biFlsPY0KACkN80mF4_Lr82qLLAmJxQ0_AMQ/exec';
+
+// Clave de la sección oculta de administrador (se abre tocando 5 veces la versión, al final de Ajustes).
+// Vacía por ahora. Para poner una, escribir aquí su huella SHA-256 en hexadecimal (nunca la clave tal cual).
+export const CLAVE_ADMIN_SHA256 = '';
 
 // Horario de oficina (perfil H. oficina): días de la semana (0 = domingo) y horas.
 export const HORARIO_OFICINA = { dias: [1, 2, 3, 4, 5] };

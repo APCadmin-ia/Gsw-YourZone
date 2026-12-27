@@ -1,1 +1,1 @@
-{ "name": "gsw-yourzone", "private": true, "type": "module", "scripts": { "test": "node test/bateria.mjs && node test/perfiles.mjs && node test/convenio.mjs && node test/economico.mjs && node test/nomina-pdf.mjs" } }
+{ "name": "gsw-yourzone", "private": true, "type": "module", "scripts": { "test": "node test/bateria.mjs && node test/perfiles.mjs && node test/convenio.mjs && node test/economico.mjs && node test/nomina-pdf.mjs && node test/v3.mjs" } }

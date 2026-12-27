@@ -5,9 +5,9 @@
 import * as D from './datos.js';
 import { LIMITES } from './config.js';
 import * as B from './bajas.js';
+import { leer, escribir } from './almacen.js';
 
-export const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
-export const escribir = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+export { leer, escribir };
 
 // ================= Cambios por día =================
 // gsw2.cambios = { "2027-03-12": { relevo, tipo: 'libre'|'medio'|'salida'|'cambio', turno?, nota? } }
@@ -48,22 +48,23 @@ function factor(relevo, d) {
 }
 
 /** Resumen de un mes para un relevo: noches, festivos trabajados (sáb, dom y festivos), días trabajados y salidas */
-export function resumenMes(relevo, a, m, conCambios = true, bajas = []) {
-  let noches = 0, festivos = 0, trabajados = 0, salidas = 0, vacaciones = 0, baja = 0;
+export function resumenMes(relevo, a, m, conCambios = true, bajas = [], sinSalida = null) {
+  let noches = 0, festivos = 0, trabajados = 0, salidas = 0, vacaciones = 0, baja = 0, vacBaja = 0;
   const ultimo = new Date(a, m + 1, 0).getDate();
   for (let i = 1; i <= ultimo; i++) {
     const d = new Date(a, m, i);
     const t = conCambios ? turnoReal(relevo, d) : D.turno(relevo, d);
-    const f = conCambios ? factor(relevo, d) : 1;
-    if (t === 'V' && !(bajas.length && B.enBaja(d, bajas))) vacaciones++;
+    const anulada = !!sinSalida && cambio(relevo, d)?.tipo === 'salida' && sinSalida(d);
+    const f = conCambios && !anulada ? factor(relevo, d) : 1;
+    if (t === 'V') { if (bajas.length && B.enBaja(d, bajas)) vacBaja++; else vacaciones++; }
     if (!D.trabaja(t)) continue;
     if (bajas.length && B.enBaja(d, bajas)) { baja++; continue; }
     trabajados += f;
     if (t === 'N') noches += f;
     if (D.diaPlus(d)) festivos += f;
-    if (conCambios && cambio(relevo, d)?.tipo === 'salida') salidas++;
+    if (conCambios && !anulada && cambio(relevo, d)?.tipo === 'salida') salidas++;
   }
-  return { noches, festivos, trabajados, salidas, vacaciones, baja };
+  return { noches, festivos, trabajados, salidas, vacaciones, baja, vacBaja };
 }
 export function salidasMes(relevo, a, m) {
   return Object.entries(cambios()).filter(([k, c]) => c.relevo === relevo && c.tipo === 'salida' && k.startsWith(`${a}-${String(m + 1).padStart(2, '0')}`)).length;
@@ -110,28 +111,53 @@ export function marcarVistas(ids) { escribir('gsw2.notas', notas().map((x) => (i
 let dbP;
 function db() {
   dbP ||= new Promise((ok, ko) => {
-    const r = indexedDB.open('gsw-yourzone', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('nominas', { keyPath: 'id' });
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => ko(r.error);
+    const r = indexedDB.open('gsw-yourzone', 2);
+    r.onupgradeneeded = () => {
+      for (const s of ['nominas', 'documentos']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'id' });
+    };
+    r.onsuccess = () => {
+      r.result.onversionchange = () => { r.result.close(); dbP = null; }; // otra pestaña con una versión nueva: se le deja paso
+      ok(r.result);
+    };
+    r.onerror = () => { dbP = null; ko(r.error); };
+    r.onblocked = () => { dbP = null; ko(new Error('Cierra las otras ventanas de la app y vuelve a intentarlo')); };
   });
   return dbP;
 }
-async function tx(modo, fn) {
+async function tx(modo, fn, almacen = 'nominas') {
   const base = await db();
   return new Promise((ok, ko) => {
-    const t = base.transaction('nominas', modo);
-    const res = fn(t.objectStore('nominas'));
+    const t = base.transaction(almacen, modo);
+    const res = fn(t.objectStore(almacen));
     t.oncomplete = () => ok(res?.result ?? res);
-    t.onerror = () => ko(t.error);
+    t.onerror = t.onabort = () => ko(t.error || new Error('No se ha podido guardar'));
   });
 }
 export const listarNominas = async () => ((await tx('readonly', (s) => s.getAll())) || []).sort((a, b) => b.mes.localeCompare(a.mes) || b.creada - a.creada);
 export const guardarNomina = (n) => tx('readwrite', (s) => s.put(n));
 export const borrarNomina = (id) => tx('readwrite', (s) => s.delete(id));
 
+/** Tipo real de un archivo mirando su contenido: solo PDF o foto. null si es otra cosa (p. ej. una página web) */
+export async function tipoSeguro(blob) {
+  const b = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  const t = String.fromCharCode(...b);
+  if (t.startsWith('%PDF-')) return 'application/pdf';
+  if (b[0] === 0x89 && t.slice(1, 4) === 'PNG') return 'image/png';
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (t.startsWith('RIFF') && t.slice(8, 12) === 'WEBP') return 'image/webp';
+  if (t.slice(4, 8) === 'ftyp' && /^avif/.test(t.slice(8, 12))) return 'image/avif';
+  if (t.slice(4, 8) === 'ftyp' && /^(heic|heix|mif1|heif)/.test(t.slice(8, 12))) return 'image/heic';
+  return null;
+}
+
+// Documentos añadidos por el administrador (en este móvil hasta que se publiquen)
+export const listarDocumentos = async () => (await tx('readonly', (s) => s.getAll(), 'documentos')) || [];
+export const guardarDocumento = (d) => tx('readwrite', (s) => s.put(d), 'documentos');
+export const borrarDocumento = (id) => tx('readwrite', (s) => s.delete(id), 'documentos');
+
 /** Borra la base de datos de nóminas (reinicio completo de la app) */
-export async function borrarTodo() {
+export async function borrarTodo(alEsperar = () => {}) {
   if (dbP) { try { (await dbP).close(); } catch { /* nada */ } dbP = null; }
-  await new Promise((ok) => { const r = indexedDB.deleteDatabase('gsw-yourzone'); r.onsuccess = r.onerror = r.onblocked = () => ok(); });
+  // Si otra ventana lo tiene abierto, el borrado sigue pendiente y termina al cerrarla: se espera el resultado de verdad
+  await new Promise((ok, ko) => { const r = indexedDB.deleteDatabase('gsw-yourzone'); r.onsuccess = () => ok(); r.onerror = () => ko(new Error('No se han podido borrar los archivos')); r.onblocked = () => alEsperar(); });
 }

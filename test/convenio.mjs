@@ -115,7 +115,9 @@ C.aplicarCopia(copia);
 t('copia: bajas aplicadas', B.bajas().length === 1);
 t('copia: resumen menciona bajas', /1 baja/.test(C.resumenCopia(copia)));
 const antigua = C.validarCopia({ app: 'gsw-yourzone', formato: 'copia-perfil', version: 1, perfil, datos: { notas: [], vacaciones: [] } });
-t('copia antigua sin bajas', antigua.datos.bajas.length === 0);
+t('copia antigua sin bajas: no trae lista (las actuales se conservan)', antigua.datos.bajas === undefined);
+C.aplicarCopia(antigua);
+t('cargar una copia antigua no borra las bajas', B.bajas().length === 1);
 C.borrarDatosTipo();
 t('borrar datos borra bajas', B.bajas().length === 0);
 

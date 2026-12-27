@@ -101,11 +101,17 @@ async function vaciarCola() {
   if (!URL_REGISTRO || !navigator.onLine) return;
   let cola = [];
   try { cola = JSON.parse(localStorage.getItem(K_COLA) || '[]'); } catch { cola = []; }
-  if (!cola.length) return;
+  // versiones anteriores encolaban preguntas sin preguntar: esas no se envían
+  cola = cola.filter((x) => x.tipo !== 'pregunta_no_entendida' || x.pedida);
+  if (!cola.length) { localStorage.setItem(K_COLA, '[]'); return; }
   try {
     // text/plain evita la comprobación CORS previa que Apps Script no admite
     await fetch(URL_REGISTRO, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(cola) });
-    localStorage.setItem(K_COLA, '[]');
+    // se quitan solo los enviados: puede haber entrado alguno mientras tanto
+    const enviados = new Set(cola.map((x) => JSON.stringify(x)));
+    let ahora = [];
+    try { ahora = JSON.parse(localStorage.getItem(K_COLA) || '[]'); } catch { ahora = []; }
+    localStorage.setItem(K_COLA, JSON.stringify(ahora.filter((x) => !enviados.has(JSON.stringify(x)))));
   } catch { /* se reintenta en el próximo uso */ }
 }
 

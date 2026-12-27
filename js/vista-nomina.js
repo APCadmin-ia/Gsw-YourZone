@@ -23,20 +23,51 @@ const mesPorDefecto = () => {
 };
 
 /** Datos del mes según el tipo de trabajador */
-export function usoDelMes(p, ym) {
-  const a = +ym.slice(0, 4), m = +ym.slice(5) - 1;
+/** Bajas que recortan la nómina: en accidente de trabajo se cobra como trabajando (art. 86) */
+const bajasQueDescuentan = () => B.bajas().filter((x) => x.tipo !== 'accidente');
+
+export function usoDelMes(p, ym, { sinBajas = false } = {}) {
+  const bajas = sinBajas ? [] : bajasQueDescuentan(), a = +ym.slice(0, 4), m = +ym.slice(5) - 1;
   const hoy = D.hoy();
   const futuro = new Date(a, m, 1) > hoy;
+  const accidente = B.diasITMes(a, m, B.bajas().filter((x) => x.tipo === 'accidente')).naturales;
   if (p.tipo === 'relevos') {
-    const r = P.resumenMes(p.relevo, a, m, true, B.bajas());
-    return { tipo: 'relevos', trabajados: r.trabajados, noches: r.noches, festivos: r.festivos, salidas: r.salidas, bajas: r.baja, vacaciones: r.vacaciones, it: B.diasITMes(a, m), horasExtra: 0, futuro };
+    // una salida apuntada en un día de baja por accidente no descuenta: ese día se cobra entero
+    const deAccidente = B.bajas().filter((x) => x.tipo === 'accidente');
+    const r = P.resumenMes(p.relevo, a, m, true, bajas, (d) => !!B.enBaja(d, deAccidente));
+    // El calendario marca más días «V» que jornadas de vacaciones se pagan (200 h al año, art. 33): se reparten.
+    // Si una baja cae sobre días de vacaciones, esas jornadas se descuentan como cualquier otra de baja.
+    // Se reparte con redondeo acumulado: así los doce meses suman justo las 25 jornadas
+    const deBaja = bajas.length ? (d) => !!B.enBaja(d, bajas) : () => false;
+    // La cuota de cada mes no depende de las bajas; de ella se descuentan solo los días de baja de ese mismo mes
+    let totalV = 0, antes = 0, hasta = 0, enBajaMes = 0;
+    for (let d = new Date(a, 0, 1); d.getFullYear() === a; d = D.sumarDias(d, 1)) {
+      if (P.turnoReal(p.relevo, d) !== 'V') continue;
+      totalV++;
+      if (d.getMonth() < m) antes++;
+      if (d.getMonth() <= m) hasta++;
+      if (d.getMonth() === m && deBaja(d)) enBajaMes++;
+    }
+    const pagadas = totalV > 25 ? 25 / totalV : 1, medios = (x) => Math.round(x * pagadas * 2) / 2;
+    // mismo redondeo para la cuota y para lo perdido: un mes entero de baja no deja medias jornadas sueltas
+    const cuota = medios(hasta) - medios(antes);
+    r.vacaciones = medios(hasta) - medios(antes + enBajaMes);
+    r.baja += cuota - r.vacaciones;
+    return { tipo: 'relevos', trabajados: r.trabajados, noches: r.noches, festivos: r.festivos, salidas: r.salidas, bajas: r.baja, vacaciones: r.vacaciones, diasTpp: r.trabajados + r.vacaciones, it: B.diasITMes(a, m, bajas), accidente, horasExtra: 0, futuro };
   }
   if (p.tipo === 'oficina') {
-    const r = O.resumenMesOficina(a, m);
-    return { tipo: 'oficina', trabajados: r.trabajo, noches: 0, festivos: 0, salidas: 0, bajas: r.baja, it: B.diasITMes(a, m), horasExtra: r.horas, futuro };
+    const r = O.resumenMesOficina(a, m, O.vacaciones(), O.horasExtra(), bajas);
+    // Las horas apuntadas en un día de baja no se pagan: ese día no se ha trabajado
+    const todas = O.horasPeriodo(a, m).dias, dias = todas.filter((x) => !B.enBaja(x.fecha));
+    const horas = dias.reduce((s, x) => s + x.horas, 0), horasEnBaja = todas.reduce((s, x) => s + x.horas, 0) - horas;
+    // Horas extra en sábado, domingo o festivo: llevan además el plus SDF (art. 18); se paga por las horas trabajadas y 1 h o menos no lo genera
+    const horasSdfExtra = dias.filter((x) => D.diaPlus(x.fecha)).reduce((s, x) => s + (x.horas > 1 ? x.horas : 0), 0);
+    return { tipo: 'oficina', trabajados: r.trabajo, diasTpp: r.trabajo + r.vacaciones, noches: 0, festivos: 0, salidas: 0, bajas: r.baja, it: B.diasITMes(a, m, bajas), accidente, horasExtra: horas, horasEnBaja, horasSdfExtra, futuro };
   }
   const c = E.contador(a, m);
-  return { tipo: 'eventual', trabajados: c.trabajados, noches: c.nochesTrabajadas, festivos: c.festivosTrabajados, salidas: 0, bajas: 0, horasExtra: 0, pendientes: c.pendientes, futuro };
+  return { tipo: 'eventual', trabajados: c.trabajados, noches: c.nochesTrabajadas,
+    // el plus de sábado, domingo y festivo es uno por día, aunque se doblen dos turnos (art. 18)
+    festivos: new Set(c.dias.filter((x) => x.festivo && x.estado === 'trabajado').map((x) => x.fecha)).size, salidas: 0, bajas: 0, horasExtra: 0, pendientes: c.pendientes, futuro };
 }
 
 const eur = X.euros;
@@ -49,18 +80,47 @@ function salidasEfectivas(relevo, a, m) {
 
 /** Calcula un mes con el contexto que necesita: la cotización del mes anterior (base de las bajas) y las ausencias del período de la paga */
 export function calcularConContexto(p, ym, u, datos) {
+  // Sin el calendario de ese año no se calcula: saldría un mes sin noches, festivos ni jornadas
+  if (!D.hayCalendario(+ym.slice(0, 4))) return { ym, faltan: 'calendario', lineas: [], avisos: [], bruto: 0, irpf: null, ss: null, neto: null };
   const uso = usoDelMes(p, ym), opciones = {};
-  const lista = mesesLista(), k = lista.indexOf(ym);
-  if (uso.it && uso.it.d13 + uso.it.d415 > 0 && k > 0) {
-    const prev = calcularConContexto(p, lista[k - 1], u, datos); // con su propio contexto (si también hubo baja)
-    if (prev.baseCot) opciones.baseRegDia = Math.round((prev.baseCot / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100;
+  // Art. 26: horas de festivo por día de vacaciones = 8 × (2/7 + festivos de lunes a viernes del año ÷ días del año)
+  const anio = +ym.slice(0, 4);
+  const entreSemana = D.listaFestivos().filter((f) => f.fecha.getFullYear() === anio && f.fecha.getDay() > 0 && f.fecha.getDay() < 6).length;
+  const diasAnio = (Date.UTC(anio + 1, 0, 1) - Date.UTC(anio, 0, 1)) / 864e5;
+  if (entreSemana) uso.horasSdfVacaciones = Math.round(datos.reglas.horas_jornada * (2 / 7 + entreSemana / diasAnio) * 100) / 100;
+  const lista = mesesLista();
+  if (uso.it && uso.it.d13 + uso.it.d415 > 0) {
+    // La base de cada baja es la del mes anterior a su inicio, y no cambia aunque siga en otro mes.
+    // Con varias bajas en el mes se usa la media de sus bases según los días pagados de cada una (todas cobran el mismo %).
+    const a = +ym.slice(0, 4), m = +ym.slice(5) - 1;
+    const bases = []; // { br (null = sin base: se estima), n días pagados }
+    for (const baja of bajasQueDescuentan()) {
+      const i = B.diasITMes(a, m, [baja]), n = i.d13 + i.d415;
+      if (!n) continue;
+      const ini = D.deIso(baja.desde), inicio = X.ymDe(ini.getFullYear(), ini.getMonth());
+      const antes = new Date(ini.getFullYear(), ini.getMonth() - 1, 1), anterior = X.ymDe(antes.getFullYear(), antes.getMonth());
+      // solo vale si es de verdad ese mes (puede faltar el calendario de un año)
+      const prev = lista.includes(anterior) ? calcularConContexto(p, anterior, u, datos) : {};
+      let br = prev.baseCot ? Math.round((prev.baseCot / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100 : null;
+      // sin él, se usa la misma estimación que en el mes en que empezó la baja
+      let estimada = false;
+      if (!br && inicio < ym && lista.includes(inicio)) { br = calcularConContexto(p, inicio, u, datos).baseRegDia; estimada = true; }
+      bases.push({ br, estimada, d13: i.d13, d415: i.d415 });
+    }
+    if (bases.length) opciones.bases = bases;
+    if (bases.some((x) => !x.br)) {
+      // sin base anterior se estima con este mismo mes entero, como si no hubiera habido baja
+      const r0 = X.calcularMes(ym, { ...usoDelMes(p, ym, { sinBajas: true }), horasSdfVacaciones: uso.horasSdfVacaciones }, u, datos);
+      const ausencias = r0.lineas.find((x) => x.id === 'ausencias')?.importe || 0;
+      if (r0.baseCot) opciones.brMesCompleto = Math.round(((r0.baseCot - ausencias) / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100;
+    }
   }
   const pe = p.tipo === 'eventual' ? undefined : X.pagaExtra(ym, u, datos, 1);
   if (pe) {
     let salidas = 0, diasIT = 0;
     for (let y = +pe.desde.slice(0, 4), m = +pe.desde.slice(5) - 1; X.ymDe(y, m) <= pe.hasta; m++) {
       if (m > 11) { m = 0; y++; }
-      diasIT += B.diasITMes(y, m).naturales;
+      diasIT += B.diasITMes(y, m, bajasQueDescuentan()).naturales;
       if (p.tipo === 'relevos') salidas += salidasEfectivas(p.relevo, y, m);
     }
     opciones.paga = { salidas, diasIT };
@@ -101,7 +161,7 @@ export function pintarNomina() {
   if (!u.params.length) {
     panel.append(tarjetaSubir(true));
     panel.append(h(`<div class="tarjeta" data-id="nom-datos"><h2>Faltan tus datos de nómina</h2>
-      <p class="ayuda">Lo más fácil es subir tu nómina. Si no la tienes a mano, rellénalos tú.</p>
+      <p class="ayuda">¿No tienes la nómina a mano? Rellénalos tú.</p>
       <button class="boton secundario" data-a="datos">Rellenar a mano</button></div>`));
   } else {
     const r = calcularConContexto(p, mesSel, u, datos);
@@ -134,18 +194,20 @@ function cajaPlegable(clave, id, titulo, resumenHtml, cuerpoHtml) {
 /** Devuelve los dos cuadros (bruto y neto) y los avisos, ya montados */
 function tarjetaResultado(r, u, datos) {
   const nombre = X.nombreMes(r.ym);
+  if (r.faltan === 'calendario') return h('<div class="tarjeta"><p class="ayuda">No se ha podido cargar el calendario de ese año. Conéctate y vuelve a abrir la app.</p></div>');
   if (r.faltan === 'tabla') return h(`<div class="tarjeta"><p class="ayuda">Todavía no tengo las tablas de sueldos de ${esc(nombre)}.</p></div>`);
   if (r.faltan === 'datos') return h(`<div class="tarjeta" data-id="nom-total"><p class="ayuda">Para ${esc(nombre)} no tengo tus datos: los que has guardado empiezan en un mes posterior. Añade tus datos «desde» un mes anterior.</p><button class="boton secundario" data-a="datos">Cambiar mis datos</button></div>`);
   const frag = document.createDocumentFragment();
 
   // 1. Bruto
   const filas = r.lineas.map((x) => lineaDesglose(x.concepto, x.importe === null ? '—' : eur(x.importe), x.texto, x.estimado)).join('');
-  const bruto = cajaPlegable('bruto', 'nom-total', 'Bruto', `<b class="nom-caja-total">${eur(r.bruto)}</b>`,
-    `${filas}<div class="nom-total"><span>Total bruto</span><b>${eur(r.bruto)}</b></div>`);
+  const falta = r.incompleto ? `<p class="nom-falta">Sin ${esc(r.incompleto)}: el total está incompleto.</p>` : '';
+  const bruto = cajaPlegable('bruto', 'nom-total', r.incompleto ? 'Bruto parcial' : 'Bruto', `<b class="nom-caja-total">${eur(r.bruto)}</b>`,
+    `${filas}<div class="nom-total"><span>Total bruto</span><b>${eur(r.bruto)}</b></div>${falta}`);
   frag.append(bruto);
 
   // 2. Neto: lo que se descuenta y el resultado
-  const irpfU = X.vigente(u.irpf, r.ym), ssU = X.vigente(u.ss, r.ym);
+  const irpfU = X.vigente(u.irpf, r.ym), ssV = X.vigente(u.ss, r.ym), ssU = ssV?.auto ? null : ssV;
   const filaIrpf = `<div class="nom-linea nom-irpf-fila"><label for="nom-irpf"><b>IRPF</b></label>
       <input class="campo nom-pct" id="nom-irpf" inputmode="decimal" placeholder="Ej. 15,5" aria-label="Porcentaje de IRPF que te retienen" value="${irpfU ? pctTxt(irpfU.pct) : ''}"><span class="nom-pct-sig">%</span>
       <span class="nom-imp">${r.irpf !== null ? '− ' + eur(r.irpf) : '—'}</span></div>
@@ -156,9 +218,9 @@ function tarjetaResultado(r, u, datos) {
       <label class="nom-ss-lab"><span class="nom-sub">Déjalo vacío para que se calcule solo.</span>
       <input class="campo" id="nom-ss" inputmode="decimal" placeholder="Automático" aria-label="Porcentaje de Seguridad Social" value="${ssU ? pctTxt(ssU.pct) : ''}"></label></details>`;
   const cierre = r.neto !== null
-    ? `<div class="nom-total nom-neto"><span>Neto aproximado</span><b>${eur(r.neto)}</b></div><p class="nom-sub">Orientativo: tu nómina real puede variar.</p>`
+    ? `<div class="nom-total nom-neto"><span>${r.incompleto ? `Neto parcial (sin ${esc(r.incompleto)})` : 'Neto aproximado'}</span><b>${eur(r.neto)}</b></div><p class="nom-sub">Orientativo: tu nómina real puede variar.</p>`
     : '<p class="nom-sub">Escribe el IRPF que te retienen para ver tu neto aproximado.</p>';
-  const neto = cajaPlegable('neto', 'nom-irpf', 'Neto',
+  const neto = cajaPlegable('neto', 'nom-irpf', r.incompleto && r.neto !== null ? 'Neto parcial' : 'Neto',
     r.neto !== null ? `<b class="nom-caja-total">${eur(r.neto)}</b>` : '<span class="nom-caja-total vacio">Pon tu IRPF</span>',
     `${filaIrpf}${filaSS}${ajusteSS}${cierre}`);
   frag.append(neto);
@@ -173,6 +235,8 @@ function tarjetaResultado(r, u, datos) {
     const t = el.value.trim();
     let nuevo = X.limpiarUsuario(X.usuario());
     nuevo[clave] = nuevo[clave].filter((x) => x.desde !== r.ym);
+    // Al vaciar la Seguridad Social se vuelve al cálculo automático desde este mes, sin tocar los anteriores
+    if (clave === 'ss' && !t) { const antes = X.vigente(nuevo.ss, r.ym); if (antes && !antes.auto) nuevo = X.ponerDato(nuevo, 'ss', { desde: r.ym, auto: true }); }
     if (t) {
       const n = Number(t.replace(',', '.'));
       if (!(n >= 0 && n <= 60)) { toast('Escribe un porcentaje entre 0 y 60'); return; }
@@ -186,32 +250,53 @@ function tarjetaResultado(r, u, datos) {
   return frag;
 }
 
-// ---------------------------------------------------------------- Subir una nómina en PDF
+// ---------------------------------------------------------------- Nóminas (se suben en Documentación)
 
-/** Tarjeta para subir una nómina: se lee en el móvil, no se envía ni se guarda */
+/** Tarjeta que lleva a Documentación, donde se suben las nóminas (se guardan allí y se leen solas) */
 function tarjetaSubir(sinDatos = false) {
-  const c = h(`<div class="tarjeta" data-id="nom-subir"><div class="fila"><span class="fila-texto"><b>${sinDatos ? 'Empieza con tu nómina' : 'Comprobar mi nómina'}</b><small>Sube el PDF: se lee en tu móvil, no se envía ni se guarda.</small></span>
-    <label class="boton ${sinDatos ? '' : 'secundario '}pequeno subir">${ICO.subir} Subir PDF<input type="file" class="solo-lectores" accept="application/pdf,.pdf" aria-label="Subir una nómina en PDF"></label></div></div>`);
-  const entrada = c.querySelector('input');
-  entrada.onchange = async () => {
-    const archivo = entrada.files && entrada.files[0];
-    entrada.value = '';
-    if (!archivo) return;
-    toast('Leyendo la nómina…');
-    try {
-      const a = NP.analizarTexto(await NP.textoDePDF(archivo));
-      if (!a.ym || (!a.escalon && !a.sueldo)) { toast('No he podido leer esta nómina. Prueba con el PDF original, no con una foto.'); return; }
-      hojaNomina(a, NP.comprobar(a, X.datosEconomicos()));
-    } catch { toast('No he podido abrir ese archivo. Tiene que ser el PDF de tu nómina.'); }
-  };
+  const c = h(`<div class="tarjeta" data-id="nom-subir"><div class="fila"><span class="fila-texto"><b>${sinDatos ? 'Empieza con tu nómina' : '¿Tienes una nómina nueva?'}</b><small>Súbela en Documentación: se guarda en tu móvil, se lee sola y se compara con las tablas.</small></span>
+    <button class="boton ${sinDatos ? '' : 'secundario '}pequeno" data-a="docs">Ir a Documentación</button></div></div>`);
+  c.querySelector('button').onclick = () => { vibrar(); document.dispatchEvent(new CustomEvent('gsw-ir', { detail: { seccion: 'documentacion', abrir: 'doc-nominas' } })); };
   return c;
 }
 
+/** Añade a la comprobación las noches y festivos que dice tu calendario (solo si hay calendario de ese año) */
+function compararConCalendario(a, c) {
+  const p = perfil();
+  // una paga extra no lleva el sueldo del mes: no se compara con las jornadas
+  if (!p || p.tipo !== 'relevos' || !a.sueldo || !a.ym || !D.hayCalendario(+a.ym.slice(0, 4))) return;
+  const uso = usoDelMes(p, a.ym), horas = X.datosEconomicos().reglas.horas_jornada;
+  const fila = (id, concepto, trio, segun, palabra) => {
+    const pagadas = (trio?.unidades || 0) / horas;
+    if (!pagadas && !segun) return;
+    const igual = pagadas === segun;
+    c.filas.push({ id, concepto, nomina: pagadas, calculo: segun, unidad: palabra, estado: igual ? 'verde' : 'amarillo',
+      texto: igual ? `Coincide con tu calendario de ${X.nombreMes(a.ym)}.` : `Tu calendario de ${X.nombreMes(a.ym)} tiene ${pctTxt(segun)} ${palabra}. Puede que se paguen el mes siguiente o que falte apuntar algún cambio.` });
+  };
+  fila('cal-noches', 'Noches pagadas', a.noct, uso.noches, 'noches');
+  fila('cal-festivos', 'Sábados, domingos y festivos pagados', a.sdf, uso.festivos, 'días');
+}
+
+/** Lee un PDF de nómina y devuelve lo leído, o null si no parece una nómina de la empresa */
+export async function leerNomina(archivo) {
+  const a = NP.analizarTexto(await NP.textoDePDF(archivo));
+  return a.ym && (a.escalon || a.sueldo) ? a : null;
+}
+
+/** Abre el resultado de la comprobación de una nómina ya leída */
+export function revisarNomina(a, opciones) {
+  const datos = X.datosEconomicos();
+  if (!datos) { toast('Los datos económicos no están disponibles ahora mismo.'); return; }
+  const c = NP.comprobar(a, datos);
+  if (c.tablaOk) compararConCalendario(a, c);
+  hojaNomina(a, c, opciones);
+}
+
 const ESTADOS = { verde: ['✓', 'Correcto'], amarillo: ['!', 'Revisa'], rojo: ['✕', 'No coincide'] };
-const valorFila = (f) => (f.porcentaje ? `${pctTxt(f.nomina)} %` : eur(f.nomina));
+const valorFila = (f) => (f.porcentaje ? `${pctTxt(f.nomina)} %` : f.unidad ? `${pctTxt(f.nomina)} ${f.unidad}` : eur(f.nomina));
 
 /** Hoja con lo que se ha leído, la comprobación y el botón para usar los datos */
-function hojaNomina(a, c) {
+function hojaNomina(a, c, { guardada = false } = {}) {
   const datos = X.datosEconomicos(), p = c.propuesta, nombre = X.nombreMes(a.ym);
   const leido = [
     p.escalon ? `Escalón ${p.escalon}` : null,
@@ -222,25 +307,30 @@ function hojaNomina(a, c) {
   ].filter(Boolean);
   const filas = c.filas.map((f) => `<div class="nom-comp"><span class="nom-sem ${f.estado}" aria-hidden="true">${ESTADOS[f.estado][0]}</span>
       <span class="fila-texto"><b>${esc(f.concepto)} · ${ESTADOS[f.estado][1]}</b><small>${esc(f.texto)}</small></span><span class="nom-imp">${valorFila(f)}</span></div>`).join('');
+  // una nómina normal sin plus tóxico: quizá el puesto nuevo no lo tiene (se pregunta antes de conservar los puntos)
+  const quitaTpp = !!(a.sueldo && !a.tpp && !a.hayBaja && X.vigente(X.usuario().params, a.ym)?.tpp > 0);
   const v = h(`<div class="form-hoja"><h3>Tu nómina de ${esc(nombre)}</h3>
-    <div class="sub">Esto es lo que he leído. Todavía no se ha guardado nada.</div>
+    <div class="sub">${guardada ? 'El PDF está guardado en «Mis nóminas», solo en este móvil. Tus datos de cálculo aún no han cambiado.' : 'Esto es lo que he leído. Tus datos de cálculo aún no han cambiado.'}</div>
     <p class="nom-leido">${leido.length ? esc(leido.join(' · ')) : 'No he encontrado tus datos.'}</p>
     ${c.tablaOk ? `<div class="nom-comps">${filas || '<p class="ayuda">No he encontrado importes que comprobar.</p>'}</div>` : `<p class="ayuda">Todavía no tengo las tablas de sueldos de ${esc(nombre.split(' ').pop())}, así que no puedo comprobar los importes. Sí puedo usar tus datos.</p>`}
     ${c.avisos.map((x) => `<p class="ayuda">${esc(x)}</p>`).join('')}
-    <p class="ayuda">Al pulsar «Usar estos datos» se guardan solo estos números en este móvil. El PDF no se guarda.</p>
-    <button class="boton" id="n-usar">Usar estos datos</button><button class="boton secundario" id="n-cerrar">Cerrar sin guardar</button></div>`);
+    ${c.filas.length ? '<p class="ayuda">«Correcto» significa que el precio de cada concepto coincide con las tablas. Las horas y los días son los que pone la nómina: compruébalos tú.</p>' : ''}
+    ${!X.usuario().params.length && p.escalon && datos?.tablas?.[0] && a.ym > datos.tablas[0].desde ? `<p class="ayuda">Como es tu primer dato, se usará desde ${esc(X.nombreMes(datos.tablas[0].desde))}. Si tu escalón cambió después, corrígelo en Ajustes.</p>` : ''}
+    ${quitaTpp ? `<label class="check-fila"><input type="checkbox" id="n-sin-tpp" checked> Esta nómina no lleva plus tóxico: dejar mis puntos TPP a 0 desde ${esc(nombre)}</label>` : ''}
+    <button class="boton" id="n-usar">Usar estos datos para calcular</button><button class="boton secundario" id="n-cerrar">Cerrar sin cambiar mis datos</button></div>`);
   $('#n-cerrar', v).onclick = () => cerrarHoja();
   $('#n-usar', v).onclick = () => {
     let nuevo = X.limpiarUsuario(X.usuario());
     if (p.escalon) {
       const previo = X.vigente(nuevo.params, a.ym);
-      const entrada = { desde: a.ym, escalon: p.escalon, categoria: p.categoria || previo?.categoria || '', puestoId: previo?.puestoId || '', antiguedad: p.antiguedad || previo?.antiguedad || '', tpp: p.tpp ?? previo?.tpp ?? 0 };
-      const igual = previo && ['escalon', 'categoria', 'antiguedad', 'tpp'].every((k) => previo[k] === entrada[k]);
-      if (!igual) {
-        const inicio = datos?.tablas?.[0]?.desde;
-        if (!nuevo.params.length && inicio && a.ym >= inicio) entrada.desde = inicio; // sin datos previos: valen desde que empiezan las tablas
-        nuevo = X.ponerDato(nuevo, 'params', entrada);
-      }
+      const entrada = { desde: a.ym, escalon: p.escalon, categoria: p.categoria || previo?.categoria || '', puestoId: previo?.puestoId || '', antiguedad: p.antiguedad || previo?.antiguedad || '', tpp: p.tpp ?? ($('#n-sin-tpp', v)?.checked ? 0 : previo?.tpp ?? 0),
+        // una paga extra no trae el plus tóxico: esos puntos son copiados, no leídos
+        tppHeredado: p.tpp === null && !$('#n-sin-tpp', v)?.checked && !a.sueldo && !nuevo.params.some((x) => x.desde === a.ym && !x.tppHeredado) };
+      const inicio = datos?.tablas?.[0]?.desde;
+      // sin datos previos valen además desde que empiezan las tablas
+      if (!nuevo.params.length && inicio && a.ym > inicio) nuevo = X.ponerDato(nuevo, 'params', { ...entrada, desde: inicio });
+      // siempre queda anotado en el mes de la nómina: así subir después una anterior no lo cambia
+      nuevo = X.ponerDato(nuevo, 'params', entrada);
     }
     if (p.irpfPct !== null) nuevo = X.ponerDato(nuevo, 'irpf', { desde: a.ym, pct: p.irpfPct, origen: 'nomina' });
     X.guardarUsuario(nuevo); cerrarHoja(); vibrar(); toast('Datos guardados'); refrescarTodo(true);
@@ -269,7 +359,7 @@ export function tarjetaNominaAjustes() {
   const hoy = D.hoy(), ym = X.ymDe(hoy.getFullYear(), hoy.getMonth());
   const filas = u.params.map((x) => `<div class="cambio-item"><span class="fila-texto"><b>Desde ${esc(X.nombreMes(x.desde))}</b><small>Escalón ${x.escalon}${x.categoria ? ` · ${esc(x.categoria)}` : ''}${x.antiguedad ? ` · antigüedad ${esc(x.antiguedad.split('-').reverse().join('/'))}` : ''}${x.tpp ? ` · TPP ${String(x.tpp).replace('.', ',')}` : ''}</small></span>
     <button class="icono-btn" data-quitar="${x.desde}" aria-label="Quitar">✕</button></div>`).join('');
-  const irpf = X.vigente(u.irpf, ym), ss = X.vigente(u.ss, ym);
+  const irpf = X.vigente(u.irpf, ym), ssV = X.vigente(u.ss, ym), ss = ssV?.auto ? null : ssV;
   const det = h(`<details class="grupo" id="g-nomina-datos" data-id="aj-nomina">
     <summary><span class="ico">${ICO.nomina}</span><span><b>Mis datos de nómina</b><small>${u.params.length ? esc(resumenDatos(u, ym)) : 'Sin completar'}</small></span>${ICO.flecha}</summary>
     <div class="grupo-cuerpo">
@@ -304,6 +394,8 @@ export function hojaDatos() {
     const lec = eco.leer();
     if (!lec.entrada) { $('#d-aviso', v).textContent = 'Elige tu escalón (o tu puesto) para poder calcular.'; return; }
     let nuevo = X.ponerDato(X.usuario(), 'params', lec.entrada);
+    // nunca se pisa lo que ya había en el mes de la nómina o después
+    if (lec.delMes && !X.usuario().params.some((x) => x.desde >= lec.delMes.desde)) nuevo = X.ponerDato(nuevo, 'params', lec.delMes);
     if (lec.irpf) nuevo = X.ponerDato(nuevo, 'irpf', lec.irpf);
     X.guardarUsuario(nuevo);
     if (lec.puestoNombre && lec.puestoNombre !== p.puesto) guardarPerfil({ ...perfil(), puesto: lec.puestoNombre });
