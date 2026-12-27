@@ -24,6 +24,10 @@ t('el día de referencia no se pierde al pasar por febrero', () => {
   const c = R.limpiarConfig({ contratos: [{ desde: '2025-08-31' }] });
   assert.deepEqual([R.tramoEn('2026-02-28', c).tramo, R.tramoEn('2026-08-30', c).tramo, R.tramoEn('2026-08-31', c).tramo], [2, 2, 3]);
 });
+t('con contratos sueltos asciende el día en que completa los 6 meses', () => {
+  const c = R.limpiarConfig({ contratos: [{ desde: '2025-08-01', hasta: '2025-08-01' }, { desde: '2025-09-01' }] });
+  assert.deepEqual([R.tramoEn('2026-02-28', c).tramo, R.tramoEn('2026-03-01', c).tramo], [1, 2]);
+});
 t('un contrato posterior no cambia la antigüedad de antes', () => {
   const c = R.limpiarConfig({ contratos: [{ desde: '2020-01-01', hasta: '2020-12-31' }, { desde: '2027-01-01' }] });
   assert.equal(R.fechaAntiguedad(c, '2020-12-31'), '2020-01-01');

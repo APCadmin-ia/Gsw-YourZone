@@ -77,9 +77,8 @@ export function calculadorTramos(cfg, trabajados = []) {
   };
   const serie = (inicio, tramoInicial) => {
     const t0 = aFecha(inicio);
-    let tramo = tramoInicial, previos = 0, efectivos = 0, ancla = null, meta = null, usado = 0;
-    // la fecha de referencia se mantiene de un tramo a otro (31 de agosto no se queda en 28 al pasar por febrero)
-    const marcar = () => { const total = usado + tramoDias - previos; meta = sumarDias(sumarMeses(ancla, Math.floor(total / 30)), total % 30); };
+    // `usado` = lo ya gastado de la racha en tramos anteriores: se mantiene la fecha de referencia de un tramo a otro
+    let tramo = tramoInicial, previos = 0, efectivos = 0, ancla = null, usado = 0;
     const estados = [{ tramo, meses: 0, dias: 0 }]; // estados[i] = antes de trabajar el día inicio+i
     return (fecha) => {
       const n = Math.round((aFecha(fecha) - t0) / 864e5);
@@ -89,15 +88,15 @@ export function calculadorTramos(cfg, trabajados = []) {
         const contratado = per.length ? per.some((p) => k >= p.desde && k <= p.hasta) : true;
         if (contratado && !ancla) {
           ancla = d; usado = 0;
-          marcar();
         }
         if (!contratado && ancla) { previos += llevado(ancla, d) - usado; ancla = null; }
         if (dias.has(k)) efectivos++;
-        const porTiempo = contratado && manana >= meta;
+        // la misma cuenta decide el ascenso y lo que se lleva
+        const falta = tramoDias - previos;
+        const porTiempo = contratado && llevado(ancla, manana) - usado >= falta;
         if (porTiempo || efectivos >= DIAS_TRAMO) {
-          const total = usado + tramoDias - previos;
           tramo++; previos = 0; efectivos = 0;
-          if (porTiempo) { usado = total; marcar(); } else ancla = null;
+          if (porTiempo) usado += falta; else ancla = null;
         }
         estados.push({ tramo, meses: (previos + (ancla ? Math.max(0, llevado(ancla, manana) - usado) : 0)) / 30, dias: efectivos });
       }
