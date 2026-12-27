@@ -134,6 +134,7 @@ export function validarCopia(c) {
   if (perfil.tipo === 'relevos') { datos.cambios = limpiarCambios(d.cambios); datos.bajas = B.limpiarBajas(d.bajas); }
   if (perfil.tipo === 'oficina') { datos.vacaciones = O.limpiarVacaciones(d.vacaciones); datos.horasExtra = O.limpiarHoras(d.horasExtra); datos.bajas = B.limpiarBajas(d.bajas); }
   if (perfil.tipo === 'eventual') { datos.jornadas = E.limpiarJornadas(d.jornadas); datos.bajas = B.limpiarBajas(d.bajas); }
+  if (d.economico === undefined) delete datos.economico; // copia sin datos de nómina: los actuales se conservan
   if (d.bajas === undefined) delete datos.bajas; // copia antigua sin bajas: las actuales no se tocan
   return { perfil, datos, exportado: typeof c.exportado === 'string' ? c.exportado.slice(0, 30) : null };
 }
@@ -200,7 +201,8 @@ export function aplicarCopia(copia) {
     throw new ErrorCopia(`Con esta copia tendrías ${actuales.length + nuevas.length} notas y el máximo es ${LIMITES.notas}: borra algunas antes de cargarla`);
   }
   borrarDatosTipo(d.bajas === undefined ? ['gsw2.bajas'] : []);
-  if (d.economico && (d.economico.params.length || d.economico.irpf.length || d.economico.ss.length)) X.guardarUsuario(d.economico);
+  // si la copia trae datos de nómina (aunque estén vacíos), sustituyen a los actuales: no se mezclan con datos ajenos
+  if (d.economico) X.guardarUsuario(d.economico);
   if (d.cambios) P.escribir('gsw2.cambios', d.cambios);
   if (d.vacaciones) O.guardarVacaciones(d.vacaciones);
   if (d.horasExtra) O.guardarTodasHoras(d.horasExtra);

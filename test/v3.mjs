@@ -385,5 +385,17 @@ t('«marzo del año pasado»', AG.mesPreguntado(' que irpf tenia en marzo del an
 t('«el año pasado» sin mes: pide el mes', /dime de qué mes/.test(nom('qué irpf tenía el año pasado')), nom('qué irpf tenía el año pasado'));
 t('«el mes que viene y este mes»: de uno en uno', !/€/.test(nom('cuánto cobro el mes que viene y este mes', { ref: new Date(2027, 1, 10) })), nom('cuánto cobro el mes que viene y este mes', { ref: new Date(2027, 1, 10) }));
 
+t('«paga de marzo pasado» el 23 de marzo es la del año anterior', AG.mesPreguntado(' cuanto cobre en la paga de marzo pasado ', new Date(2027, 2, 23), [2027]) === '2026-03');
+for (const q of ['qué irpf tenía en la nómina anterior', 'cuánto cobro en mi próxima nómina']) t(`pide el mes: ${q}`, /dime de qué mes/.test(nom(q)), nom(q));
+{
+  const C = await import('../js/copia.js');
+  X.guardarUsuario(u);
+  C.aplicarCopia({ datos: { notas: [], contactos: [], economico: X.limpiarUsuario(null) } });
+  t('copia sin datos de nómina guardados: sustituye', X.usuario().params.length === 0);
+  X.guardarUsuario(u);
+  C.aplicarCopia({ datos: { notas: [], contactos: [] } });
+  t('copia antigua sin apartado de nómina: conserva', X.usuario().params.length === 1);
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

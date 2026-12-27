@@ -62,7 +62,8 @@ export function mesPreguntado(s, ref, anios) {
     const ant = [...PAGAS].reverse().find((x) => x < ref.getMonth() || (x === ref.getMonth() && ref.getDate() >= 15));
     return ant === undefined ? X.ymDe(ref.getFullYear() - 1, PAGAS[3]) : X.ymDe(ref.getFullYear(), ant);
   }
-  // «marzo pasado», aunque estemos en marzo, es el del año anterior
+  // «marzo pasado», aunque estemos en marzo, es el del año anterior (y manda sobre la fecha de cobro de la paga)
+  if (m >= 0 && !anio && has(s, new RegExp(` (${MESES[m]} pasado|pasado ${MESES[m]}) `))) return X.ymDe(ref.getFullYear() - (m >= ref.getMonth() ? 1 : 0), m);
   // Una paga con su mes («la paga de marzo»): se abona el día 15, así que se sabe si ya pasó o está por llegar
   if (m >= 0 && !anio && has(s, / (paga|extra) /) && !has(s, CON_PAGA)) {
     const enPasado = has(s, / (tenia|tenian|era|aplicaban|aplicaron|retenian|retuvieron|quitaban|quitaron|pagaban|cobraba|ganaba|cobre|gane|ingrese|cobrado|pagaron|ultima|anterior|pasada|pasado) /);
@@ -140,7 +141,9 @@ export function nomina(q, ctx) {
 
   // Un año sin mes («en 2026») no se contesta con el dato de otro periodo
   const meses = MESES.filter((m) => s.includes(` ${m} `)).length;
-  const sinMes = ((/ 20\d\d /.test(s) || RELANIO.test(s)) && !meses && !RELATIVO.test(s)) || meses > 1 || / y (el )?(mes )?(que viene|siguiente|proximo|anterior|pasado) | y (este|el) mes /.test(s); // y con dos meses, que elija uno
+  const sinMes = ((/ 20\d\d /.test(s) || RELANIO.test(s)) && !meses && !RELATIVO.test(s)) || meses > 1
+    // «la nómina anterior» o «la próxima nómina» pueden ser dos meses distintos según cuándo se cobre: se pregunta
+    || (!meses && / (anterior|pasada|ultima|proxima|siguiente) nomina | nomina (anterior|pasada|que viene|siguiente|proxima) /.test(s)) || / y (el )?(mes )?(que viene|siguiente|proximo|anterior|pasado) | y (este|el) mes /.test(s); // y con dos meses, que elija uno
   const pideMes = { texto: 'Lo miro mes a mes: dime de qué mes, por ejemplo «en marzo de 2027».' };
 
   // «las extras» sin decir horas ni paga: puede ser cualquiera de las dos
