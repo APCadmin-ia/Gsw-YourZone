@@ -29,9 +29,11 @@ export function contactos(q, listaTotal = [...C.propios(), ...C.oficiales()]) {
   }
   // Primero los que coinciden con todo; si no hay, con alguna palabra
   let l = C.buscar(palabras.join(' '), listaTotal);
+  const exacto = l.length > 0;
   if (!l.length) l = listaTotal.filter((c) => palabras.some((w) => w.length > 3 && C.buscar(w, [c]).length));
   if (!l.length) return { texto: `No tengo ningún número de «${palabras.join(' ')}». La lista oficial de la empresa todavía no está completa; si lo consigues, guárdalo en Contactos > Añadir contacto.` };
-  return { texto: l.slice(0, 8).map((c) => `• ${c.nombre}: ${c.numero}${c.nota ? ` (${c.nota})` : ''}`).join('\n') + (l.length > 8 ? `\n…y ${l.length - 8} más en Contactos.` : '') };
+  const aviso = exacto ? '' : `No tengo «${palabras.join(' ')}» tal cual. Lo más parecido (comprueba que es el que buscas):\n`;
+  return { texto: aviso + l.slice(0, 8).map((c) => `• ${c.nombre}: ${c.numero}${c.nota ? ` (${c.nota})` : ''}`).join('\n') + (l.length > 8 ? `\n…y ${l.length - 8} más en Contactos.` : '') };
 }
 
 // ================= Nómina =================
@@ -47,8 +49,20 @@ export function mesPreguntado(s, ref, anios) {
   if (has(s, / este mes /)) return relativo(0); // «este mes» es el mes real, aunque no tenga calendario
   const anio = (s.match(/ (20\d\d) /) || [])[1];
   const m = MESES.findIndex((x) => s.includes(` ${x} `));
+  // «la siguiente paga» o «la última paga»: la que toca según la fecha (marzo, julio, octubre, diciembre; se abonan el día 15)
+  const PAGAS = [2, 6, 9, 11];
+  if (m < 0 && has(s, / (proxima|siguiente) (paga|extra) /)) {
+    const sig = PAGAS.find((x) => x > ref.getMonth() || (x === ref.getMonth() && ref.getDate() <= 15));
+    return sig === undefined ? X.ymDe(ref.getFullYear() + 1, PAGAS[0]) : X.ymDe(ref.getFullYear(), sig);
+  }
+  if (m < 0 && has(s, / (ultima|anterior|pasada) (paga|extra) /)) {
+    const ant = [...PAGAS].reverse().find((x) => x < ref.getMonth() || (x === ref.getMonth() && ref.getDate() > 15));
+    return ant === undefined ? X.ymDe(ref.getFullYear() - 1, PAGAS[3]) : X.ymDe(ref.getFullYear(), ant);
+  }
+  // «marzo pasado», aunque estemos en marzo, es el del año anterior
+  if (m >= 0 && !anio && has(s, / pasado /)) return X.ymDe(ref.getFullYear() - (m >= ref.getMonth() ? 1 : 0), m);
   // En pasado («cuánto cobré en diciembre») es el último diciembre, no el que viene
-  if (m >= 0 && !anio && has(s, / (cobre|gane|ingrese|cobrado|pagaron|pasado) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() ? 1 : 0), m);
+  if (m >= 0 && !anio && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() ? 1 : 0), m);
   // en futuro («cobraré en enero») es el siguiente que llegue
   if (m >= 0 && !anio && m < ref.getMonth() && has(s, / (cobrare|ganare|ingresare|voy a cobrar|voy a ganar|vas a cobrar|cobraria) /)) return X.ymDe(ref.getFullYear() + 1, m);
   // «el próximo enero» o «enero que viene»: el siguiente que llegue
@@ -60,7 +74,8 @@ export function mesPreguntado(s, ref, anios) {
 
 /** Si la pregunta nombra un mes (por su nombre o «el que viene», «el anterior»…) */
 const RELATIVO = / (este mes|mes pasado|pasado mes|mes anterior|ultimo mes|mes que viene|proximo mes|mes proximo|siguiente mes|mes siguiente) /;
-const nombraMes = (s) => MESES.some((m) => s.includes(` ${m} `)) || RELATIVO.test(s) || / 20\d\d /.test(s);
+const POR_PAGA = / (proxima|siguiente|ultima|anterior|pasada) (paga|extra) /;
+const nombraMes = (s) => POR_PAGA.test(s) || MESES.some((m) => s.includes(` ${m} `)) || RELATIVO.test(s) || / 20\d\d /.test(s);
 
 const PRECIOS = [
   { re: / (nocturn\w*|noche|noches) /, campo: 'nocturno_hora', nombre: 'La hora de nocturnidad', art: 17 },
@@ -70,7 +85,7 @@ const PRECIOS = [
 // Palabras que puede llevar una pregunta sobre «cuánto cobro un mes». Si hay alguna más, se pregunta otra cosa
 // (un permiso, las vacaciones, un supuesto…) y es mejor no contestar con el sueldo del mes.
 const DE_UN_MES = new Set((`cuanto cuanta que voy vas a cobrar cobro cobrare cobre cobraria gano ganare ganar ingreso ingresare me toca corresponde
-  mi mis la el de del en para este ese mes que viene pasado anterior proximo siguiente ultimo nomina sueldo neto bruto salario paga extra con
+  mi mis la el de del en para este ese mes que viene pasado anterior proximo siguiente ultimo nomina sueldo neto bruto salario paga extra con proxima ultima pasada
   es sera seria va y aproximadamente mas o menos tengo limpio sale saldra queda quedara dinero total ${MESES.join(' ')}`).split(/\s+/));
 const soloCon = (lista, s) => s.trim().split(' ').every((w) => lista.has(w) || /^20\d\d$/.test(w));
 const esDeUnMes = (s) => soloCon(DE_UN_MES, s);

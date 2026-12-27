@@ -263,5 +263,15 @@ t('«¿cuánto cobré?» sin mes: que diga cuál', /dime de qué mes/.test(nom('
   t('entrada a mitad de mes: aviso claro', /no reparte por fecha de entrada/.test(r.avisos[0] || ''), r.avisos[0]);
 }
 
+t('«marzo pasado» en marzo es el año anterior', AG.mesPreguntado(' cuanto cobre en marzo pasado ', new Date(2027, 2, 20), [2027]) === '2026-03');
+t('siguiente paga en febrero es marzo; en abril, julio', AG.mesPreguntado(' cuanto cobro en la siguiente paga extra ', new Date(2027, 1, 10), [2027]) === '2027-03' && AG.mesPreguntado(' mi proxima paga ', new Date(2027, 3, 10), [2027]) === '2027-07' && /paga extra de julio/i.test(nom('cuánto cobro en la próxima paga extra', { ref: new Date(2027, 3, 10) })), nom('cuánto cobro en la próxima paga extra', { ref: new Date(2027, 3, 10) }));
+{
+  const r = AG.contactos('teléfono de mantenimiento eléctrico', [{ nombre: 'Mantenimiento mecánico', numero: '9140' }]);
+  t('contacto parecido: lo avisa', /Lo más parecido/.test(r.texto), r.texto);
+  const x = X.calcularMes('2027-02', { tipo: 'oficina', trabajados: 20, diasTpp: 20, noches: 0, festivos: 0, horasExtra: 5 }, X.limpiarUsuario({ params: [{ desde: '2026-01', escalon: 18, categoria: 'Oficial 1', antiguedad: '2017-07-05', tpp: 3 }] }), datos);
+  const p3 = datos.tablas[0].tpp.find((y) => y.puntos === 3).euros_hora;
+  t('TPP también en horas extra', Math.abs(x.lineas.find((y) => y.id === 'tpp').importe - (165 * p3)) < 0.011);
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

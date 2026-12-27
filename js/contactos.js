@@ -71,7 +71,7 @@ export async function cargarOficiales(cargador = () => fetch('data/contactos.jso
 export const sinTildes = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 /** Contactos cuyo nombre, grupo, nota o número contienen todas las palabras buscadas */
 export function buscar(texto, lista = [...propios(), ...oficiales()]) {
-  const palabras = sinTildes(texto).split(/\s+/).filter(Boolean);
+  const palabras = sinTildes(texto).replace(/\+34/g, '').split(/\s+/).filter(Boolean);
   if (!palabras.length) return lista;
   return lista.filter((c) => {
     const t = sinTildes(`${c.nombre} ${c.grupo || ''} ${c.nota || ''}`) + ' ' + c.numero.replace(/\D/g, '');

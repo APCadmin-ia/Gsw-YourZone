@@ -207,7 +207,9 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   if (uso.horasSdfExtra > 0) add('festivo', 'Plus sábado, domingo y festivo', uso.horasSdfExtra * b.esc.plus_sdf_hora, `${f(uso.horasSdfExtra)} h extra hechas en sábado, domingo o festivo × ${euros(b.esc.plus_sdf_hora)} la hora (art. 18; más de 1 h, y con más de 4 h la jornada entera).`, true);
   const tpp = (b.t.tpp || []).find((x) => x.puntos === b.p.tpp);
   const diasTpp = uso.diasTpp ?? (uso.trabajados || 0); // con vacaciones incluidas: en ellas se mantienen los complementos del puesto (art. 26)
-  if (b.p.tpp > 0 && tpp && diasTpp > 0) add('tpp', 'Plus tóxico, penoso y peligroso', diasTpp * horas * tpp.euros_hora, `${f(diasTpp)} ${diasTpp === 1 ? 'día' : 'días'}${uso.diasTpp > uso.trabajados ? ' (vacaciones incluidas, art. 26)' : ''} × ${horas} h × ${euros(tpp.euros_hora)} la hora (${f(tpp.puntos)} ${tpp.puntos === 1 ? 'punto' : 'puntos'}, art. 19).`, true);
+  // las horas extra hechas en el mismo puesto también generan el plus (art. 19)
+  const horasTpp = diasTpp * horas + (uso.horasExtra || 0);
+  if (b.p.tpp > 0 && tpp && horasTpp > 0) add('tpp', 'Plus tóxico, penoso y peligroso', horasTpp * tpp.euros_hora, `${f(diasTpp)} ${diasTpp === 1 ? 'día' : 'días'}${uso.diasTpp > uso.trabajados ? ' (vacaciones incluidas, art. 26)' : ''} × ${horas} h${uso.horasExtra > 0 ? ` + ${f(uso.horasExtra)} h extra` : ''} × ${euros(tpp.euros_hora)} la hora (${f(tpp.puntos)} ${tpp.puntos === 1 ? 'punto' : 'puntos'}, art. 19).`, true);
   if (b.p.tpp > 0 && !tpp && diasTpp > 0) { res.incompleto = 'el plus tóxico'; res.avisos.push(`La tabla no tiene precio para ${f(b.p.tpp)} puntos TPP: no está sumado.`); }
   if (uso.horasExtra > 0) {
     const base = b.esc.calculo_horas_extra_mes + (b.cat ? b.nq * b.cat.fijo_mes : 0);

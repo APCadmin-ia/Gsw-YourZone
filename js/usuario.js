@@ -107,7 +107,11 @@ async function vaciarCola() {
   try {
     // text/plain evita la comprobación CORS previa que Apps Script no admite
     await fetch(URL_REGISTRO, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(cola) });
-    localStorage.setItem(K_COLA, '[]');
+    // se quitan solo los enviados: puede haber entrado alguno mientras tanto
+    const enviados = new Set(cola.map((x) => JSON.stringify(x)));
+    let ahora = [];
+    try { ahora = JSON.parse(localStorage.getItem(K_COLA) || '[]'); } catch { ahora = []; }
+    localStorage.setItem(K_COLA, JSON.stringify(ahora.filter((x) => !enviados.has(JSON.stringify(x)))));
   } catch { /* se reintenta en el próximo uso */ }
 }
 
