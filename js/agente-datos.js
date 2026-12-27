@@ -86,7 +86,7 @@ const PRECIOS = [
 // (un permiso, las vacaciones, un supuesto…) y es mejor no contestar con el sueldo del mes.
 const DE_UN_MES = new Set((`cuanto cuanta que voy vas a cobrar cobro cobrare cobre cobraria gano ganare ganar ingreso ingresare me toca corresponde
   mi mis la el de del en para este ese mes que viene pasado anterior proximo siguiente ultimo nomina sueldo neto bruto salario paga extra con proxima ultima pasada
-  es sera seria va y aproximadamente mas o menos tengo limpio sale saldra queda quedara dinero total ${MESES.join(' ')}`).split(/\s+/));
+  es cual al sera seria va y aproximadamente mas o menos tengo limpio sale saldra queda quedara dinero total ${MESES.join(' ')}`).split(/\s+/));
 const soloCon = (lista, s) => s.trim().split(' ').every((w) => lista.has(w) || /^20\d\d$/.test(w));
 const esDeUnMes = (s) => soloCon(DE_UN_MES, s);
 // Igual para los precios: ante una palabra que no se espera (un supuesto, un permiso…) es mejor no dar una cifra
@@ -199,7 +199,7 @@ export function nomina(q, ctx) {
 
   // Cuánto voy a cobrar
   const cuanto = has(s, / (cuanto|cuanta|que) .*(cobro|cobrare|cobrar|cobre|gano|ganare|ingreso|ingresare) /) || has(s, / (mi|la) nomina (de|del) /) ||
-    has(s, / (cuanto|cuanta) .*(neto|bruto|sueldo|paga extra|de paga) /) || has(s, / (mi) (sueldo|neto|bruto|salario|paga extra) /);
+    has(s, / (cuanto|cuanta) .*(neto|bruto|sueldo|paga extra|de paga|la paga|mi paga) /) || has(s, / (mi) (sueldo|neto|bruto|salario|paga extra) /);
   if (!cuanto || !esDeUnMes(s)) return null;
   // Un año sin mes («cuánto cobro en 2026») no se contesta con la previsión de otro periodo
   if (/ 20\d\d /.test(s) && !MESES.some((m) => s.includes(` ${m} `)) && !RELATIVO.test(s)) return { texto: 'Calculo mes a mes: dime de qué mes, por ejemplo «cuánto cobro en marzo».' };

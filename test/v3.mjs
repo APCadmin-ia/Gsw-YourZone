@@ -306,5 +306,7 @@ t('«total de paga extra» es solo la paga', !/Salario/.test(nom('cuánto cobro 
   t('dos turnos un domingo: un solo plus', E.jornadas().length === 2 && uso.festivos === 1, JSON.stringify([E.jornadas().length, uso.festivos]));
 }
 
+t('«la paga de marzo» y «cuál es mi sueldo» tienen respuesta', /paga extra de marzo/i.test(nom('cuánto es la paga de marzo')) && /brutos/.test(nom('cuál es mi sueldo')) && /brutos/.test(nom('cuánto cobro al mes')), nom('cuánto es la paga de marzo'));
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);
