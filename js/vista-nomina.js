@@ -325,7 +325,7 @@ function hojaNomina(a, c, { guardada = false } = {}) {
       const previo = X.vigente(nuevo.params, a.ym);
       const entrada = { desde: a.ym, escalon: p.escalon, categoria: p.categoria || previo?.categoria || '', puestoId: previo?.puestoId || '', antiguedad: p.antiguedad || previo?.antiguedad || '', tpp: p.tpp ?? ($('#n-sin-tpp', v)?.checked ? 0 : previo?.tpp ?? 0),
         // una paga extra no trae el plus tóxico: esos puntos son copiados, no leídos
-        tppHeredado: p.tpp === null && !$('#n-sin-tpp', v)?.checked && !a.sueldo };
+        tppHeredado: p.tpp === null && !$('#n-sin-tpp', v)?.checked && !a.sueldo && !nuevo.params.some((x) => x.desde === a.ym && !x.tppHeredado) };
       const inicio = datos?.tablas?.[0]?.desde;
       // sin datos previos valen además desde que empiezan las tablas
       if (!nuevo.params.length && inicio && a.ym > inicio) nuevo = X.ponerDato(nuevo, 'params', { ...entrada, desde: inicio });

@@ -83,7 +83,7 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
   nota();
 
   // Rellenar los campos con una nómina en PDF (nada se guarda hasta que la persona pulse «Guardar»)
-  let irpfLeido = null, antLeida = '', ymNomina = '';
+  let irpfLeido = null, antLeida = '', ymNomina = '', tppCopiado = null;
   const poner = (c, v) => { const sel = q(c); if (!sel || v === null || v === undefined || v === '') return; const antes = sel.value; sel.value = String(v); if (sel.tagName === 'SELECT' && sel.value !== String(v)) sel.value = antes; };
   q('pdf').onchange = async () => {
     const archivo = q('pdf').files && q('pdf').files[0];
@@ -102,6 +102,13 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
       // nómina normal sin plus tóxico: no se arrastran los puntos del puesto anterior (se avisa para revisarlo)
       const sinTpp = !!(a.sueldo && !a.tpp && !a.hayBaja && +q('tpp').value > 0);
       if (sinTpp) q('tpp').value = '0';
+      // la paga extra no trae el plus tóxico: valen los puntos que había ese mes, marcados como copiados
+      tppCopiado = null;
+      if (!a.tpp && !a.sueldo) {
+        const previo = X.vigente(X.usuario().params, a.ym);
+        if (previo) q('tpp').value = String(previo.tpp);
+        if (!X.usuario().params.some((x) => x.desde === a.ym && !x.tppHeredado)) tppCopiado = +q('tpp').value || 0;
+      }
       antLeida = p.antiguedad || ''; // aunque el campo no se vea en esta pantalla
       const inicio = datos.tablas[0].desde;
       if (mostrarDesde) poner('desde', sinDatos ? inicio : a.ym); // sin datos previos valen desde que empiezan las tablas, aunque la nómina sea anterior
@@ -138,6 +145,7 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
         desde: mostrarDesde ? q('desde').value : desde,
         escalon, categoria: q('cat').value, antiguedad: mostrarAnt ? q('ant').value : (base.antiguedad || antLeida),
         tpp: +q('tpp').value || 0, puestoId: p ? p.id : '',
+        ...(tppCopiado !== null && (+q('tpp').value || 0) === tppCopiado ? { tppHeredado: true } : {}),
       } : null;
       const avisos = [];
       if (entrada && entrada.categoria && !entrada.antiguedad) avisos.push('Pon la fecha de antigüedad para contar los quinquenios.');

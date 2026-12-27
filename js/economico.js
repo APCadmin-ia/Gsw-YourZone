@@ -97,6 +97,9 @@ export function limpiarUsuario(o) {
       ...(x.tppHeredado === true ? { tppHeredado: true } : {}), // puntos no leídos en esa nómina, sino copiados
     };
   });
+  // Los puntos TPP copiados (nóminas que no los traen) se recalculan siempre desde el último dato real, también tras borrar o añadir meses
+  let tpp = out.params.find((x) => !x.tppHeredado)?.tpp;
+  for (const x of out.params) { if (!x.tppHeredado) tpp = x.tpp; else if (tpp !== undefined) x.tpp = tpp; }
   for (const k of ['irpf', 'ss']) out[k] = por(o[k], (x) => { if (k === 'ss' && x.auto === true) return { desde: x.desde, auto: true }; /* desde aquí, otra vez automática */ const p = pctValido(x.pct); return p === null ? null : { desde: x.desde, pct: p, ...(x.origen === 'nomina' ? { origen: 'nomina' } : {}) }; });
   return out;
 }
@@ -108,13 +111,7 @@ export const vigente = (lista, ym) => { let r = null; for (const x of lista || [
 export function ponerDato(u, clave, entrada) {
   const nuevo = limpiarUsuario(u);
   nuevo[clave] = [...nuevo[clave].filter((x) => x.desde !== entrada.desde), entrada];
-  const out = limpiarUsuario(nuevo);
-  // Unos puntos TPP leídos de verdad corrigen los meses siguientes que solo los habían copiado
-  if (clave === 'params' && entrada.tppHeredado !== true) {
-    const i = out.params.findIndex((x) => x.desde === entrada.desde);
-    for (let j = i + 1; i >= 0 && j < out.params.length && out.params[j].tppHeredado; j++) out.params[j].tpp = out.params[i].tpp;
-  }
-  return out;
+  return limpiarUsuario(nuevo);
 }
 
 // ================= Cálculo =================

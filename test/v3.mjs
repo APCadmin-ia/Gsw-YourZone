@@ -405,5 +405,13 @@ t('«tendré en enero» en diciembre es el enero que viene', AG.mesPreguntado(' 
   t('la paga extra no fija los puntos TPP', X.vigente(n.params, '2027-03').tpp === 2 && X.vigente(n.params, '2027-01').tpp === 1);
 }
 
+{
+  let n = X.ponerDato(null, 'params', { desde: '2027-01', escalon: 18, tpp: 1 });
+  n = X.ponerDato(n, 'params', { desde: '2027-02', escalon: 18, tpp: 3 });
+  n = X.ponerDato(n, 'params', { desde: '2027-03', escalon: 18, tpp: 3, tppHeredado: true });
+  n.params = n.params.filter((x) => x.desde !== '2027-02');
+  t('al borrar un cambio, los puntos copiados se recalculan', X.vigente(X.limpiarUsuario(n).params, '2027-03').tpp === 1);
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);
