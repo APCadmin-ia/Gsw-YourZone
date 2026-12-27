@@ -1053,9 +1053,11 @@ function confirmarReinicio() {
     <div class="aviso-suave">${IC.reiniciar}<span>Se borrará <b>todo</b> lo guardado en este móvil: perfil, días, vacaciones, notas, nóminas y ajustes. Tendrás que registrarte de nuevo. No se puede deshacer.</span></div>
     <button class="boton peligro" id="re-ok">Reiniciar ahora</button><button class="boton secundario" id="re-no">Cancelar</button></div>`);
   $('#re-no', v).onclick = cerrarHoja;
-  $('#re-ok', v).onclick = async () => {
+  $('#re-ok', v).onclick = async (ev) => {
+    ev.currentTarget.disabled = true; $('#re-no', v).disabled = true;
     // primero los archivos (nóminas y documentos): si no se pueden borrar, no se toca nada y se avisa
-    try { await P.borrarTodo(); } catch { toast('No he podido borrar tus nóminas: cierra las otras ventanas de la app y repítelo'); return; }
+    try { await P.borrarTodo(() => toast('Cierra las otras ventanas de la app para terminar de borrar')); }
+    catch { toast('No he podido borrar tus nóminas. Vuelve a intentarlo.'); cerrarHoja(); return; }
     try { localStorage.clear(); sessionStorage.clear(); } catch { /* nada */ }
     location.reload();
   };

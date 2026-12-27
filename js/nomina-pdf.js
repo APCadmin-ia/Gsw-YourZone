@@ -70,6 +70,9 @@ export function analizarTexto(texto) {
 
   const per = todo.match(/liquidaci[oó]n:?\s*(\d{2})\.(\d{2})\.(\d{2,4})\s+a/i);
   if (per && +per[2] >= 1 && +per[2] <= 12) out.ym = `${per[3].length === 2 ? '20' + per[3] : per[3]}-${per[2]}`;
+  // Un PDF con nóminas de varios meses mezclaría importes: no se lee (hay que subirlas de una en una)
+  const periodos = new Set([...todo.matchAll(/liquidaci[oó]n:?\s*\d{2}\.(\d{2})\.(\d{2,4})\s+a/gi)].map((m) => `${m[2].slice(-2)}-${m[1]}`));
+  if (periodos.size > 1) { out.ym = null; delete out.c; return { ...out, varios: true }; }
   const esc = todo.match(/ESC\.?\s*(\d{1,2})\b/i);
   if (esc && +esc[1] >= 6 && +esc[1] <= 21) out.escalon = +esc[1];
   const ant = todo.match(/Antig[uü]edad:\s*(\d{2})\.(\d{2})\.(\d{4})/i);

@@ -67,6 +67,8 @@ export function mesPreguntado(s, ref, anios) {
   if (m >= 0 && !anio && m < ref.getMonth() && has(s, / (cobrare|ganare|ingresare|voy a cobrar|voy a ganar|vas a cobrar|cobraria) /)) return X.ymDe(ref.getFullYear() + 1, m);
   // «el próximo enero» o «enero que viene»: el siguiente que llegue
   if (m >= 0 && !anio && has(s, / (proximo|proxima|siguiente|que viene) /)) return X.ymDe(ref.getFullYear() + (m > ref.getMonth() ? 0 : 1), m);
+  // «este diciembre», «este año» o el mes en el que estamos son de este año, haya o no calendario
+  if (m >= 0 && !anio && (m === ref.getMonth() || has(s, / este /))) return X.ymDe(ref.getFullYear(), m);
   if (m >= 0) return X.ymDe(anio ? +anio : (anios.includes(ref.getFullYear()) ? ref.getFullYear() : anios[0]), m);
   if (has(s, / (mes que viene|proximo mes|mes proximo|siguiente mes|mes siguiente) /)) return relativo(1);
   return porDefecto;

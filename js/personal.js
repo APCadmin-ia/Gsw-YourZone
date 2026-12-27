@@ -156,8 +156,8 @@ export const guardarDocumento = (d) => tx('readwrite', (s) => s.put(d), 'documen
 export const borrarDocumento = (id) => tx('readwrite', (s) => s.delete(id), 'documentos');
 
 /** Borra la base de datos de nóminas (reinicio completo de la app) */
-export async function borrarTodo() {
+export async function borrarTodo(alEsperar = () => {}) {
   if (dbP) { try { (await dbP).close(); } catch { /* nada */ } dbP = null; }
-  // si falla o hay otra ventana abierta, no se da por borrado
-  await new Promise((ok, ko) => { const r = indexedDB.deleteDatabase('gsw-yourzone'); r.onsuccess = () => ok(); r.onerror = r.onblocked = () => ko(new Error('No se han podido borrar los archivos')); });
+  // Si otra ventana lo tiene abierto, el borrado sigue pendiente y termina al cerrarla: se espera el resultado de verdad
+  await new Promise((ok, ko) => { const r = indexedDB.deleteDatabase('gsw-yourzone'); r.onsuccess = () => ok(); r.onerror = () => ko(new Error('No se han podido borrar los archivos')); r.onblocked = () => alEsperar(); });
 }
