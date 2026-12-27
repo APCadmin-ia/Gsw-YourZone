@@ -96,6 +96,11 @@ t('texto enorme y basura no revienta', (() => { try { N.analizarTexto('x '.repea
 t('comprobar sin mes no revienta', N.comprobar(N.analizarTexto('nada'), datos).tablaOk === false);
 t('comprobar sin escalón avisa', N.comprobar(N.analizarTexto(normal('01.10.26 a 31.10.26').replace('ESC. 18', 'ESC. xx')), datos).avisos.length > 0);
 
+// Mes parcial sin línea de antigüedad: se calcula en proporción a los días
+const parcial = N.analizarTexto(normal('01.10.26 a 31.10.26'));
+parcial.sueldo.unidades = 15; parcial.antig = null;
+t('antigüedad en mes parcial sin su línea: en proporción', N.comprobar(parcial, datos).filas.find((f) => f.id === 'antiguedad').calculo === 30.57, String(N.comprobar(parcial, datos).filas.find((f) => f.id === 'antiguedad')?.calculo));
+
 // ---------- IRPF: se guarda de qué nómina viene ----------
 const u = X.ponerDato(X.ponerDato(null, 'irpf', { desde: '2026-10', pct: 23.98, origen: 'nomina' }), 'irpf', { desde: '2026-08', pct: 24.31, origen: 'nomina' });
 t('el origen «nomina» se conserva', u.irpf.every((x) => x.origen === 'nomina'));

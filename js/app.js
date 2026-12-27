@@ -17,6 +17,8 @@ import * as VE from './vista-eventual.js';
 import { pintarNomina, tarjetaNominaAjustes, leerNomina, revisarNomina, calcularConContexto } from './vista-nomina.js';
 import * as AG from './agente-datos.js';
 import { pintarContactos } from './vista-contactos.js';
+import { pintarSugerencias, sincronizarSugerencias } from './vista-sugerencias.js';
+import { borrarTodas as borrarSugerencias } from './sugerencias.js';
 import * as CO from './contactos.js';
 import { gestoAdmin } from './admin.js';
 import * as AD from './admin-datos.js';
@@ -38,7 +40,7 @@ function aplicarTema(t) {
 // ================= Navegación: menú lateral =================
 // El menú se abre con el botón de 3 rayas o deslizando desde el borde izquierdo (móvil).
 // Ya no se pasa de una sección a otra deslizando por la pantalla.
-const PANELES = ['calendario', 'nomina', 'agente', 'documentacion', 'contactos', 'ajustes'];
+const PANELES = ['calendario', 'nomina', 'agente', 'documentacion', 'contactos', 'sugerencias', 'ajustes'];
 let actual = 0;
 const esEscritorio = () => matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px)').matches;
 function irA(i, animar = true) {
@@ -57,6 +59,7 @@ function irA(i, animar = true) {
   localStorage.setItem('gsw.sec', PANELES[actual]);
   if (PANELES[actual] === 'nomina') pintarNomina();
   if (PANELES[actual] === 'contactos') pintarContactos();
+  if (PANELES[actual] === 'sugerencias') pintarSugerencias();
   if (PANELES[actual] === 'agente') setTimeout(() => $('#panel-agente').scrollTo({ top: 1e6 }), 50);
   // Ayuda guiada: sale sola la primera vez en cada sección
   const sec = PANELES[actual];
@@ -766,7 +769,7 @@ function pintarAjustes() {
       <div class="fila"><span class="fila-texto"><b>Borrar conversación del agente</b></span><button class="chip" id="aj-borrar">Borrar</button></div>
       <div class="fila"><span class="fila-texto"><b>Buscar actualizaciones</b><small>Versión ${VERSION}</small></span><button class="chip" id="aj-actualizar">Buscar</button></div>
       <div class="fila"><span class="fila-texto"><b>Calendario cargado</b><small>Año ${D.ANIOS.join(', ')}</small></span></div></div>`);
-  const sugCard = h(`<div class="tarjeta"><h2>Sugerencias y errores</h2>
+  const sugCard = h(`<div class="tarjeta"><h2>Errores y mejoras de la app</h2>
       <div class="segmentado" id="sug-tipo"><button data-t="sugerencia" class="on">Sugerencia</button><button data-t="error">Error</button></div>
       <textarea class="campo" id="sug-texto" rows="4" placeholder="Escribe aquí…" style="margin-top:.75rem;resize:none"></textarea>
       <button class="boton" id="sug-enviar" style="margin-top:.75rem" disabled>Enviar</button></div>`);
@@ -777,7 +780,7 @@ function pintarAjustes() {
     tarjetaNominaAjustes(),
     plegable('aj-datos', IC.descargar, 'Mis datos', 'Copia de seguridad en Excel', datosCard),
     plegable('aj-apariencia', IC.sol, 'Apariencia', 'Tema y tamaño del texto', aparienciaCard),
-    plegable('aj-sugerencias', IC.nota, 'Sugerencias y errores', 'Cuéntanos qué mejorar', sugCard),
+    plegable('aj-sugerencias', IC.nota, 'Errores y mejoras de la app', 'Sobre la aplicación', sugCard),
     plegable('aj-app', IC.estrella, 'Aplicación', `Versión ${VERSION}`, appCard),
     version);
   let sugTipo = 'sugerencia';
@@ -1056,8 +1059,9 @@ function confirmarReinicio() {
   $('#re-ok', v).onclick = async (ev) => {
     ev.currentTarget.disabled = true; $('#re-no', v).disabled = true;
     // primero los archivos (nóminas y documentos): si no se pueden borrar, no se toca nada y se avisa
-    try { await P.borrarTodo(() => toast('Cierra las otras ventanas de la app para terminar de borrar')); }
-    catch { toast('No he podido borrar tus nóminas. Vuelve a intentarlo.'); cerrarHoja(); return; }
+    try { await borrarSugerencias();
+      await P.borrarTodo(() => toast('Cierra las otras ventanas de la app para terminar de borrar')); }
+    catch { toast('No he podido borrar todos tus archivos. Vuelve a intentarlo.'); cerrarHoja(); return; }
     try { localStorage.clear(); sessionStorage.clear(); } catch { /* nada */ }
     location.reload();
   };
@@ -1138,7 +1142,7 @@ const opcionesAdmin = {
 };
 
 // ================= Inicio =================
-function pintarTodo() { pintarCalendario(); pintarNomina(); pintarAgente(); pintarDocumentacion(); pintarContactos(); pintarAjustes(); }
+function pintarTodo() { pintarCalendario(); pintarNomina(); pintarAgente(); pintarDocumentacion(); pintarContactos(); pintarSugerencias(); pintarAjustes(); }
 
 async function iniciar() {
   limpiarV1();

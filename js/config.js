@@ -1,9 +1,14 @@
 // Configuración general de la app
-export const VERSION = '3.0.0';
+export const VERSION = '3.1.0';
 
 // URL del script de Google (Apps Script) que guarda los usuarios en la hoja de Drive.
 // Mientras esté vacía, la app funciona igual pero no envía nada.
 export const URL_REGISTRO = 'https://script.google.com/macros/s/AKfycbxIGJf6MSIkgjElwHisPJZY3thUxn66W2biFlsPY0KACkN80mF4_Lr82qLLAmJxQ0_AMQ/exec';
+
+// Buzón de las sugerencias de mejora. VACÍO = envío sin activar: el botón Enviar guarda un borrador y no manda nada.
+// Para activarlo: pegar apps-script/Code.gs en Google, ejecutar prepararSugerencias, publicar versión nueva de la
+// implementación y poner aquí URL_REGISTRO (el día de mañana, el buzón de la fábrica).
+export const URL_SUGERENCIAS = '';
 
 // Clave de la sección oculta de administrador (se abre tocando 5 veces la versión, al final de Ajustes).
 // Vacía por ahora. Para poner una, escribir aquí su huella SHA-256 en hexadecimal (nunca la clave tal cual).
