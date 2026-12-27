@@ -264,7 +264,7 @@ t('«¿cuánto cobré?» sin mes: que diga cuál', /dime de qué mes/.test(nom('
 }
 
 t('«marzo pasado» en marzo es el año anterior', AG.mesPreguntado(' cuanto cobre en marzo pasado ', new Date(2027, 2, 20), [2027]) === '2026-03');
-t('siguiente paga en febrero es marzo; en abril, julio', AG.mesPreguntado(' cuanto cobro en la siguiente paga extra ', new Date(2027, 1, 10), [2027]) === '2027-03' && AG.mesPreguntado(' mi proxima paga ', new Date(2027, 3, 10), [2027]) === '2027-07' && /paga extra de julio/i.test(nom('cuánto cobro en la próxima paga extra', { ref: new Date(2027, 3, 10) })), nom('cuánto cobro en la próxima paga extra', { ref: new Date(2027, 3, 10) }));
+t('siguiente paga en febrero es marzo; en abril, julio', AG.mesPreguntado(' cuanto cobro en la siguiente paga extra ', new Date(2027, 1, 10), [2027]) === '2027-03' && AG.mesPreguntado(' mi proxima paga ', new Date(2027, 3, 10), [2027]) === '2027-07' && /julio de 2027/i.test(nom('cuánto cobro en la próxima paga extra', { ref: new Date(2027, 3, 10) })), nom('cuánto cobro en la próxima paga extra', { ref: new Date(2027, 3, 10) }));
 {
   const r = AG.contactos('teléfono de mantenimiento eléctrico', [{ nombre: 'Mantenimiento mecánico', numero: '9140' }]);
   t('contacto parecido: lo avisa', /Lo más parecido/.test(r.texto), r.texto);
@@ -297,7 +297,7 @@ t('plus: avisa del mínimo de una hora', /más de 1 hora/.test(nom('cuánto cobr
 t('«en total con la próxima paga» es el mes entero', /Salario/.test(nom('cuánto cobro en total con la próxima paga extra', { ref: new Date(2027, 2, 10) })), nom('cuánto cobro en total con la próxima paga extra', { ref: new Date(2027, 2, 10) }));
 t('«cuánto cobré en la última paga» responde', !/dime de qué mes/.test(nom('cuánto cobré en la última paga extra', { ref: new Date(2027, 7, 10) })), nom('cuánto cobré en la última paga extra', { ref: new Date(2027, 7, 10) }));
 
-t('«total de paga extra» es solo la paga', !/Salario/.test(nom('cuánto cobro en total de paga extra en julio')) && /paga extra de julio/i.test(nom('cuánto cobro en total de paga extra en julio')), nom('cuánto cobro en total de paga extra en julio'));
+t('«total de paga extra» es solo la paga', /Paga extra: [\d.,]+ € brutos\. Resto/.test(nom('cuánto cobro en total de paga extra en julio')), nom('cuánto cobro en total de paga extra en julio'));
 {
   const V = await import('../js/vista-nomina.js');
   localStorage.setItem('gsw2.jornadas', JSON.stringify([{ id: 'j1', fecha: '2026-12-20', turno: 'M' }, { id: 'j2', fecha: '2026-12-20', turno: 'T' }]));
@@ -306,12 +306,12 @@ t('«total de paga extra» es solo la paga', !/Salario/.test(nom('cuánto cobro 
   t('dos turnos un domingo: un solo plus', E.jornadas().length === 2 && uso.festivos === 1, JSON.stringify([E.jornadas().length, uso.festivos]));
 }
 
-t('«la paga de marzo» y «cuál es mi sueldo» tienen respuesta', /paga extra de marzo/i.test(nom('cuánto es la paga de marzo')) && /brutos/.test(nom('cuál es mi sueldo')) && /brutos/.test(nom('cuánto cobro al mes')), nom('cuánto es la paga de marzo'));
+t('«la paga de marzo» y «cuál es mi sueldo» tienen respuesta', /Paga extra: 2870,92 €/.test(nom('cuánto es la paga de marzo')) && /brutos/.test(nom('cuál es mi sueldo')) && /brutos/.test(nom('cuánto cobro al mes')), nom('cuánto es la paga de marzo'));
 
 t('PDF con dos meses: no se mezclan importes', (() => { const r = N.analizarTexto('Liquidación: 01.03.26 a 31.03.26\nFijo mes sueldo 30,00 93,66 2.809,79\nLiquidación: 01.04.26 a 30.04.26\nFijo mes sueldo 30,00 93,66 2.809,79'); return r.ym === null && r.varios && !r.sueldo; })());
 t('«este diciembre» es el de este año', AG.mesPreguntado(' cuanto cobro este diciembre ', new Date(2026, 11, 27), [2027]) === '2026-12');
 
-t('«menos la extra» no devuelve la extra', !/€/.test(nom('cuánto cobro en marzo menos la extra')), nom('cuánto cobro en marzo menos la extra'));
+t('«menos la extra» enseña lo que queda sin ella', /sin la paga\): [\d.,]+ €/.test(nom('cuánto cobro en marzo menos la extra')), nom('cuánto cobro en marzo menos la extra'));
 t('«la última paga de diciembre» es pasada', AG.mesPreguntado(' cuanto cobro en la ultima paga de diciembre ', new Date(2027, 2, 10), [2027]) === '2026-12');
 
 t('última paga de marzo antes del día 15 es la del año anterior', AG.mesPreguntado(' cuanto cobre en la ultima paga de marzo ', new Date(2027, 2, 5), [2027]) === '2026-03');
@@ -321,7 +321,7 @@ t('«más o menos» sigue respondiendo', /€/.test(nom('cuánto cobro más o me
 t('«cobré la paga de marzo» el 5 de marzo es la del año anterior', AG.mesPreguntado(' cuanto cobre en la paga de marzo ', new Date(2027, 2, 5), [2027]) === '2026-03' && AG.mesPreguntado(' cuanto cobro en la proxima paga de marzo ', new Date(2027, 2, 5), [2027]) === '2027-03');
 t('«de menos» pide aclaración', !/€/.test(nom('cuánto cobro de menos en marzo')), nom('cuánto cobro de menos en marzo'));
 
-t('«de extra en mi nómina» es la paga', !/Salario/.test(nom('cuánto cobro de extra en mi nómina de marzo')) && /paga extra de marzo/i.test(nom('cuánto cobro de extra en mi nómina de marzo')), nom('cuánto cobro de extra en mi nómina de marzo'));
+t('«de extra en mi nómina» es la paga', /Paga extra: 2870,92 €/.test(nom('cuánto cobro de extra en mi nómina de marzo')), nom('cuánto cobro de extra en mi nómina de marzo'));
 {
   const V = await import('../js/vista-nomina.js'), P = await import('../js/personal.js');
   localStorage.removeItem('gsw2.bajas'); localStorage.removeItem('gsw2.cambios');
@@ -346,7 +346,7 @@ t('buscar teléfono con guiones', C.buscar('91-50', [{ nombre: 'Taller', numero:
 }
 
 t('paga en marzo y la nómina: el mes entero', /Salario/.test(nom('cuánto cobro de paga extra en marzo y la nómina')), nom('cuánto cobro de paga extra en marzo y la nómina'));
-t('«sin la extra»: explica cómo verlo', /Mi nómina/.test(nom('cuánto cobro en marzo sin la extra')) && !/€/.test(nom('cuánto cobro en marzo sin la extra')), nom('cuánto cobro en marzo sin la extra'));
+t('«sin la extra»: enseña lo que queda', /sin la paga\): [\d.,]+ €/.test(nom('cuánto cobro en marzo sin la extra')), nom('cuánto cobro en marzo sin la extra'));
 {
   const V = await import('../js/vista-nomina.js');
   const p = { tipo: 'relevos', relevo: 'A', zona: 'Hornos' };
@@ -375,6 +375,9 @@ t('este mes y el que viene: de uno en uno', !/€/.test(nom('cuánto cobro este 
   t('un mes entero de baja no deja vacaciones pagadas', !mal.length, JSON.stringify(mal));
   localStorage.removeItem('gsw2.bajas');
 }
+
+t('en el día 15, «la última paga» en pasado es la de ese día', AG.mesPreguntado(' cuanto cobre en la ultima paga ', new Date(2027, 6, 15), [2027]) === '2027-07');
+t('«este mes y en agosto»: de uno en uno', !/€/.test(nom('cuánto cobro este mes y en agosto', { ref: new Date(2027, 1, 10) })));
 
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

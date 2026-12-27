@@ -94,6 +94,8 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
       const a = NP.analizarTexto(await NP.textoDePDF(archivo));
       if (!a.ym || !a.escalon) { toast('No he podido leer esta nómina. Prueba con el PDF original, no con una foto.'); return; }
       const p = NP.comprobar(a, datos).propuesta;
+      // con datos ya guardados, una nómina anterior a las tablas no debe pisar los actuales
+      if (mostrarDesde && !sinDatos && a.ym < datos.tablas[0].desde) { toast(`Esa nómina es de ${X.nombreMes(a.ym)}, anterior a las tablas: no cambio tus datos. Súbela en Documentación para guardarla.`); return; }
       poner('esc', p.escalon); poner('cat', p.categoria); poner('ant', p.antiguedad); poner('tpp', p.tpp);
       escAuto = false; catAuto = false;
       ymNomina = a.ym;

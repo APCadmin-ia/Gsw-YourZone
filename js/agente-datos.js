@@ -57,13 +57,14 @@ export function mesPreguntado(s, ref, anios) {
     return sig === undefined ? X.ymDe(ref.getFullYear() + 1, PAGAS[0]) : X.ymDe(ref.getFullYear(), sig);
   }
   if (m < 0 && has(s, / (ultima|anterior|pasada) (paga|extra)| (paga|extra) (extra )?(anterior|pasada) /)) {
-    const ant = [...PAGAS].reverse().find((x) => x < ref.getMonth() || (x === ref.getMonth() && ref.getDate() > 15));
+    const ant = [...PAGAS].reverse().find((x) => x < ref.getMonth() || (x === ref.getMonth() && ref.getDate() >= 15));
     return ant === undefined ? X.ymDe(ref.getFullYear() - 1, PAGAS[3]) : X.ymDe(ref.getFullYear(), ant);
   }
   // «marzo pasado», aunque estemos en marzo, es el del año anterior
   // Una paga con su mes («la paga de marzo»): se abona el día 15, así que se sabe si ya pasó o está por llegar
   if (m >= 0 && !anio && has(s, / (paga|extra) /) && !has(s, CON_PAGA)) {
-    const pagada = m < ref.getMonth() || (m === ref.getMonth() && ref.getDate() > 15);
+    const enPasado = has(s, / (cobre|gane|ingrese|cobrado|pagaron|ultima|anterior|pasada|pasado) /);
+    const pagada = m < ref.getMonth() || (m === ref.getMonth() && ref.getDate() >= (enPasado ? 15 : 16));
     if (has(s, / (cobre|gane|ingrese|cobrado|pagaron|ultima|anterior|pasada|pasado) /)) return X.ymDe(ref.getFullYear() - (pagada ? 0 : 1), m);
     if (has(s, / (proxima|proximo|siguiente|que viene|cobrare|voy a cobrar) /)) return X.ymDe(ref.getFullYear() + (pagada ? 1 : 0), m);
   }
@@ -215,29 +216,27 @@ export function nomina(q, ctx) {
   if (!cuanto || !esDeUnMes(s)) return null;
   // «cuánto cobro de más» pregunta por una diferencia, no por el total
   if ((has(s, / mas /) || has(s, / menos /)) && !has(s, / (mas o menos|(mas|menos) (la |mi |las )?((proxima|siguiente|ultima) )?(paga|extra)) /)) return { texto: '¿Más o menos respecto a qué? Puedo decirte lo que sale un mes («cuánto cobro en marzo») o una paga («cuánto cobro de paga extra en marzo») y los comparas.' };
-  // «menos la extra», «quitando la paga»: es una resta que no se hace; mejor no dar la cifra contraria
-  if (has(s, / (menos|sin|quitando|excepto|salvo) (la |mi |las )?(paga|extra)/)) return { texto: 'Para verlo sin la paga extra, abre Mi nómina en ese mes: cada concepto sale por separado y la paga es una línea aparte.' };
   // Un año sin mes («cuánto cobro en 2026») no se contesta con la previsión de otro periodo
   if (/ 20\d\d /.test(s) && !MESES.some((m) => s.includes(` ${m} `)) && !RELATIVO.test(s)) return { texto: 'Calculo mes a mes: dime de qué mes, por ejemplo «cuánto cobro en marzo».' };
   // «¿cuánto cobré?» sin decir cuándo: no se responde con una previsión
-  if (meses > 1 || (sinMes && !/ 20\d\d /.test(s)) || (!meses && !nombraMes(s) && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /))) return pideMes;
+  if ((meses && RELATIVO.test(s) && / y /.test(s)) || meses > 1 || (sinMes && !/ 20\d\d /.test(s)) || (!meses && !nombraMes(s) && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /))) return pideMes;
   if (!u.params.length) return { texto: SIN_DATOS };
   if (!anios.includes(+ym.slice(0, 4))) return { texto: `Solo puedo calcular los meses con calendario cargado (${anios.join(', ')}).` };
   const r = calcular(ym);
   if (r.faltan === 'calendario') return { texto: 'No se ha podido cargar el calendario de ese año. Conéctate y vuelve a abrir la app.' };
   if (r.faltan) return { texto: r.faltan === 'tabla' ? `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` : `Para ${X.nombreMes(ym)} no tengo tus datos. Revisa Ajustes > Mis datos de nómina.` };
-  // Solo la paga; «nómina y paga extra» o «con la paga» piden el mes entero
-  // «de extra en mi nómina» pide la paga; «nómina y extra» o «con la extra», el mes entero
-  const pideSoloPaga = has(s, / (paga|extra) /) && (has(s, / de (la |mi )?(paga )?extra | de (la|mi) paga /) || !has(s, / (nomina|sueldo|salario) /));
-  if (pideSoloPaga && !has(s, CON_PAGA)) {
-    if (tipo === 'eventual') return { texto: 'Para eventuales la app no calcula el reparto de las pagas extra: míralo en tu nómina.' };
-    const paga = r.lineas.find((x) => x.id === 'paga');
-    if (!paga) return { texto: `En ${X.nombreMes(ym)} no hay paga extra: son en marzo, julio, octubre y diciembre.` };
-    const desc = r.lineas.find((x) => x.id === 'descpaga');
-    return { texto: paga.importe === null ? paga.texto : `La paga extra de ${X.nombreMes(ym)} te sale en unos ${X.euros(paga.importe + (desc?.importe || 0))} brutos${desc ? ` (ya restados ${X.euros(-desc.importe)} por días de baja)` : ''}. Es una estimación.` };
+  // Una sola forma de contestar, se pregunte como se pregunte (solo la paga, sin ella o todo junto):
+  // siempre se ven por separado la paga extra, el resto de la nómina y el total. Así no hay que adivinar cuál se pide.
+  const paga = r.lineas.find((x) => x.id === 'paga');
+  const extra = paga && paga.importe !== null ? paga.importe + (r.lineas.find((x) => x.id === 'descpaga')?.importe || 0) : null;
+  let aparte = '';
+  if (tipo === 'eventual') { if (has(s, / (paga|extra) /)) aparte = '\nPara eventuales la app no calcula el reparto de las pagas extra: míralo en tu nómina.'; }
+  else if (extra !== null) aparte = `\nPaga extra: ${X.euros(extra)} brutos. Resto de la nómina (sin la paga): ${X.euros(r.bruto - extra)} brutos.`;
+  else if (has(s, / (paga|extra) /)) {
+    aparte = paga ? `\n${paga.texto}` : `\nEn ${X.nombreMes(ym)} no hay paga extra: son en marzo, julio, octubre y diciembre.`;
   }
   const lineas = r.lineas.filter((x) => x.importe !== null).map((x) => `• ${x.concepto}: ${X.euros(x.importe)}`).join('\n');
   const delMes = X.tablaEn(ym, datos);
   const tablaDe = delMes && delMes.desde.slice(0, 4) < ym.slice(0, 4) ? ` Con las tablas de ${delMes.desde.slice(0, 4)}, hasta que haya convenio nuevo.` : '';
-  return { texto: `${tipo === 'eventual' ? 'Con los días apuntados, en' : 'Previsión de'} ${X.nombreMes(ym)}: ${X.euros(r.bruto)} brutos${r.neto !== null ? ` y unos ${X.euros(r.neto)} netos` : ''}${r.incompleto ? ` (falta ${r.incompleto})` : ''}.\n\n${lineas}\n\nEs una estimación según tu calendario y tus datos.${r.neto === null ? ' Para ver el neto falta tu IRPF.' : ''}${tablaDe}` };
+  return { texto: `${tipo === 'eventual' ? 'Con los días apuntados, en' : 'Previsión de'} ${X.nombreMes(ym)}, en total: ${X.euros(r.bruto)} brutos${r.neto !== null ? ` y unos ${X.euros(r.neto)} netos` : ''}${r.incompleto ? ` (falta ${r.incompleto})` : ''}.${aparte}\n\n${lineas}\n\nEs una estimación según tu calendario y tus datos.${r.neto === null ? ' Para ver el neto falta tu IRPF.' : ''}${tablaDe}` };
 }
