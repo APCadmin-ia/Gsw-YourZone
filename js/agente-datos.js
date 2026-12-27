@@ -51,11 +51,11 @@ export function mesPreguntado(s, ref, anios) {
   const m = MESES.findIndex((x) => s.includes(` ${x} `));
   // «la siguiente paga» o «la última paga»: la que toca según la fecha (marzo, julio, octubre, diciembre; se abonan el día 15)
   const PAGAS = [2, 6, 9, 11];
-  if (m < 0 && has(s, / (proxima|siguiente) (paga|extra) /)) {
+  if (m < 0 && has(s, / (proxima|siguiente) (paga|extra)| (paga|extra) (extra )?(que viene|siguiente|proxima) /)) {
     const sig = PAGAS.find((x) => x > ref.getMonth() || (x === ref.getMonth() && ref.getDate() <= 15));
     return sig === undefined ? X.ymDe(ref.getFullYear() + 1, PAGAS[0]) : X.ymDe(ref.getFullYear(), sig);
   }
-  if (m < 0 && has(s, / (ultima|anterior|pasada) (paga|extra) /)) {
+  if (m < 0 && has(s, / (ultima|anterior|pasada) (paga|extra)| (paga|extra) (extra )?(anterior|pasada) /)) {
     const ant = [...PAGAS].reverse().find((x) => x < ref.getMonth() || (x === ref.getMonth() && ref.getDate() > 15));
     return ant === undefined ? X.ymDe(ref.getFullYear() - 1, PAGAS[3]) : X.ymDe(ref.getFullYear(), ant);
   }
@@ -74,7 +74,7 @@ export function mesPreguntado(s, ref, anios) {
 
 /** Si la pregunta nombra un mes (por su nombre o «el que viene», «el anterior»…) */
 const RELATIVO = / (este mes|mes pasado|pasado mes|mes anterior|ultimo mes|mes que viene|proximo mes|mes proximo|siguiente mes|mes siguiente) /;
-const POR_PAGA = / (proxima|siguiente|ultima|anterior|pasada) (paga|extra) /;
+const POR_PAGA = / (proxima|siguiente|ultima|anterior|pasada) (paga|extra)| (paga|extra) (extra )?(que viene|siguiente|proxima|anterior|pasada) /;
 const nombraMes = (s) => POR_PAGA.test(s) || MESES.some((m) => s.includes(` ${m} `)) || RELATIVO.test(s) || / 20\d\d /.test(s);
 
 const PRECIOS = [
@@ -149,9 +149,12 @@ export function nomina(q, ctx) {
       const cat = tabla.quinquenios.find((x) => x.categoria === p.categoria);
       const nq = cat ? X.quinquenios(p.antiguedad, ymDatos, datos.reglas.años_por_quinquenio) : 0;
       const valor = (esc.calculo_horas_extra_mes + nq * (cat?.fijo_mes || 0)) * datos.reglas.pagas_al_año / datos.reglas.horas_año * (1 + datos.reglas.recargo_hora_extra);
-      const finde = has(s, PRECIOS[1].re) ? ` Si en sábado, domingo o festivo haces más de 1 hora, se suma el plus de ${X.euros(esc.plus_sdf_hora)} la hora: unos ${X.euros(valor + esc.plus_sdf_hora)} en total (con más de 4 h, el plus se cobra por la jornada entera).` : '';
+      // con puntos TPP, la hora extra en el puesto también lleva el plus (art. 19), igual que en Mi nómina
+      const tppH = tabla.tpp.find((x) => x.puntos === p.tpp)?.euros_hora || 0;
+      const conTpp = tppH ? ` Si la haces en tu puesto se suma el plus tóxico, ${X.euros(tppH)}: unos ${X.euros(valor + tppH)}.` : '';
+      const finde = has(s, PRECIOS[1].re) ? ` Si en sábado, domingo o festivo haces más de 1 hora, se suma el plus de ${X.euros(esc.plus_sdf_hora)} la hora: unos ${X.euros(valor + tppH + esc.plus_sdf_hora)} en total (con más de 4 h, el plus se cobra por la jornada entera).` : '';
       const noche = has(s, PRECIOS[0].re) ? ' Si es de noche, la app no calcula ningún recargo de nocturnidad sobre las horas extra: confírmalo en tu nómina.' : '';
-      return { texto: `Tu hora extra (escalón ${p.escalon}${nq ? `, con ${plural(nq, 'quinquenio', 'quinquenios')}` : ''}) sale a unos ${X.euros(valor)}, con el recargo del 75 % (art. 23).${finde}${noche} También puedes compensarla: 1 hora extra da 2 horas de descanso.${enBruto}` };
+      return { texto: `Tu hora extra (escalón ${p.escalon}${nq ? `, con ${plural(nq, 'quinquenio', 'quinquenios')}` : ''}) sale a unos ${X.euros(valor)}, con el recargo del 75 % (art. 23).${conTpp}${finde}${noche} También puedes compensarla: 1 hora extra da 2 horas de descanso.${enBruto}` };
     }
     if (tox) {
       const t = tabla.tpp.find((x) => x.puntos === p.tpp);

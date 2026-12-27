@@ -273,5 +273,16 @@ t('siguiente paga en febrero es marzo; en abril, julio', AG.mesPreguntado(' cuan
   t('TPP también en horas extra', Math.abs(x.lineas.find((y) => y.id === 'tpp').importe - (165 * p3)) < 0.011);
 }
 
+t('«paga extra que viene» en abril es julio', AG.mesPreguntado(' cuanto cobro en la paga extra que viene ', new Date(2027, 3, 10), [2027]) === '2027-07' && AG.mesPreguntado(' la paga siguiente ', new Date(2027, 3, 10), [2027]) === '2027-07');
+{
+  const u3 = X.limpiarUsuario({ params: [{ desde: '2026-01', escalon: 18, categoria: 'Oficial 1', antiguedad: '2017-07-05', tpp: 3 }] });
+  const r = nom('cuánto cobro por una hora extra', { usuario: u3 });
+  t('hora extra con TPP', /35,02 €/.test(r), r);
+  const C = await import('../js/copia.js'), CO = await import('../js/contactos.js');
+  localStorage.setItem('gsw2.contactos', JSON.stringify([{ id: 'c1', nombre: 'Taller', numero: '9150' }]));
+  C.aplicarCopia({ datos: { notas: [], economico: X.limpiarUsuario(null), contactos: [{ id: 'z1', nombre: 'Taller', numero: '9150', nota: 'turno de noche' }] } });
+  t('la nota del contacto no se pierde al restaurar', CO.propios().length === 1 && CO.propios()[0].nota === 'turno de noche', JSON.stringify(CO.propios()));
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);
