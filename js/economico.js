@@ -231,7 +231,8 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   const ordinaria = res.lineas.filter((x) => ORD.includes(x.id)).reduce((a, x) => a + (x.importe || 0), 0);
   const diasMesIT = R.dias_mes_it ?? 30;
   const it = uso.it || null, nat = it?.naturales || 0;
-  const prorrata = uso.tipo === 'eventual' ? 0 : redondear((b.salario + b.antiguedad) * (R.pagas_prorrata ?? 5) / 12 * Math.max(0, diasMesIT - nat) / diasMesIT);
+  const todoElMes = nat >= new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate(); // febrero entero de baja también cuenta
+  const prorrata = uso.tipo === 'eventual' || todoElMes ? 0 : redondear((b.salario + b.antiguedad) * (R.pagas_prorrata ?? 5) / 12 * Math.max(0, diasMesIT - nat) / diasMesIT);
   let brDia = opciones.baseRegDia ?? null, brEstimada = false;
   const diasPago = (it?.d13 || 0) + (it?.d415 || 0);
   if (diasPago > 0 && uso.tipo !== 'eventual') {

@@ -192,5 +192,12 @@ t('«cuándo se paga la hora extra» no habla de las pagas', !/marzo, julio/.tes
 t('quinquenios: mes anterior y siguiente mes', /junio de 2027 tienes 1/.test(nom('cuántos quinquenios tengo el mes anterior', { ref: new Date(2027, 6, 10) })) && /julio de 2027 tienes 2/.test(nom('cuántos quinquenios tengo el siguiente mes', { ref: new Date(2027, 5, 10) })), nom('cuántos quinquenios tengo el mes anterior', { ref: new Date(2027, 6, 10) }) + nom('cuántos quinquenios tengo el siguiente mes', { ref: new Date(2027, 5, 10) }));
 t('tabla con escalones que no son lista: no rompe', X.validarDatos({ ...datos, tablas: [{ ...datos.tablas[0], escalones: {} }] }).length > 0);
 
+t('«cuánto se paga una hora extra» da mi precio', /Tu hora extra/.test(nom('cuánto se paga una hora extra')), nom('cuánto se paga una hora extra'));
+t('hora extra en sábado suma el plus', /en total/.test(nom('cuánto cobro por una hora extra el sábado')) && !/en total/.test(nom('cuánto cobro por una hora extra')));
+{
+  const r = X.calcularMes('2027-02', { tipo: 'relevos', trabajados: 0, noches: 0, festivos: 0, bajas: 20, it: { naturales: 28, d13: 0, d415: 0, d16: 28 } }, u, datos);
+  t('febrero entero de baja: sin prorrata ni base', r.baseCot === 0, JSON.stringify([r.baseCot, r.bruto, r.neto]));
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

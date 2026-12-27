@@ -94,7 +94,8 @@ export function nomina(q, ctx) {
   const sinTabla = { texto: `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` };
 
   // Precio de una hora o de un plus (no de un mes entero)
-  const pagaMes = has(s, / (paga|pagas|nomina|sueldo|neto|bruto|salario) /);
+  // «se paga la hora» es el verbo: solo «la paga», «mi paga»… hablan de la paga
+  const pagaMes = has(s, / (pagas|nomina|sueldo|neto|bruto|salario) | (la|mi|mis|de|una) paga /);
   const extraH = has(s, / horas? extras? | extras /) && !pagaMes;
   const tox = has(s, / (tpp|toxico\w*|penos\w*|peligros\w*) /);
   const concepto = PRECIOS.find((x) => x.re.test(s));
@@ -106,7 +107,9 @@ export function nomina(q, ctx) {
       const cat = tabla.quinquenios.find((x) => x.categoria === p.categoria);
       const nq = cat ? X.quinquenios(p.antiguedad, ym, datos.reglas.años_por_quinquenio) : 0;
       const valor = (esc.calculo_horas_extra_mes + nq * (cat?.fijo_mes || 0)) * datos.reglas.pagas_al_año / datos.reglas.horas_año * (1 + datos.reglas.recargo_hora_extra);
-      return { texto: `Tu hora extra (escalón ${p.escalon}${nq ? `, con ${plural(nq, 'quinquenio', 'quinquenios')}` : ''}) sale a unos ${X.euros(valor)}, con el recargo del 75 % (art. 23). También puedes compensarla: 1 hora extra da 2 horas de descanso.` };
+      const finde = has(s, PRECIOS[1].re) ? ` En sábado, domingo o festivo se suma además el plus de ${X.euros(esc.plus_sdf_hora)} la hora: unos ${X.euros(valor + esc.plus_sdf_hora)} en total (con más de 4 h, el plus se cobra por la jornada entera).` : '';
+      const noche = has(s, PRECIOS[0].re) ? ' Si es de noche, la app no calcula ningún recargo de nocturnidad sobre las horas extra: confírmalo en tu nómina.' : '';
+      return { texto: `Tu hora extra (escalón ${p.escalon}${nq ? `, con ${plural(nq, 'quinquenio', 'quinquenios')}` : ''}) sale a unos ${X.euros(valor)}, con el recargo del 75 % (art. 23).${finde}${noche} También puedes compensarla: 1 hora extra da 2 horas de descanso.` };
     }
     if (tox) {
       const t = tabla.tpp.find((x) => x.puntos === p.tpp);
