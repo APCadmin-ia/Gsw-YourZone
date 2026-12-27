@@ -1054,8 +1054,9 @@ function confirmarReinicio() {
     <button class="boton peligro" id="re-ok">Reiniciar ahora</button><button class="boton secundario" id="re-no">Cancelar</button></div>`);
   $('#re-no', v).onclick = cerrarHoja;
   $('#re-ok', v).onclick = async () => {
+    // primero los archivos (nóminas y documentos): si no se pueden borrar, no se toca nada y se avisa
+    try { await P.borrarTodo(); } catch { toast('No he podido borrar tus nóminas: cierra las otras ventanas de la app y repítelo'); return; }
     try { localStorage.clear(); sessionStorage.clear(); } catch { /* nada */ }
-    try { await P.borrarTodo(); } catch { /* nada */ }
     location.reload();
   };
   abrirHoja(v);

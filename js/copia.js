@@ -193,7 +193,8 @@ export function aplicarCopia(copia) {
   const actuales = P.notas();
   const ids = new Set(actuales.map((n) => n.id));
   const mismas = new Set(actuales.map((n) => n.fecha + '|' + n.texto));
-  const nuevas = d.notas.filter((n) => !ids.has(n.id) && !mismas.has(n.fecha + '|' + n.texto));
+  // Una nota de la copia con otro texto no se descarta aunque su identificador ya exista: se guarda con uno nuevo
+  const nuevas = d.notas.filter((n) => !mismas.has(n.fecha + '|' + n.texto)).map((n) => (ids.has(n.id) ? { ...n, id: P.nuevaIdNota() } : n));
   if (actuales.length + nuevas.length > LIMITES.notas) {
     throw new ErrorCopia(`Con esta copia tendrías ${actuales.length + nuevas.length} notas y el máximo es ${LIMITES.notas}: borra algunas antes de cargarla`);
   }

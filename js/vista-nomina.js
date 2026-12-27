@@ -47,7 +47,9 @@ export function usoDelMes(p, ym) {
     return { tipo: 'oficina', trabajados: r.trabajo, diasTpp: r.trabajo + r.vacaciones, noches: 0, festivos: 0, salidas: 0, bajas: r.baja, it: B.diasITMes(a, m, bajas), accidente, horasExtra: horas, horasEnBaja, horasSdfExtra, futuro };
   }
   const c = E.contador(a, m);
-  return { tipo: 'eventual', trabajados: c.trabajados, noches: c.nochesTrabajadas, festivos: c.festivosTrabajados, salidas: 0, bajas: 0, horasExtra: 0, pendientes: c.pendientes, futuro };
+  return { tipo: 'eventual', trabajados: c.trabajados, noches: c.nochesTrabajadas,
+    // el plus de sábado, domingo y festivo es uno por día, aunque se doblen dos turnos (art. 18)
+    festivos: new Set(c.dias.filter((x) => x.festivo && x.estado === 'trabajado').map((x) => x.fecha)).size, salidas: 0, bajas: 0, horasExtra: 0, pendientes: c.pendientes, futuro };
 }
 
 const eur = X.euros;

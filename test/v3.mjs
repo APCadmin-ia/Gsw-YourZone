@@ -297,5 +297,14 @@ t('plus: avisa del mínimo de una hora', /más de 1 hora/.test(nom('cuánto cobr
 t('«en total con la próxima paga» es el mes entero', /Salario/.test(nom('cuánto cobro en total con la próxima paga extra', { ref: new Date(2027, 2, 10) })), nom('cuánto cobro en total con la próxima paga extra', { ref: new Date(2027, 2, 10) }));
 t('«cuánto cobré en la última paga» responde', !/dime de qué mes/.test(nom('cuánto cobré en la última paga extra', { ref: new Date(2027, 7, 10) })), nom('cuánto cobré en la última paga extra', { ref: new Date(2027, 7, 10) }));
 
+t('«total de paga extra» es solo la paga', !/Salario/.test(nom('cuánto cobro en total de paga extra en julio')) && /paga extra de julio/i.test(nom('cuánto cobro en total de paga extra en julio')), nom('cuánto cobro en total de paga extra en julio'));
+{
+  const V = await import('../js/vista-nomina.js');
+  localStorage.setItem('gsw2.jornadas', JSON.stringify([{ id: 'j1', fecha: '2026-12-20', turno: 'M' }, { id: 'j2', fecha: '2026-12-20', turno: 'T' }]));
+  const E = await import('../js/eventual.js');
+  const uso = V.usoDelMes({ tipo: 'eventual' }, '2026-12');
+  t('dos turnos un domingo: un solo plus', E.jornadas().length === 2 && uso.festivos === 1, JSON.stringify([E.jornadas().length, uso.festivos]));
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);
