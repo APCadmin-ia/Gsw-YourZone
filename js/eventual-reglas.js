@@ -6,6 +6,7 @@
 // Se guarda SOLO en este móvil: gsw2.eventual = { contratos: [{ desde, hasta }], categoria, tramoManual: { tramo, desde } | null }
 
 const K = 'gsw2.eventual';
+export const MAX_CONTRATOS = 3000;
 export const MESES_TRAMO = 6;
 export const DIAS_TRAMO = 120;
 export const CATEGORIA_EVENTUAL = 'Especialista';
@@ -33,7 +34,7 @@ const sumarMeses = (d, n) => {
 export function limpiarConfig(o) {
   const out = { contratos: [], categoria: CATEGORIA_EVENTUAL, tramoManual: null };
   if (!o || typeof o !== 'object') return out;
-  const lista = (Array.isArray(o.contratos) ? o.contratos : []).slice(0, 500)
+  const lista = (Array.isArray(o.contratos) ? o.contratos : []).slice(0, MAX_CONTRATOS)
     .filter((c) => c && fechaValida(c.desde) && (!c.hasta || (fechaValida(c.hasta) && c.hasta >= c.desde)))
     .map((c) => ({ desde: c.desde, hasta: c.hasta || '' }))
     .sort((a, b) => a.desde.localeCompare(b.desde) || (a.hasta || '9').localeCompare(b.hasta || '9'));
@@ -76,7 +77,9 @@ export function calculadorTramos(cfg, trabajados = []) {
   };
   const serie = (inicio, tramoInicial) => {
     const t0 = aFecha(inicio);
-    let tramo = tramoInicial, previos = 0, efectivos = 0, ancla = null, meta = null;
+    let tramo = tramoInicial, previos = 0, efectivos = 0, ancla = null, meta = null, usado = 0;
+    // la fecha de referencia se mantiene de un tramo a otro (31 de agosto no se queda en 28 al pasar por febrero)
+    const marcar = () => { const total = usado + tramoDias - previos; meta = sumarDias(sumarMeses(ancla, Math.floor(total / 30)), total % 30); };
     const estados = [{ tramo, meses: 0, dias: 0 }]; // estados[i] = antes de trabajar el día inicio+i
     return (fecha) => {
       const n = Math.round((aFecha(fecha) - t0) / 864e5);
@@ -85,14 +88,18 @@ export function calculadorTramos(cfg, trabajados = []) {
         // con el tramo puesto a mano y sin contratos apuntados, se entiende que se sigue contratado
         const contratado = per.length ? per.some((p) => k >= p.desde && k <= p.hasta) : true;
         if (contratado && !ancla) {
-          ancla = d;
-          const falta = tramoDias - previos;
-          meta = sumarDias(sumarMeses(d, Math.floor(falta / 30)), falta % 30);
+          ancla = d; usado = 0;
+          marcar();
         }
-        if (!contratado && ancla) { previos += llevado(ancla, d); ancla = null; }
+        if (!contratado && ancla) { previos += llevado(ancla, d) - usado; ancla = null; }
         if (dias.has(k)) efectivos++;
-        if ((contratado && manana >= meta) || efectivos >= DIAS_TRAMO) { tramo++; previos = 0; efectivos = 0; ancla = null; }
-        estados.push({ tramo, meses: (previos + (ancla ? llevado(ancla, manana) : 0)) / 30, dias: efectivos });
+        const porTiempo = contratado && manana >= meta;
+        if (porTiempo || efectivos >= DIAS_TRAMO) {
+          const total = usado + tramoDias - previos;
+          tramo++; previos = 0; efectivos = 0;
+          if (porTiempo) { usado = total; marcar(); } else ancla = null;
+        }
+        estados.push({ tramo, meses: (previos + (ancla ? Math.max(0, llevado(ancla, manana) - usado) : 0)) / 30, dias: efectivos });
       }
       return n < estados.length ? { ...estados[n] } : { tramo: 5, meses: 0, dias: 0 };
     };

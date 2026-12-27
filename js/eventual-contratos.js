@@ -67,7 +67,8 @@ export function hojaContratos(alGuardar, previa = '') {
   });
   v.addEventListener('click', (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'mas') { filas.push({ desde: '', hasta: '' }); pintar(); }
+    if (a === 'mas') {
+      if (filas.length >= R.MAX_CONTRATOS) { toast('Has llegado al máximo de contratos'); return; } filas.push({ desde: '', hasta: '' }); pintar(); }
     if (a === 'quitar') { filas.splice(+e.target.closest('.ev-contrato').dataset.i, 1); pintar(); }
   });
   $('#c-ok', v).onclick = () => {
