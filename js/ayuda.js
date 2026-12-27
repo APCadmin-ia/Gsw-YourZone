@@ -75,7 +75,7 @@ export const RECORRIDOS = {
   sugerencias: [
     { sel: '', t: 'Sugerencias de mejora', x: 'Propón mejoras para la fábrica. Tus datos se rellenan solos.' },
     { sel: D('su-crear'), t: 'Crear sugerencia', x: 'Elige el tipo y cuenta qué pasa y qué propones. Se guarda sola como borrador mientras escribes.' },
-    { sel: D('su-mias'), t: 'Mis sugerencias', x: 'Aquí ves la fecha, el título y el estado de cada una. Sin cobertura quedan pendientes y se envían solas.' },
+    { sel: D('su-mias'), t: 'Mis sugerencias', x: 'Aquí ves la fecha, el título y el estado de cada una. El envío se activará en una próxima actualización.' },
   ],
   contactos: [
     { sel: '', t: 'Contactos', x: 'Los números internos de la empresa y los tuyos, a un toque.' },

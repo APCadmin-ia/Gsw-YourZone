@@ -3,7 +3,7 @@ import * as S from './sugerencias.js';
 import * as EN from './sugerencias-envio.js';
 import { perfil } from './usuario.js';
 import { TIPOS } from './zonas.js';
-import { VERSION } from './config.js';
+import { VERSION, URL_SUGERENCIAS } from './config.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, vibrar, ICO, IC } from './ui.js';
 
 const almacen = S.almacenMovil;
@@ -15,7 +15,7 @@ const autorTexto = (p) => [p.nombre, p.relevo ? `Relevo ${p.relevo}` : TIPOS[p.t
 
 /** Envía lo pendiente y trae los estados nuevos; repinta si algo ha cambiado */
 export async function sincronizarSugerencias({ forzar = false } = {}) {
-  if (!navigator.onLine) return;
+  if (!URL_SUGERENCIAS || !navigator.onLine) return;
   try {
     let n = await EN.enviarPendientes(almacen, VERSION);
     if (forzar || Date.now() - ultimaConsulta > 30000) { ultimaConsulta = Date.now(); n += await EN.actualizarEstados(almacen); }
@@ -28,7 +28,7 @@ export function pintarSugerencias() {
   const panel = $('#panel-sugerencias');
   if (!panel) return;
   panel.innerHTML = '';
-  panel.append(h('<div class="cabecera-seccion"><h2>Sugerencias de mejora</h2><p>Propón mejoras para la fábrica.</p></div>'));
+  panel.append(h(`<div class="cabecera-seccion"><h2>Sugerencias de mejora</h2><p>Propón mejoras para la fábrica.${URL_SUGERENCIAS ? '' : ' El envío todavía no está activo: puedes dejarlas preparadas como borrador.'}</p></div>`));
   const crear = h(`<button class="boton" data-id="su-crear">${IC.mas} Crear sugerencia</button>`);
   crear.onclick = () => { vibrar(); formulario(S.nueva()); };
   const mias = h(`<details class="grupo" data-id="su-mias" ${abierta ? 'open' : ''}>
@@ -188,6 +188,12 @@ function formulario(original) {
     const f = S.faltan(s);
     if (f.length) { decir(`Falta ${f.join(', ')}.`); return; }
     if (procesando || cerrado) return;
+    if (!URL_SUGERENCIAS) {
+      if (!(await guardar())) return;
+      cerrado = true; vibrar(); cerrarHoja();
+      toast('El envío aún no está activo: queda guardada como borrador');
+      return;
+    }
     cerrado = true;
     await cola;
     try { await almacen.guardar(S.preparar(s, perfil() || p)); } catch { cerrado = false; decir('No se ha podido guardar en este móvil. Libera espacio.'); return; }

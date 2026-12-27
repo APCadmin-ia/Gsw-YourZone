@@ -7,6 +7,7 @@ import { nueva } from './sugerencias.js';
 const ESTADOS_BUZON = ['revision', 'aprobada', 'rechazada'];
 
 async function hablar(cuerpo, { url = URL_SUGERENCIAS, pedir = fetch, espera = 60000 } = {}) {
+  if (!url) return null; // envío sin activar
   const corte = new AbortController();
   const t = setTimeout(() => corte.abort(), espera);
   try {
