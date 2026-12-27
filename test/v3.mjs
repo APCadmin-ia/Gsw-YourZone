@@ -311,5 +311,8 @@ t('«la paga de marzo» y «cuál es mi sueldo» tienen respuesta', /paga extra 
 t('PDF con dos meses: no se mezclan importes', (() => { const r = N.analizarTexto('Liquidación: 01.03.26 a 31.03.26\nFijo mes sueldo 30,00 93,66 2.809,79\nLiquidación: 01.04.26 a 30.04.26\nFijo mes sueldo 30,00 93,66 2.809,79'); return r.ym === null && r.varios && !r.sueldo; })());
 t('«este diciembre» es el de este año', AG.mesPreguntado(' cuanto cobro este diciembre ', new Date(2026, 11, 27), [2027]) === '2026-12');
 
+t('«menos la extra» no devuelve la extra', !/€/.test(nom('cuánto cobro en marzo menos la extra')), nom('cuánto cobro en marzo menos la extra'));
+t('«la última paga de diciembre» es pasada', AG.mesPreguntado(' cuanto cobro en la ultima paga de diciembre ', new Date(2027, 2, 10), [2027]) === '2026-12');
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

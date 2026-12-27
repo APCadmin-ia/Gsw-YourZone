@@ -60,6 +60,8 @@ export function mesPreguntado(s, ref, anios) {
     return ant === undefined ? X.ymDe(ref.getFullYear() - 1, PAGAS[3]) : X.ymDe(ref.getFullYear(), ant);
   }
   // «marzo pasado», aunque estemos en marzo, es el del año anterior
+  // «la última paga de diciembre» es la que ya pasó
+  if (m >= 0 && !anio && has(s, / (ultima|anterior|pasada) (paga|extra)| (paga|extra) (extra )?(anterior|pasada) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() ? 1 : 0), m);
   if (m >= 0 && !anio && has(s, / pasado /)) return X.ymDe(ref.getFullYear() - (m >= ref.getMonth() ? 1 : 0), m);
   // En pasado («cuánto cobré en diciembre») es el último diciembre, no el que viene
   if (m >= 0 && !anio && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() ? 1 : 0), m);
@@ -203,6 +205,8 @@ export function nomina(q, ctx) {
   const cuanto = has(s, / (cuanto|cuanta|que) .*(cobro|cobrare|cobrar|cobre|gano|ganare|ingreso|ingresare) /) || has(s, / (mi|la) nomina (de|del) /) ||
     has(s, / (cuanto|cuanta) .*(neto|bruto|sueldo|paga extra|de paga|la paga|mi paga) /) || has(s, / (mi) (sueldo|neto|bruto|salario|paga extra) /);
   if (!cuanto || !esDeUnMes(s)) return null;
+  // «menos la extra», «quitando la paga»: es una resta que no se hace; mejor no dar la cifra contraria
+  if (has(s, / (menos|sin|quitando|excepto|salvo) (la |mi |las )?(paga|extra)/)) return { texto: 'Para verlo sin la paga extra, abre Mi nómina en ese mes: cada concepto sale por separado y la paga es una línea aparte.' };
   // Un año sin mes («cuánto cobro en 2026») no se contesta con la previsión de otro periodo
   if (/ 20\d\d /.test(s) && !MESES.some((m) => s.includes(` ${m} `)) && !RELATIVO.test(s)) return { texto: 'Calculo mes a mes: dime de qué mes, por ejemplo «cuánto cobro en marzo».' };
   // «¿cuánto cobré?» sin decir cuándo: no se responde con una previsión
