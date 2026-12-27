@@ -133,7 +133,7 @@ export function puntosTPP(precio, tabla) {
  * Compara lo que dice la nómina con las tablas del convenio que usa la app.
  * Devuelve { tablaOk, filas:[{ id, concepto, nomina, calculo, estado, texto }], propuesta, avisos }
  */
-export function comprobar(a, datos) {
+export function comprobar(a, datos, { eventual = false } = {}) {
   const res = { ym: a.ym, tablaOk: false, filas: [], avisos: [], propuesta: null };
   const t = a.ym && datos ? X.tablaEn(a.ym, datos) : null;
   const tpp = t ? t.tpp : (datos?.tablas?.[0]?.tpp || []);
@@ -143,6 +143,8 @@ export function comprobar(a, datos) {
   res.propuesta = { escalon: a.escalon, categoria, antiguedad: a.antiguedad, tpp: a.tpp ? puntos : null, irpfPct: a.irpfPct };
   if (!t) return res;
   res.tablaOk = true;
+  // los contratos temporales pagan algo más de desempleo
+  const tasas = t.ss_trabajador && eventual ? { ...t.ss_trabajador, desempleo: t.ss_desempleo_temporal ?? t.ss_trabajador.desempleo } : t.ss_trabajador;
   const E = t.escalones.find((x) => x.escalon === a.escalon);
   if (!E) { res.avisos.push('No he podido leer el escalón de la nómina, así que no puedo comprobar los importes.'); return res; }
   const fila = (id, concepto, nomina, calculo, texto) => {
@@ -152,9 +154,9 @@ export function comprobar(a, datos) {
   };
   // Si el mes no está completo (menos de 30 días), la mensualidad se compara en proporción
   const parte = (l) => (l && l.unidades > 0 && l.unidades < 30 ? l.unidades / 30 : 1);
-  if (a.sueldo) fila('sueldo', 'Salario del mes', a.sueldo.importe, r2(E.mes_y_pagas * parte(a.sueldo)), `Mensualidad del escalón ${E.escalon}${parte(a.sueldo) < 1 ? `, por ${a.sueldo.unidades} de 30 días` : ''}.`);
+  if (a.sueldo && !eventual) fila('sueldo', 'Salario del mes', a.sueldo.importe, r2(E.mes_y_pagas * parte(a.sueldo)), `Mensualidad del escalón ${E.escalon}${parte(a.sueldo) < 1 ? `, por ${a.sueldo.unidades} de 30 días` : ''}.`);
   const cat = t.quinquenios.find((x) => x.categoria === categoria);
-  if (cat && a.antiguedad) {
+  if (eventual) { /* se compara con los días apuntados (vista-nomina) */ } else if (cat && a.antiguedad) {
     const nq = X.quinquenios(a.antiguedad, a.ym, datos.reglas.años_por_quinquenio);
     res.nq = nq;
     // una paga extra no lleva sueldo ni antigüedad del mes: no hay nada que comprobar aquí
@@ -167,14 +169,14 @@ export function comprobar(a, datos) {
     if (p) fila('tpp', 'Plus tóxico, penoso y peligroso', a.tpp.importe, r2(a.tpp.unidades * p.euros_hora), `${a.tpp.unidades} h × ${X.euros(p.euros_hora)} (${String(puntos).replace('.', ',')} ${puntos === 1 ? 'punto' : 'puntos'}).`);
     else res.avisos.push('El precio del plus tóxico, penoso y peligroso no coincide con ningún punto de la tabla.');
   }
-  if (a.ssPct !== null && t.ss_trabajador) {
-    const esperado = r2(Object.values(t.ss_trabajador).reduce((s, v) => s + v, 0));
+  if (a.ssPct !== null && tasas) {
+    const esperado = r2(Object.values(tasas).reduce((s, v) => s + v, 0));
     const ok = Math.abs(a.ssPct - esperado) <= 0.01;
     res.filas.push({ id: 'ss', concepto: 'Seguridad Social (porcentaje)', nomina: a.ssPct, calculo: esperado, porcentaje: true, estado: ok ? 'verde' : 'rojo', texto: ok ? 'Contingencias comunes, desempleo y formación.' : `Tu nómina aplica el ${String(a.ssPct).replace('.', ',')} % y la app usa el ${String(esperado).replace('.', ',')} %.` });
   }
-  if (a.ssImporte !== undefined && a.baseCot > 0 && t.ss_trabajador) {
+  if (a.ssImporte !== undefined && a.baseCot > 0 && tasas) {
     // cada concepto con su propia base (desempleo y formación pueden tener otra)
-    const calc = r2(['contingencias', 'desempleo', 'formacion'].reduce((s, k, i) => s + r2((a.ssBases?.[i] ?? a.baseCot) * (t.ss_trabajador[k] || 0) / 100), 0));
+    const calc = r2(['contingencias', 'desempleo', 'formacion'].reduce((s, k, i) => s + r2((a.ssBases?.[i] ?? a.baseCot) * (tasas[k] || 0) / 100), 0));
     fila('ssimporte', 'Seguridad Social (importe)', a.ssImporte, calc, `Sobre tu base de cotización de ${X.euros(a.baseCot)}.`);
   }
   if (a.hayBaja) res.avisos.push('Esta nómina tiene bajas o ausencias: de momento solo compruebo los precios por unidad, no las retenciones.');

@@ -4,6 +4,8 @@ import * as D from './datos.js';
 import * as P from './personal.js';
 import * as O from './oficina.js';
 import * as E from './eventual.js';
+import * as ER from './eventual-reglas.js';
+import { conEscalon } from './eventual-nomina.js';
 import * as B from './bajas.js';
 import * as X from './economico.js';
 import * as CO from './contactos.js';
@@ -14,7 +16,7 @@ import { VERSION, LIMITES } from './config.js';
 
 const HOJA_COPIA = 'Copia';
 const TROZO = 30000; // una celda de Excel admite hasta 32.767 caracteres
-const K_DATOS = { relevos: ['gsw2.cambios', 'gsw2.bajas'], oficina: ['gsw2.vacaciones', 'gsw2.horasExtra', 'gsw2.bajas'], eventual: ['gsw2.jornadas', 'gsw2.bajas'] }; // las bajas son de la persona: van con cualquier tipo
+const K_DATOS = { relevos: ['gsw2.cambios', 'gsw2.bajas'], oficina: ['gsw2.vacaciones', 'gsw2.horasExtra', 'gsw2.bajas'], eventual: ['gsw2.jornadas', 'gsw2.eventual', 'gsw2.bajas'] }; // las bajas son de la persona: van con cualquier tipo
 const K_TODAS = ['gsw2.perfil', 'gsw2.notas', 'gsw2.economico', 'gsw2.contactos', ...new Set(Object.values(K_DATOS).flat())];
 const MAX_BYTES = LIMITES.archivoMB * 1024 * 1024;
 const MAX_JSON = Math.floor(MAX_BYTES / 2); // caracteres de la copia oculta
@@ -54,7 +56,7 @@ export function datosActuales(tipo) {
   const d = { notas: P.notas(), economico: X.usuario(), contactos: CO.propios() };
   if (tipo === 'relevos') { d.cambios = P.cambios(); d.bajas = B.bajas(); }
   if (tipo === 'oficina') { d.vacaciones = O.vacaciones(); d.horasExtra = O.horasExtra(); d.bajas = B.bajas(); }
-  if (tipo === 'eventual') { d.jornadas = E.jornadas(); d.bajas = B.bajas(); }
+  if (tipo === 'eventual') { d.jornadas = E.jornadas(); d.bajas = B.bajas(); if (ER.hayConfig()) d.eventual = ER.config(); }
   return d;
 }
 
@@ -95,9 +97,9 @@ export function crearCopia(p, datos = datosActuales(p.tipo)) {
       ...(datos.bajas || []).map((b) => [fechaEs(b.desde), b.hasta ? fechaEs(b.hasta) : 'Sigue de baja', B.TIPOS_BAJA[b.tipo]?.nombre || b.tipo])] });
   }
   if (p.tipo === 'eventual') {
-    const js = (datos.jornadas || []).map((j) => E.detalle(j, hoy));
-    hojas.push({ nombre: 'Días trabajados', anchos: [12, 11, 10, 8, 7, 8, 12, 22, 18], filas: [['Fecha', 'Día', 'Turno', 'Relevo', 'Noche', 'Festivo', 'Estado', 'Puesto', 'Zona'],
-      ...js.map((x) => [fechaEs(x.fecha), diaSem(x.fecha), D.NOMBRE_TURNO[x.turno], x.relevos.join(', '), siNo(x.noche), siNo(x.festivo), x.estado === 'trabajado' ? 'Trabajado' : 'Pendiente', x.puesto, x.zona])] });
+    const js = conEscalon((datos.jornadas || []).map((j) => E.detalle(j, hoy)), datos.eventual || ER.config());
+    hojas.push({ nombre: 'Días trabajados', anchos: [12, 11, 10, 8, 7, 8, 12, 22, 18, 9, 7, 7, 9], filas: [['Fecha', 'Día', 'Turno', 'Relevo', 'Noche', 'Festivo', 'Estado', 'Puesto', 'Zona', 'Escalón', 'TPP', 'Horas', 'Extra'],
+      ...js.map((x) => [fechaEs(x.fecha), diaSem(x.fecha), D.NOMBRE_TURNO[x.turno], x.relevos.join(', '), siNo(x.noche), siNo(x.festivo), x.estado === 'trabajado' ? 'Trabajado' : 'Pendiente', x.puesto, x.zona, x.escalonCalc ?? '', x.tpp ?? '', x.horas, x.extra])] });
     const meses = [...new Set(js.map((x) => x.fecha.slice(0, 7)))].sort();
     hojas.push({ nombre: 'Resumen por mes', anchos: [16, 7, 11, 11, 9, 8, 8, 9], filas: [['Mes', 'Días', 'Trabajados', 'Pendientes', 'Mañanas', 'Tardes', 'Noches', 'Festivos'],
       ...meses.map((k) => { const [a, m] = k.split('-').map(Number); const c = E.contador(a, m - 1, datos.jornadas, hoy); return [`${D.MESES[m - 1]} ${a}`, c.total, c.trabajados, c.pendientes, c.M, c.T, c.N, c.festivos]; })] });
@@ -133,7 +135,7 @@ export function validarCopia(c) {
   const datos = { notas: limpiarNotas(d.notas), economico: X.limpiarUsuario(d.economico), contactos: CO.limpiarContactos(d.contactos) };
   if (perfil.tipo === 'relevos') { datos.cambios = limpiarCambios(d.cambios); datos.bajas = B.limpiarBajas(d.bajas); }
   if (perfil.tipo === 'oficina') { datos.vacaciones = O.limpiarVacaciones(d.vacaciones); datos.horasExtra = O.limpiarHoras(d.horasExtra); datos.bajas = B.limpiarBajas(d.bajas); }
-  if (perfil.tipo === 'eventual') { datos.jornadas = E.limpiarJornadas(d.jornadas); datos.bajas = B.limpiarBajas(d.bajas); }
+  if (perfil.tipo === 'eventual') { datos.jornadas = E.limpiarJornadas(d.jornadas); datos.bajas = B.limpiarBajas(d.bajas); if (d.eventual !== undefined) datos.eventual = ER.limpiarConfig(d.eventual); }
   if (d.economico === undefined) delete datos.economico; // copia sin datos de nómina: los actuales se conservan
   if (d.bajas === undefined) delete datos.bajas; // copia antigua sin bajas: las actuales no se tocan
   return { perfil, datos, exportado: typeof c.exportado === 'string' ? c.exportado.slice(0, 30) : null };
@@ -200,7 +202,7 @@ export function aplicarCopia(copia) {
   if (actuales.length + nuevas.length > LIMITES.notas) {
     throw new ErrorCopia(`Con esta copia tendrías ${actuales.length + nuevas.length} notas y el máximo es ${LIMITES.notas}: borra algunas antes de cargarla`);
   }
-  borrarDatosTipo(d.bajas === undefined ? ['gsw2.bajas'] : []);
+  borrarDatosTipo([...(d.bajas === undefined ? ['gsw2.bajas'] : []), ...(d.jornadas && d.eventual === undefined ? ['gsw2.eventual'] : [])]); // copia antigua sin contratos: los actuales no se tocan
   // si la copia trae datos de nómina (aunque estén vacíos), sustituyen a los actuales: no se mezclan con datos ajenos
   if (d.economico) X.guardarUsuario(d.economico);
   if (d.cambios) P.escribir('gsw2.cambios', d.cambios);
@@ -208,6 +210,7 @@ export function aplicarCopia(copia) {
   if (d.horasExtra) O.guardarTodasHoras(d.horasExtra);
   if (d.bajas) B.guardarBajas(d.bajas);
   if (d.jornadas) E.guardarTodas(d.jornadas);
+  if (d.eventual) ER.guardarConfig(d.eventual);
   if (nuevas.length) P.escribir('gsw2.notas', [...actuales, ...nuevas]);
   // Contactos: igual que las notas, se suman los que falten
   if (d.contactos?.length) CO.guardarPropios([...mios, ...faltan]);
@@ -221,6 +224,7 @@ export function resumenCopia(c) {
   if (d.vacaciones) partes.push(`${d.vacaciones.length} días de vacaciones`);
   if (d.horasExtra) partes.push(`${Object.keys(d.horasExtra).length} días con horas extra`);
   if (d.bajas?.length) partes.push(`${d.bajas.length} ${d.bajas.length === 1 ? 'baja' : 'bajas'}`);
+  if (d.eventual?.contratos.length) partes.push(`${d.eventual.contratos.length} ${d.eventual.contratos.length === 1 ? 'contrato' : 'contratos'}`);
   if (d.jornadas) partes.push(`${d.jornadas.length} días de trabajo`);
   if (d.contactos?.length) partes.push(`${d.contactos.length} ${d.contactos.length === 1 ? 'contacto' : 'contactos'}`);
   partes.push(`${d.notas.length} notas`);

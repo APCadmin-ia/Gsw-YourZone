@@ -206,7 +206,7 @@ export function nomina(q, ctx) {
   if (has(s, / (irpf|retencion|seguridad social|cotizacion) /) && has(s, / (mi|tengo|me|cuanto|que) /)) {
     if (sinMes) return pideMes;
     const irpf = X.vigente(u.irpf, ymDatos);
-    const ss = tabla?.ss_trabajador ? Object.values(tabla.ss_trabajador).reduce((a, v) => a + v, 0) : null;
+    const ss = tabla?.ss_trabajador ? Object.values(tabla.ss_trabajador).reduce((a, v) => a + v, 0) + (tipo === 'eventual' ? (tabla.ss_desempleo_temporal ?? tabla.ss_trabajador.desempleo) - tabla.ss_trabajador.desempleo : 0) : null;
     const t = [];
     if (irpf) t.push(`IRPF: ${num(irpf.pct)} %${irpf.origen === 'nomina' ? ' (leído de tu nómina)' : ''}.`);
     else t.push('No tengo tu IRPF: sube tu nómina o ponlo en Mi nómina > Neto. Lo fija la empresa según tu situación y puede cambiar de un mes a otro.');
@@ -226,17 +226,18 @@ export function nomina(q, ctx) {
   if (/ 20\d\d /.test(s) && !MESES.some((m) => s.includes(` ${m} `)) && !RELATIVO.test(s)) return { texto: 'Calculo mes a mes: dime de qué mes, por ejemplo «cuánto cobro en marzo».' };
   // «¿cuánto cobré?» sin decir cuándo: no se responde con una previsión
   if ((meses && RELATIVO.test(s) && / y /.test(s)) || meses > 1 || (sinMes && !/ 20\d\d /.test(s)) || (!meses && !nombraMes(s) && has(s, / (tenia|tenian|era|aplicaban|aplicaron|retenian|retuvieron|quitaban|quitaron|pagaban|cobraba|ganaba|cobre|gane|ingrese|cobrado|pagaron) /))) return pideMes;
-  if (!u.params.length) return { texto: SIN_DATOS };
+  if (tipo !== 'eventual' && !u.params.length) return { texto: SIN_DATOS };
   if (!anios.includes(+ym.slice(0, 4))) return { texto: `Solo puedo calcular los meses con calendario cargado (${anios.join(', ')}).` };
   const r = calcular(ym);
   if (r.faltan === 'calendario') return { texto: 'No se ha podido cargar el calendario de ese año. Conéctate y vuelve a abrir la app.' };
+  if (r.faltan === 'contratos') return { texto: 'Para calcular lo de un eventual necesito saber cuándo empezaste: ponlo en Mi nómina > Poner mis contratos.' };
   if (r.faltan) return { texto: r.faltan === 'tabla' ? `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` : `Para ${X.nombreMes(ym)} no tengo tus datos. Revisa Ajustes > Mis datos de nómina.` };
   // Una sola forma de contestar, se pregunte como se pregunte (solo la paga, sin ella o todo junto):
   // siempre se ven por separado la paga extra, el resto de la nómina y el total. Así no hay que adivinar cuál se pide.
   const paga = r.lineas.find((x) => x.id === 'paga');
   const extra = paga && paga.importe !== null ? paga.importe + (r.lineas.find((x) => x.id === 'descpaga')?.importe || 0) : null;
   let aparte = '';
-  if (tipo === 'eventual') { if (has(s, / (paga|extra) /)) aparte = '\nPara eventuales la app no calcula el reparto de las pagas extra: míralo en tu nómina.'; }
+  if (tipo === 'eventual') { if (has(s, / (paga|extra) /)) { const g = r.generado?.find((x) => x.concepto === 'Pagas extra'); aparte = `\nPagas extra: no están sumadas${g ? `; este mes generas unos ${X.euros(g.importe)}` : ''}. Se cobran en marzo, julio, octubre y diciembre o en el finiquito.`; } }
   else if (extra !== null) aparte = `\nPaga extra: ${X.euros(extra)} brutos. Resto de la nómina (sin la paga): ${X.euros(r.bruto - extra)} brutos.`;
   else if (has(s, / (paga|extra) /)) {
     aparte = paga ? `\n${paga.texto}` : `\nEn ${X.nombreMes(ym)} no hay paga extra: son en marzo, julio, octubre y diciembre.`;

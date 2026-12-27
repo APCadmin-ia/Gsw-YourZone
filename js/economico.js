@@ -166,6 +166,7 @@ export function pagaExtra(ym, u, datos, fraccion = 1) {
  *  opciones: { fraccionPaga }  (parte de la paga que se ha devengado, 0-1)
  * Devuelve { ym, lineas:[{ id, concepto, importe, texto, estimado }], bruto, irpf, ss, neto, avisos, faltan }
  */
+// Relevos y horario de oficina. Los eventuales se calculan día a día en eventual-nomina.js
 export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   const res = { ym, lineas: [], avisos: [], bruto: 0, irpf: null, ss: null, neto: null, faltan: null };
   const b = baseDelMes(ym, u, datos);
@@ -176,21 +177,12 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   const f = (n) => String(n).replace('.', ',');
   const catTxt = b.cat ? `${b.nq} ${b.nq === 1 ? 'quinquenio' : 'quinquenios'} de «${b.cat.categoria}»` : '';
 
-  if (uso.tipo === 'eventual') {
-    const dias = uso.trabajados || 0;
-    add('salario', 'Salario por días trabajados', b.esc.salario_base_dia * dias, `${f(dias)} ${dias === 1 ? 'día trabajado' : 'días trabajados'} × ${euros(b.esc.salario_base_dia)} (salario base diario del escalón ${b.p.escalon}). El reparto de las pagas extra de los eventuales no está incluido.`, true);
-  } else {
-    add('salario', 'Salario del mes', b.salario, `Mensualidad del escalón ${b.p.escalon} (${euros(b.salario)}).`);
-  }
-  if (uso.tipo === 'eventual') {
-    // los eventuales cobran la antigüedad por las horas trabajadas (precio por hora del Anexo)
-    const h = (uso.trabajados || 0) * horas;
-    if (b.antiguedad > 0 && h > 0 && b.cat.valor_hora) add('antiguedad', 'Antigüedad', b.nq * b.cat.valor_hora * h, `${catTxt}: ${f(h)} h × ${euros(b.cat.valor_hora)} por hora y quinquenio.`, true);
-  } else if (b.antiguedad > 0) add('antiguedad', 'Antigüedad', b.antiguedad, `${catTxt}: ${euros(b.cat.fijo_mes)} por quinquenio.`);
+  add('salario', 'Salario del mes', b.salario, `Mensualidad del escalón ${b.p.escalon} (${euros(b.salario)}).`);
+  if (b.antiguedad > 0) add('antiguedad', 'Antigüedad', b.antiguedad, `${catTxt}: ${euros(b.cat.fijo_mes)} por quinquenio.`);
 
   const salidasPeriodo = opciones.paga?.salidas || 0, diasITPeriodo = opciones.paga?.diasIT || 0;
   const diasDescuento = R.descuento_paga_dias ?? 120;
-  if (uso.tipo !== 'eventual') {
+  {
     // Cada salida (medio día) quita 1/240 de la paga; los días de baja se descuentan aparte (1/120 por día natural)
     const fr = (opciones.fraccionPaga ?? 1) * Math.max(0, 1 - (salidasPeriodo * 0.5) / diasDescuento);
     const pe = pagaExtra(ym, u, datos, fr);
@@ -230,7 +222,7 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
       `${f(nVac)} ${nVac === 1 ? 'día' : 'días'} de vacaciones × (${f(hn)} h de nocturnidad y ${f(hs)} h de festivo por día, a precio de tabla).`, true);
   }
   // ---- Ausencias: bajas (días que tocaba trabajar) y salidas (media jornada) se retienen por hora ----
-  const horasAus = uso.tipo === 'eventual' ? 0 : (uso.bajas || 0) * horas + (uso.salidas || 0) * horas / 2;
+  const horasAus = (uso.bajas || 0) * horas + (uso.salidas || 0) * horas / 2;
   if (horasAus > 0) {
     const hm = R.horas_mes_ausencia ?? 157.5;
     const pS = redondear(b.salario / hm), pA = b.antiguedad > 0 ? redondear(b.antiguedad / hm) : 0;
@@ -244,10 +236,10 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   const diasMesIT = R.dias_mes_it ?? 30;
   const it = uso.it || null, nat = it?.naturales || 0;
   const todoElMes = nat >= new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate(); // febrero entero de baja también cuenta
-  const prorrata = uso.tipo === 'eventual' || todoElMes ? 0 : redondear((b.salario + b.antiguedad) * (R.pagas_prorrata ?? 5) / 12 * Math.max(0, diasMesIT - nat) / diasMesIT);
+  const prorrata = todoElMes ? 0 : redondear((b.salario + b.antiguedad) * (R.pagas_prorrata ?? 5) / 12 * Math.max(0, diasMesIT - nat) / diasMesIT);
   let brDia = opciones.baseRegDia ?? null, brEstimada = false, baseIT = 0;
   const diasPago = (it?.d13 || 0) + (it?.d415 || 0);
-  if (diasPago > 0 && uso.tipo !== 'eventual') {
+  if (diasPago > 0) {
     // Sin la base del mes anterior se estima con un mes completo normal (no con el sueldo ya recortado por la propia baja)
     const estimar = () => {
       if (opciones.brMesCompleto) return opciones.brMesCompleto;
@@ -272,14 +264,13 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
     baseIT = tramos.reduce((v, x) => v + (x.d13 + x.d415) * x.br, 0);
   }
   res.baseRegDia = brDia;
-  res.baseCot = uso.tipo === 'eventual' ? null : Math.max(0, redondear(ordinaria + prorrata + baseIT));
-  if (nat > 0 && uso.tipo !== 'eventual') res.descuentoPagaFuturo = redondear((b.salario + b.antiguedad) * nat / (R.descuento_paga_dias ?? 120));
+  res.baseCot = Math.max(0, redondear(ordinaria + prorrata + baseIT));
+  if (nat > 0) res.descuentoPagaFuturo = redondear((b.salario + b.antiguedad) * nat / (R.descuento_paga_dias ?? 120));
   res.bruto = redondear(res.lineas.reduce((s, x) => s + (x.importe || 0), 0));
-  if (uso.tipo === 'eventual') res.baseCot = res.bruto;
 
   // La app no sabe calcular una entrada a mitad de mes o de paga: se dice claramente en vez de aproximar
-  const alta = (b.p.antiguedad || '').slice(0, 7), peri = uso.tipo === 'eventual' ? undefined : pagaExtra(ym, u, datos, 1);
-  if (uso.tipo !== 'eventual' && alta && (alta >= ym || (peri && alta >= peri.desde))) res.avisos.unshift(`Ojo: según tu fecha de antigüedad entraste ${alta > ym ? 'después de este mes' : alta === ym ? 'este mes' : 'durante el periodo de esta paga'}. La app no reparte por fecha de entrada: ${peri && alta >= peri.desde ? 'el mes y la paga salen completos' : 'el mes sale completo'}, así que cobrarás menos.`);
+  const alta = (b.p.antiguedad || '').slice(0, 7), peri = pagaExtra(ym, u, datos, 1);
+  if (alta && (alta >= ym || (peri && alta >= peri.desde))) res.avisos.unshift(`Ojo: según tu fecha de antigüedad entraste ${alta > ym ? 'después de este mes' : alta === ym ? 'este mes' : 'durante el periodo de esta paga'}. La app no reparte por fecha de entrada: ${peri && alta >= peri.desde ? 'el mes y la paga salen completos' : 'el mes sale completo'}, así que cobrarás menos.`);
   if (uso.horasEnBaja > 0) res.avisos.push(`Hay ${f(uso.horasEnBaja)} h extra apuntadas en días de baja: no las sumo.`);
   if (it && it.d16 > 0) res.avisos.push(`A partir del día 16 de baja paga la Seguridad Social directamente, así que no sale en tu nómina (${it.d16} ${it.d16 === 1 ? 'día' : 'días'} este mes).`);
   if (it && it.otros > 0) res.avisos.push('Alguna baja está apuntada como «Otra»: el cálculo la trata como enfermedad común.');
@@ -290,7 +281,6 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   if (res.descuentoPagaFuturo > 0) res.avisos.push(`Por los días de baja de este mes cada paga extra cuyo periodo incluya este mes llevará un descuento de unos ${euros(res.descuentoPagaFuturo)} (los periodos de las pagas se solapan, art. 21).`);
   if (brEstimada) res.avisos.push('No tengo la nómina del mes anterior, así que la base de la baja se ha calculado con este mes.');
   if (uso.futuro) res.avisos.push('Es un mes que aún no ha pasado: es una previsión según tu calendario.');
-  if (uso.tipo === 'eventual' && uso.pendientes > 0) res.avisos.push(`Solo cuentan los días ya trabajados; tienes ${uso.pendientes} ${uso.pendientes === 1 ? 'día asignado' : 'días asignados'} por venir.`);
 
   // ---- Seguridad Social (automática, salvo que hayas puesto tu propio porcentaje) e IRPF (lo pones tú) ----
   const irpf = vigente(u.irpf, ym), ssUsu = vigente(u.ss, ym), tasas = b.t.ss_trabajador;

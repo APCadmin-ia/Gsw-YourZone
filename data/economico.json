@@ -394,6 +394,7 @@
      "euros_hora": 1.63
     }
    ],
+   "ss_desempleo_temporal": 1.6,
    "ss_trabajador": {
     "contingencias": 4.85,
     "desempleo": 1.55,
@@ -403,7 +404,7 @@
  ],
  "reglas": {
   "pagas_al_año": 16,
-  "horas_año": 1696,
+  "horas_año": 1696, "horas_vacaciones_año": 200,
   "recargo_hora_extra": 0.75,
   "horas_jornada": 8,
   "años_por_quinquenio": 5,

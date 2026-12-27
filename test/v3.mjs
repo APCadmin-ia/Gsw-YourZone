@@ -183,7 +183,7 @@ t('el agente respeta mi Seguridad Social', /8 %/.test(AG.nomina('¿cuánto me qu
   t('cobrar un domingo: precio, no el sueldo del mes', /9,76 €/.test(nom('cuánto cobro por trabajar un domingo')) && !/brutos/.test(nom('cuánto cobro por trabajar un domingo')));
   t('precio del TPP', /0,33 €/.test(nom('cuánto me pagan el tóxico')));
   for (const q of ['¿cuánto cobro en vacaciones?', '¿cuánto cobro si me voy de la empresa?', '¿cuánto cobro por matrimonio?']) t(`no responde con el sueldo a: ${q}`, AG.nomina(q, ctx()) === null, JSON.stringify(AG.nomina(q, ctx())));
-  t('eventual: paga extra sin calcular', /no calcula/.test(nom('cuánto es mi paga extra de julio', { tipo: 'eventual' })));
+  t('eventual: paga extra sin calcular', /no están sumadas|contratos/.test(nom('cuánto es mi paga extra de julio', { tipo: 'eventual' })));
   t('quinquenios a la fecha pedida', /2 quinquenios/.test(nom('cuántos quinquenios tengo en agosto de 2027')), nom('cuántos quinquenios tengo en agosto de 2027'));
   for (const q of ['¿cuánto voy a cobrar en marzo?', 'mi sueldo de este mes de enero', 'cuánto me queda neto el mes que viene']) t(`sí es de un mes: ${q}`, AG.nomina(q, ctx({ ref: new Date(2027, 0, 5) })) !== null);
 }
@@ -244,12 +244,6 @@ t('«mi extra» es la paga', AG.nomina('cuánto cobro de mi extra en julio', ctx
 
 t('año sin mes en un precio: pide el mes', /dime de qué mes/.test(nom('cuánto vale mi hora extra en 2026')), nom('cuánto vale mi hora extra en 2026'));
 t('noche o festivo: los dos por separado', /35,68/.test(nom('cuánto cobro de noche o en festivo')) && /78,08/.test(nom('cuánto cobro de noche o en festivo')), nom('cuánto cobro de noche o en festivo'));
-{
-  const conAnt = X.limpiarUsuario({ params: [{ desde: '2026-01', escalon: 18, categoria: 'Oficial 1', antiguedad: '2017-07-05', tpp: 0 }] });
-  const cero = X.calcularMes('2027-02', { tipo: 'eventual', trabajados: 0, noches: 0, festivos: 0 }, conAnt, datos);
-  const diez = X.calcularMes('2027-02', { tipo: 'eventual', trabajados: 10, noches: 0, festivos: 0 }, conAnt, datos);
-  t('eventual: antigüedad por horas trabajadas', !cero.lineas.some((x) => x.id === 'antiguedad') && Math.abs(diez.lineas.find((x) => x.id === 'antiguedad').importe - 0.39 * 80) < 0.01);
-}
 
 t('«cobraré en enero» en diciembre es el siguiente', AG.mesPreguntado(' cuanto cobrare en enero ', new Date(2027, 11, 5), [2027]) === '2028-01' && AG.mesPreguntado(' cuanto voy a cobrar en marzo ', new Date(2026, 11, 26), [2027]) === '2027-03');
 t('«las extras»: pide aclarar', /horas extra o a las pagas/.test(nom('cuánto me pagan las extras')), nom('cuánto me pagan las extras'));

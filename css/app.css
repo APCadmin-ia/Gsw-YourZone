@@ -985,3 +985,9 @@ label.subir:focus-within { outline: .18rem solid var(--acento); outline-offset: 
 .sug-subir svg { fill: none; stroke: currentColor; stroke-width: 1.8; }
 .sug-subir:focus-within { outline: 2px solid var(--acento); }
 .sr-archivo { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+/* Eventual: escalón de cada día y lista de contratos */
+.dia .ev-esc { position: absolute; bottom: .1rem; right: .18rem; font-size: .52rem; font-weight: 800; line-height: 1; opacity: .85; }
+.ev-contrato { display: grid; grid-template-columns: 1fr 1fr auto; gap: .5rem; align-items: end; }
+.ev-contrato .campo { padding: .7rem .5rem; font-size: 1rem; min-width: 0; width: 100%; }
+.ev-contrato label { min-width: 0; }
