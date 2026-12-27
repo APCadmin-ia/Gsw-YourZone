@@ -321,5 +321,18 @@ t('«más o menos» sigue respondiendo', /€/.test(nom('cuánto cobro más o me
 t('«cobré la paga de marzo» el 5 de marzo es la del año anterior', AG.mesPreguntado(' cuanto cobre en la paga de marzo ', new Date(2027, 2, 5), [2027]) === '2026-03' && AG.mesPreguntado(' cuanto cobro en la proxima paga de marzo ', new Date(2027, 2, 5), [2027]) === '2027-03');
 t('«de menos» pide aclaración', !/€/.test(nom('cuánto cobro de menos en marzo')), nom('cuánto cobro de menos en marzo'));
 
+t('«de extra en mi nómina» es la paga', !/Salario/.test(nom('cuánto cobro de extra en mi nómina de marzo')) && /paga extra de marzo/i.test(nom('cuánto cobro de extra en mi nómina de marzo')), nom('cuánto cobro de extra en mi nómina de marzo'));
+{
+  const V = await import('../js/vista-nomina.js'), P = await import('../js/personal.js');
+  localStorage.removeItem('gsw2.bajas'); localStorage.removeItem('gsw2.cambios');
+  const p = { tipo: 'relevos', relevo: 'A', zona: 'Hornos' };
+  let vac = 0; for (let m = 1; m <= 12; m++) vac += V.usoDelMes(p, `2027-${String(m).padStart(2, '0')}`).vacaciones;
+  t('al año se pagan unas 25 jornadas de vacaciones', Math.abs(vac - 25) <= 2, vac);
+  localStorage.setItem('gsw2.bajas', JSON.stringify([{ id: 'bv1', desde: '2027-01-01', hasta: '2027-12-31', tipo: 'comun' }]));
+  let b = 0; for (let m = 1; m <= 12; m++) { const x = V.usoDelMes(p, `2027-${String(m).padStart(2, '0')}`); b += x.vacaciones; }
+  t('de baja no hay vacaciones pagadas', b === 0);
+  localStorage.removeItem('gsw2.bajas');
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

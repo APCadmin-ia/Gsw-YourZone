@@ -223,7 +223,9 @@ export function nomina(q, ctx) {
   if (r.faltan === 'calendario') return { texto: 'No se ha podido cargar el calendario de ese año. Conéctate y vuelve a abrir la app.' };
   if (r.faltan) return { texto: r.faltan === 'tabla' ? `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` : `Para ${X.nombreMes(ym)} no tengo tus datos. Revisa Ajustes > Mis datos de nómina.` };
   // Solo la paga; «nómina y paga extra» o «con la paga» piden el mes entero
-  if (has(s, / (paga|extra) /) && !has(s, / (nomina|sueldo|salario) | (y|con|mas) (la |mi )?((proxima|siguiente|ultima) )?(paga|extra) /)) {
+  // «de extra en mi nómina» pide la paga; «nómina y extra» o «con la extra», el mes entero
+  const pideSoloPaga = has(s, / (paga|extra) /) && (has(s, / de (la |mi )?(paga )?extra | de (la|mi) paga /) || !has(s, / (nomina|sueldo|salario) /));
+  if (pideSoloPaga && !has(s, / (y|con|mas) (la |mi )?((proxima|siguiente|ultima) )?(paga|extra) /)) {
     if (tipo === 'eventual') return { texto: 'Para eventuales la app no calcula el reparto de las pagas extra: míralo en tu nómina.' };
     const paga = r.lineas.find((x) => x.id === 'paga');
     if (!paga) return { texto: `En ${X.nombreMes(ym)} no hay paga extra: son en marzo, julio, octubre y diciembre.` };

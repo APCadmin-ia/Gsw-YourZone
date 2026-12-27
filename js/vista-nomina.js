@@ -35,6 +35,12 @@ export function usoDelMes(p, ym) {
     // una salida apuntada en un día de baja por accidente no descuenta: ese día se cobra entero
     const deAccidente = B.bajas().filter((x) => x.tipo === 'accidente');
     const r = P.resumenMes(p.relevo, a, m, true, bajas, (d) => !!B.enBaja(d, deAccidente));
+    // El calendario marca más días «V» que jornadas de vacaciones se pagan (200 h al año, art. 33): se reparten.
+    // Si una baja cae sobre días de vacaciones, esas jornadas se descuentan como cualquier otra de baja.
+    let totalV = 0;
+    for (let d = new Date(a, 0, 1); d.getFullYear() === a; d = D.sumarDias(d, 1)) if (D.turno(p.relevo, d) === 'V') totalV++;
+    const pagadas = totalV > 25 ? 25 / totalV : 1, medios = (x) => Math.round(x * pagadas * 2) / 2;
+    r.vacaciones = medios(r.vacaciones); r.baja += medios(r.vacBaja);
     return { tipo: 'relevos', trabajados: r.trabajados, noches: r.noches, festivos: r.festivos, salidas: r.salidas, bajas: r.baja, vacaciones: r.vacaciones, diasTpp: r.trabajados + r.vacaciones, it: B.diasITMes(a, m, bajas), accidente, horasExtra: 0, futuro };
   }
   if (p.tipo === 'oficina') {

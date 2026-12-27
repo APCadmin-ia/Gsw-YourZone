@@ -49,14 +49,14 @@ function factor(relevo, d) {
 
 /** Resumen de un mes para un relevo: noches, festivos trabajados (sáb, dom y festivos), días trabajados y salidas */
 export function resumenMes(relevo, a, m, conCambios = true, bajas = [], sinSalida = null) {
-  let noches = 0, festivos = 0, trabajados = 0, salidas = 0, vacaciones = 0, baja = 0;
+  let noches = 0, festivos = 0, trabajados = 0, salidas = 0, vacaciones = 0, baja = 0, vacBaja = 0;
   const ultimo = new Date(a, m + 1, 0).getDate();
   for (let i = 1; i <= ultimo; i++) {
     const d = new Date(a, m, i);
     const t = conCambios ? turnoReal(relevo, d) : D.turno(relevo, d);
     const anulada = !!sinSalida && cambio(relevo, d)?.tipo === 'salida' && sinSalida(d);
     const f = conCambios && !anulada ? factor(relevo, d) : 1;
-    if (t === 'V' && !(bajas.length && B.enBaja(d, bajas))) vacaciones++;
+    if (t === 'V') { if (bajas.length && B.enBaja(d, bajas)) vacBaja++; else vacaciones++; }
     if (!D.trabaja(t)) continue;
     if (bajas.length && B.enBaja(d, bajas)) { baja++; continue; }
     trabajados += f;
@@ -64,7 +64,7 @@ export function resumenMes(relevo, a, m, conCambios = true, bajas = [], sinSalid
     if (D.diaPlus(d)) festivos += f;
     if (conCambios && !anulada && cambio(relevo, d)?.tipo === 'salida') salidas++;
   }
-  return { noches, festivos, trabajados, salidas, vacaciones, baja };
+  return { noches, festivos, trabajados, salidas, vacaciones, baja, vacBaja };
 }
 export function salidasMes(relevo, a, m) {
   return Object.entries(cambios()).filter(([k, c]) => c.relevo === relevo && c.tipo === 'salida' && k.startsWith(`${a}-${String(m + 1).padStart(2, '0')}`)).length;
