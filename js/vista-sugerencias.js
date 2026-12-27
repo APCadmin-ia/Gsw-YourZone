@@ -117,6 +117,7 @@ function formulario(original) {
   if (!p) return;
   const s = { ...original, fotos: [...original.fotos] };
   let guardada = S.conContenido(original), cerrado = false, cola = Promise.resolve(true), fotosListas = Promise.resolve();
+  let version = S.conContenido(original) ? original.actualizada : null; // la que hay guardada
   const v = h(`<form class="form-hoja" autocomplete="off"><h3>Sugerencia de mejora</h3>
     <span class="sub">${esc(autorTexto(p))}<br>${fecha(s.creada)}</span>
     ${s.aviso ? `<p class="nom-falta">${esc(s.aviso)}</p>` : ''}
@@ -140,7 +141,14 @@ function formulario(original) {
     if (!S.conContenido(s) && !guardada) return cola;
     guardada = true;
     const copia = { ...s, fotos: [...s.fotos], estado: 'borrador', actualizada: new Date().toISOString() };
-    cola = cola.then(() => almacen.guardar(copia)).then(() => { pintarLista(); return true; }, (e) => { console.warn(e); decir('No se ha podido guardar en este móvil. Libera espacio.'); return false; });
+    cola = cola.then(async () => {
+      // solo se escribe sobre lo que este formulario conoce: otra ventana pudo cambiarlo o borrarlo
+      if (version === null) await almacen.guardar(copia);
+      else if (!(await almacen.cambiar(copia.id, (x) => (x.estado === 'borrador' && x.actualizada === version ? copia : null)))) {
+        decir('Se ha cambiado en otra ventana. Cierra y vuelve a abrirla.'); return false;
+      }
+      version = copia.actualizada; pintarLista(); return true;
+    }).catch((e) => { console.warn(e); decir('No se ha podido guardar en este móvil. Libera espacio.'); return false; });
     return cola;
   };
   const pintarFotos = () => {
@@ -199,8 +207,8 @@ function formulario(original) {
       toast('El envío aún no está activo: queda guardada como borrador');
       return;
     }
+    if (!(await guardar())) return;
     cerrado = true;
-    await cola;
     try { await almacen.guardar(S.preparar(s, perfil() || p)); } catch { cerrado = false; decir('No se ha podido guardar en este móvil. Libera espacio.'); return; }
     vibrar(); cerrarHoja(); abierta = true;
     const caja = document.querySelector('[data-id="su-mias"]'); if (caja) caja.open = true;
