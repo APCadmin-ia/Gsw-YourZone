@@ -283,6 +283,8 @@ function hojaNomina(a, c, { guardada = false } = {}) {
   ].filter(Boolean);
   const filas = c.filas.map((f) => `<div class="nom-comp"><span class="nom-sem ${f.estado}" aria-hidden="true">${ESTADOS[f.estado][0]}</span>
       <span class="fila-texto"><b>${esc(f.concepto)} · ${ESTADOS[f.estado][1]}</b><small>${esc(f.texto)}</small></span><span class="nom-imp">${valorFila(f)}</span></div>`).join('');
+  // una nómina normal sin plus tóxico: quizá el puesto nuevo no lo tiene (se pregunta antes de conservar los puntos)
+  const quitaTpp = !!(a.sueldo && !a.tpp && !a.hayBaja && X.vigente(X.usuario().params, a.ym)?.tpp > 0);
   const v = h(`<div class="form-hoja"><h3>Tu nómina de ${esc(nombre)}</h3>
     <div class="sub">${guardada ? 'El PDF está guardado en «Mis nóminas», solo en este móvil. Tus datos de cálculo aún no han cambiado.' : 'Esto es lo que he leído. Tus datos de cálculo aún no han cambiado.'}</div>
     <p class="nom-leido">${leido.length ? esc(leido.join(' · ')) : 'No he encontrado tus datos.'}</p>
@@ -290,13 +292,14 @@ function hojaNomina(a, c, { guardada = false } = {}) {
     ${c.avisos.map((x) => `<p class="ayuda">${esc(x)}</p>`).join('')}
     ${c.filas.length ? '<p class="ayuda">«Correcto» significa que el precio de cada concepto coincide con las tablas. Las horas y los días son los que pone la nómina: compruébalos tú.</p>' : ''}
     ${!X.usuario().params.length && p.escalon && datos?.tablas?.[0] && a.ym > datos.tablas[0].desde ? `<p class="ayuda">Como es tu primer dato, se usará desde ${esc(X.nombreMes(datos.tablas[0].desde))}. Si tu escalón cambió después, corrígelo en Ajustes.</p>` : ''}
+    ${quitaTpp ? `<label class="check-fila"><input type="checkbox" id="n-sin-tpp" checked> Esta nómina no lleva plus tóxico: dejar mis puntos TPP a 0 desde ${esc(nombre)}</label>` : ''}
     <button class="boton" id="n-usar">Usar estos datos para calcular</button><button class="boton secundario" id="n-cerrar">Cerrar sin cambiar mis datos</button></div>`);
   $('#n-cerrar', v).onclick = () => cerrarHoja();
   $('#n-usar', v).onclick = () => {
     let nuevo = X.limpiarUsuario(X.usuario());
     if (p.escalon) {
       const previo = X.vigente(nuevo.params, a.ym);
-      const entrada = { desde: a.ym, escalon: p.escalon, categoria: p.categoria || previo?.categoria || '', puestoId: previo?.puestoId || '', antiguedad: p.antiguedad || previo?.antiguedad || '', tpp: p.tpp ?? previo?.tpp ?? 0 };
+      const entrada = { desde: a.ym, escalon: p.escalon, categoria: p.categoria || previo?.categoria || '', puestoId: previo?.puestoId || '', antiguedad: p.antiguedad || previo?.antiguedad || '', tpp: p.tpp ?? ($('#n-sin-tpp', v)?.checked ? 0 : previo?.tpp ?? 0) };
       const inicio = datos?.tablas?.[0]?.desde;
       // sin datos previos valen además desde que empiezan las tablas
       if (!nuevo.params.length && inicio && a.ym > inicio) nuevo = X.ponerDato(nuevo, 'params', { ...entrada, desde: inicio });

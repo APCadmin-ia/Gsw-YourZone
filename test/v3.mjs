@@ -314,5 +314,9 @@ t('«este diciembre» es el de este año', AG.mesPreguntado(' cuanto cobro este 
 t('«menos la extra» no devuelve la extra', !/€/.test(nom('cuánto cobro en marzo menos la extra')), nom('cuánto cobro en marzo menos la extra'));
 t('«la última paga de diciembre» es pasada', AG.mesPreguntado(' cuanto cobro en la ultima paga de diciembre ', new Date(2027, 2, 10), [2027]) === '2026-12');
 
+t('última paga de marzo antes del día 15 es la del año anterior', AG.mesPreguntado(' cuanto cobre en la ultima paga de marzo ', new Date(2027, 2, 5), [2027]) === '2026-03');
+t('«de más» pide aclaración', !/€/.test(nom('cuánto cobro de más en marzo')), nom('cuánto cobro de más en marzo'));
+t('«más o menos» sigue respondiendo', /€/.test(nom('cuánto cobro más o menos en marzo')));
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

@@ -61,7 +61,7 @@ export function mesPreguntado(s, ref, anios) {
   }
   // «marzo pasado», aunque estemos en marzo, es el del año anterior
   // «la última paga de diciembre» es la que ya pasó
-  if (m >= 0 && !anio && has(s, / (ultima|anterior|pasada) (paga|extra)| (paga|extra) (extra )?(anterior|pasada) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() ? 1 : 0), m);
+  if (m >= 0 && !anio && has(s, / (ultima|anterior|pasada) (paga|extra)| (paga|extra) (extra )?(anterior|pasada) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() || (m === ref.getMonth() && ref.getDate() <= 15) ? 1 : 0), m); // las pagas se abonan el día 15
   if (m >= 0 && !anio && has(s, / pasado /)) return X.ymDe(ref.getFullYear() - (m >= ref.getMonth() ? 1 : 0), m);
   // En pasado («cuánto cobré en diciembre») es el último diciembre, no el que viene
   if (m >= 0 && !anio && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() ? 1 : 0), m);
@@ -205,6 +205,8 @@ export function nomina(q, ctx) {
   const cuanto = has(s, / (cuanto|cuanta|que) .*(cobro|cobrare|cobrar|cobre|gano|ganare|ingreso|ingresare) /) || has(s, / (mi|la) nomina (de|del) /) ||
     has(s, / (cuanto|cuanta) .*(neto|bruto|sueldo|paga extra|de paga|la paga|mi paga) /) || has(s, / (mi) (sueldo|neto|bruto|salario|paga extra) /);
   if (!cuanto || !esDeUnMes(s)) return null;
+  // «cuánto cobro de más» pregunta por una diferencia, no por el total
+  if (has(s, / mas /) && !has(s, / (mas o menos|mas (la |mi )?((proxima|siguiente|ultima) )?(paga|extra)) /)) return { texto: '¿Más respecto a qué? Puedo decirte lo que sale un mes («cuánto cobro en marzo») o una paga («cuánto cobro de paga extra en marzo») y los comparas.' };
   // «menos la extra», «quitando la paga»: es una resta que no se hace; mejor no dar la cifra contraria
   if (has(s, / (menos|sin|quitando|excepto|salvo) (la |mi |las )?(paga|extra)/)) return { texto: 'Para verlo sin la paga extra, abre Mi nómina en ese mes: cada concepto sale por separado y la paga es una línea aparte.' };
   // Un año sin mes («cuánto cobro en 2026») no se contesta con la previsión de otro periodo

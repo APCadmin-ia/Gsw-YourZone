@@ -130,7 +130,7 @@ async function tx(modo, fn, almacen = 'nominas') {
     const t = base.transaction(almacen, modo);
     const res = fn(t.objectStore(almacen));
     t.oncomplete = () => ok(res?.result ?? res);
-    t.onerror = () => ko(t.error);
+    t.onerror = t.onabort = () => ko(t.error || new Error('No se ha podido guardar'));
   });
 }
 export const listarNominas = async () => ((await tx('readonly', (s) => s.getAll())) || []).sort((a, b) => b.mes.localeCompare(a.mes) || b.creada - a.creada);

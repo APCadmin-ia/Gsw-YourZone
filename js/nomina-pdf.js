@@ -44,7 +44,8 @@ export async function textoDePDF(archivo) {
   const doc = await pdfjs.getDocument({ data: datos, isEvalSupported: false, useWorkerFetch: false, disableFontFace: true }).promise;
   const filas = [];
   try {
-    for (let n = 1; n <= Math.min(doc.numPages, MAX_PAGINAS); n++) {
+    if (doc.numPages > MAX_PAGINAS) throw new Error('demasiadas páginas: sube cada nómina por separado');
+    for (let n = 1; n <= doc.numPages; n++) {
       const pagina = await doc.getPage(n);
       const items = (await pagina.getTextContent()).items.filter((i) => typeof i.str === 'string' && i.str.trim());
       items.sort((a, b) => b.transform[5] - a.transform[5] || a.transform[4] - b.transform[4]);
