@@ -70,10 +70,12 @@ export function calculadorTramos(cfg, trabajados = []) {
   const per = periodos(cfg.contratos), dias = new Set(trabajados);
   // Los meses son naturales (del 15 de febrero al 15 de agosto son 6). Al juntar contratos, 30 días sueltos hacen un mes.
   const tramoDias = MESES_TRAMO * 30;
-  const llevado = (ancla, hasta) => { // días «de convenio» desde ancla hasta hasta (sin incluirlo)
+  // En una racha en curso un mes solo cuenta entero cuando se cumple (tope 29 días sueltos); al acabar el contrato,
+  // 30 días sueltos ya son un mes (tope 30).
+  const llevado = (ancla, hasta, tope = 29) => { // días «de convenio» desde ancla hasta hasta (sin incluirlo)
     let m = 0;
     while (sumarMeses(ancla, m + 1) <= hasta) m++;
-    return m * 30 + Math.min(30, Math.round((hasta - sumarMeses(ancla, m)) / 864e5));
+    return m * 30 + Math.min(tope, Math.round((hasta - sumarMeses(ancla, m)) / 864e5));
   };
   const serie = (inicio, tramoInicial) => {
     const t0 = aFecha(inicio);
@@ -89,7 +91,7 @@ export function calculadorTramos(cfg, trabajados = []) {
         if (contratado && !ancla) {
           ancla = d; usado = 0;
         }
-        if (!contratado && ancla) { previos += llevado(ancla, d) - usado; ancla = null; }
+        if (!contratado && ancla) { previos += llevado(ancla, d, 30) - usado; ancla = null; }
         if (dias.has(k)) efectivos++;
         // la misma cuenta decide el ascenso y lo que se lleva
         const falta = tramoDias - previos;
