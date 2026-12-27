@@ -624,7 +624,13 @@ function panelNominas() {
   const lista = $('.nominas', det);
   const pintar = async () => {
     let ns = [];
-    try { ns = await P.listarNominas(); } catch (e) { console.warn(e); }
+    try { ns = await P.listarNominas(); } catch (e) {
+      console.warn(e);
+      // no se puede abrir el almacén (otra ventana con la versión antigua): que no parezca que se han perdido
+      lista.innerHTML = '<div class="grupo-vacio">No puedo abrir tus nóminas ahora mismo. No se han borrado: cierra las otras ventanas de la app y reintenta.<br><button class="boton pequeno">Reintentar</button></div>';
+      $('button', lista).onclick = pintar;
+      return;
+    }
     $('small', det).textContent = ns.length ? `${ns.length} ${ns.length === 1 ? 'nómina' : 'nóminas'} · solo en este móvil` : 'Solo en este móvil';
     lista.innerHTML = ns.length ? '' : '<div class="grupo-vacio">Aún no has añadido ninguna nómina.</div>';
     for (const n of ns) {

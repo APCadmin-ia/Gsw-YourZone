@@ -264,7 +264,7 @@ function secDocumentos() {
 const aBase64 = (blob) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => ko(r.error); r.readAsDataURL(blob); });
 
 export async function crearPaquete() {
-  const docs = await P.listarDocumentos().catch(() => []);
+  const docs = await P.listarDocumentos(); // si no se pueden leer, mejor avisar que publicar sin ellos
   const documentos = [];
   for (const x of docs) documentos.push({ titulo: x.titulo, nombre: x.nombre, tipo: x.tipo, base64: await aBase64(x.archivo) });
   return A.paquete(A.cambios(), { appVersion: VERSION, documentos });
@@ -276,7 +276,8 @@ function secPublicar(c) {
      <button class="boton" data-a="paquete">${IC.descargar} Crear paquete para publicar</button>`);
   d.addEventListener('click', async (e) => {
     if (!e.target.closest('[data-a="paquete"]')) return;
-    const p = await crearPaquete();
+    let p;
+    try { p = await crearPaquete(); } catch (err) { console.warn(err); toast('No he podido leer los documentos: cierra otras ventanas de la app y reintenta'); return; }
     if (!Object.keys(p.calendarios).length && !p.economico && !p.contactos && !p.documentos.length) { toast('No hay nada nuevo que publicar'); return; }
     descargar(p, `gsw-paquete-${p.fecha.slice(0, 10)}.json`);
     toast('Paquete descargado');

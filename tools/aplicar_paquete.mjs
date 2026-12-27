@@ -26,7 +26,8 @@ const TIPOS = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg
 const usados = new Set();
 const documentos = (p.documentos || []).map((d) => {
   const ext = TIPOS[d.tipo], datos = Buffer.from(String(d.base64 || ''), 'base64');
-  if (!ext || !datos.length) throw new Error(`Documento no válido: ${d.titulo}`);
+  const firma = { pdf: '%PDF-', png: '\x89PNG', jpg: '\xff\xd8\xff', jpeg: '\xff\xd8\xff', webp: 'RIFF' }[ext];
+  if (!ext || !datos.length || (firma && !datos.subarray(0, firma.length).equals(Buffer.from(firma, 'latin1')))) throw new Error(`Documento no válido: ${d.titulo}`);
   const slug = String(d.titulo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50) || 'documento';
   // Nunca se pisa un archivo que ya existe (ni otro documento del mismo paquete)
   let archivo = `docs/${slug}.${ext}`;

@@ -63,21 +63,27 @@ export function calcularConContexto(p, ym, u, datos) {
   // Sin el calendario de ese año no se calcula: saldría un mes sin noches, festivos ni jornadas
   if (!D.hayCalendario(+ym.slice(0, 4))) return { ym, faltan: 'calendario', lineas: [], avisos: [], bruto: 0, irpf: null, ss: null, neto: null };
   const uso = usoDelMes(p, ym), opciones = {};
-  const lista = mesesLista(), k = lista.indexOf(ym);
-  if (uso.it && uso.it.d13 + uso.it.d415 > 0 && k > 0) {
-  }
+  const lista = mesesLista();
   if (uso.it && uso.it.d13 + uso.it.d415 > 0) {
-    // La base de una baja es la del mes anterior a su inicio, y no cambia aunque la baja siga en otro mes
+    // La base de cada baja es la del mes anterior a su inicio, y no cambia aunque siga en otro mes.
+    // Con varias bajas en el mes se usa la media de sus bases según los días pagados de cada una (todas cobran el mismo %).
     const a = +ym.slice(0, 4), m = +ym.slice(5) - 1;
-    const baja = bajasQueDescuentan().filter((x) => { const i = B.diasITMes(a, m, [x]); return i.d13 + i.d415 > 0; }).sort((x, y) => x.desde.localeCompare(y.desde))[0];
-    if (baja) {
+    let suma = 0, dias = 0, estimada = null, sinBase = false;
+    for (const baja of bajasQueDescuentan()) {
+      const i = B.diasITMes(a, m, [baja]), n = i.d13 + i.d415;
+      if (!n) continue;
       const ini = D.deIso(baja.desde), inicio = X.ymDe(ini.getFullYear(), ini.getMonth());
       const antes = new Date(ini.getFullYear(), ini.getMonth() - 1, 1), anterior = X.ymDe(antes.getFullYear(), antes.getMonth());
       // solo vale si es de verdad ese mes (puede faltar el calendario de un año)
       const prev = lista.includes(anterior) ? calcularConContexto(p, anterior, u, datos) : {};
-      if (prev.baseCot) opciones.baseRegDia = Math.round((prev.baseCot / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100;
+      let br = prev.baseCot ? Math.round((prev.baseCot / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100 : null;
       // sin él, se usa la misma estimación que en el mes en que empezó la baja
-      else if (inicio < ym && lista.includes(inicio)) opciones.baseEstimada = calcularConContexto(p, inicio, u, datos).baseRegDia;
+      if (!br && inicio < ym && lista.includes(inicio)) { br = calcularConContexto(p, inicio, u, datos).baseRegDia; estimada = br; }
+      if (br) { suma += br * n; dias += n; } else sinBase = true;
+    }
+    if (dias) {
+      const media = Math.round((suma / dias + Number.EPSILON) * 100) / 100;
+      if (estimada || sinBase) opciones.baseEstimada = media; else opciones.baseRegDia = media;
     }
   }
   const pe = p.tipo === 'eventual' ? undefined : X.pagaExtra(ym, u, datos, 1);

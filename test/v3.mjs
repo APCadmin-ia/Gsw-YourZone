@@ -219,5 +219,23 @@ t('«cobré en diciembre» es el pasado', AG.mesPreguntado(' cuanto cobre en dic
   t('la prueba de horas tiene datos', Object.keys(O.horasExtra()).length === 1);
 }
 
+t('«con la extra» es el mes entero', /brutos/.test(nom('cuánto cobro en marzo con la extra')) && /Salario/.test(nom('cuánto cobro en marzo con la extra')), nom('cuánto cobro en marzo con la extra'));
+t('«el próximo enero» en noviembre es el del año siguiente', AG.mesPreguntado(' cuanto cobro el proximo enero ', new Date(2027, 10, 5), [2027]) === '2028-01');
+t('hora extra neta: avisa que es en bruto', /en bruto/.test(nom('cuánto vale mi hora extra neta')), nom('cuánto vale mi hora extra neta'));
+t('supuesto raro: no da precio', AG.nomina('cuánto cobro por noche si estoy en el paro', ctx()) === null);
+for (const q of ['cuánto me pagan el plus tóxico', 'cuál es el precio de la hora de festivo', '¿Cuánto se paga la hora nocturna?']) t(`sigue dando precio: ${q}`, /€/.test(nom(q)), nom(q));
+{
+  const V = await import('../js/vista-nomina.js');
+  const p = { tipo: 'oficina', zona: 'Hornos' };
+  localStorage.setItem('gsw2.horasExtra', JSON.stringify({ '2027-02-03': { horas: 10 } }));
+  localStorage.setItem('gsw2.bajas', JSON.stringify([{ id: 'b1', desde: '2027-02-27', hasta: '2027-03-05', tipo: 'comun' }]));
+  const una = V.calcularConContexto(p, '2027-03', u, datos).baseRegDia;
+  localStorage.setItem('gsw2.bajas', JSON.stringify([{ id: 'b1', desde: '2027-02-27', hasta: '2027-03-05', tipo: 'comun' }, { id: 'b2', desde: '2027-03-15', hasta: '2027-03-17', tipo: 'comun' }]));
+  const feb = V.calcularConContexto(p, '2027-02', u, datos);
+  const dos = V.calcularConContexto(p, '2027-03', u, datos).baseRegDia;
+  const de2 = Math.round(feb.baseCot / 30 * 100) / 100;
+  t('cada baja con su base', Math.abs(dos - (una * 5 + de2 * 3) / 8) < 0.02 && dos !== una, JSON.stringify([una, de2, dos]));
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);
