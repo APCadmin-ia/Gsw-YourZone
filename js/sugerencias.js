@@ -71,7 +71,7 @@ async function tx(modo, fn) {
   return new Promise((ok, ko) => {
     const t = base.transaction(ALMACEN, modo);
     const res = fn(t.objectStore(ALMACEN));
-    t.oncomplete = () => ok(res?.result ?? res);
+    t.oncomplete = () => ok(res && typeof res === 'object' && 'result' in res ? res.result : res);
     t.onerror = t.onabort = () => ko(t.error || new Error('No se ha podido guardar'));
   });
 }
@@ -80,6 +80,13 @@ export const almacenMovil = {
   leer: (id) => tx('readonly', (s) => s.get(id)),
   guardar: (x) => tx('readwrite', (s) => s.put(x)),
   borrar: (id) => tx('readwrite', (s) => s.delete(id)),
+  /** Lee y escribe en una sola operación: fn recibe el registro actual y devuelve el nuevo, o null para no tocarlo.
+   *  Así una respuesta tardía no pisa una edición ni recupera algo borrado (aunque sea desde otra pestaña). */
+  cambiar: async (id, fn) => {
+    let nuevo = null;
+    await tx('readwrite', (s) => { const r = s.get(id); r.onsuccess = () => { nuevo = r.result ? fn(r.result) : null; if (nuevo) s.put(nuevo); }; });
+    return nuevo;
+  },
 };
 
 /** Borra todas las sugerencias guardadas (reinicio completo de la app) */

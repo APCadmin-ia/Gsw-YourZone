@@ -232,14 +232,10 @@ function recibirSugerencia(ev) {
       if (new Date(todas[i][0]).toDateString() === hoy) { delDia++; if (usuario && todas[i][16] === usuario) mias++; }
     }
     if (n) {
-      // ya recibida (se perdio la respuesta): no se duplica. Si llega corregida y aun esta en revision, se actualiza
+      // ya recibida (se perdio la respuesta): no se duplica ni se modifica lo que ya esta en la hoja
       var previa = todas[n - 2];
       estado = ESTADOS_APP[previa[11]] || 'revision';
-      if (previa[18] !== contenido && estado === 'revision') {
-        h.getRange(n, 7, 1, 5).setValues([[ev.categoria, titulo, situacion, propuesta, fotos.length]]);
-        h.getRange(n, 13, 1, 2).setValues([['Pendiente', '']]);
-        h.getRange(n, 18, 1, 2).setValues([[guardarFotos(ev.id, fotos), contenido]]);
-      }
+      if (previa[18] !== contenido) return json({ ok: false, definitivo: true, conflicto: true, error: 'Ya había llegado una versión anterior. Si envías esta, contará como una sugerencia nueva.' });
     } else {
       if (delDia >= MAX_DIA_TOTAL || mias >= MAX_DIA_PERSONA) return json({ ok: false, error: 'limite diario' });
       var trabajador = PERFILES_LARGOS[a.tipo] || limpio(a.tipo, 30);
@@ -296,6 +292,7 @@ function reintentarCorreos(h, menos) {
     for (var i = 0; i < todas.length && !fila; i++) {
       if (i + 2 !== menos && todas[i][14] && reservarCorreo(h, i + 2)) fila = i + 2;
     }
+    SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }

@@ -2,6 +2,7 @@
 // Para cambiar de destino en el futuro basta con cambiar este archivo.
 // Regla: una sugerencia solo pasa a «En revisión» si el buzón confirma que la ha guardado.
 import { URL_SUGERENCIAS } from './config.js';
+import { nueva } from './sugerencias.js';
 
 const ESTADOS_BUZON = ['revision', 'aprobada', 'rechazada'];
 
@@ -26,7 +27,7 @@ export const paraBuzon = (s, version) => ({
 export async function enviarUna(s, version, opciones) {
   const j = await hablar(paraBuzon(s, version), opciones);
   if (j?.ok && j.id === s.id) return { resultado: 'recibida', estado: ESTADOS_BUZON.includes(j.estado) ? j.estado : 'revision' };
-  if (j && !j.ok && j.definitivo) return { resultado: 'rechazada', motivo: String(j.error || 'No se ha podido enviar').slice(0, 200) };
+  if (j && !j.ok && j.definitivo) return { resultado: 'rechazada', conflicto: !!j.conflicto, motivo: String(j.error || 'No se ha podido enviar').slice(0, 200) };
   return { resultado: 'sin_respuesta' };
 }
 
@@ -47,14 +48,24 @@ export async function enviarPendientes(almacen, version, opciones) {
     if (s.estado !== 'pendiente' || enCurso.has(s.id)) continue;
     enCurso.add(s.id);
     try {
-      const actual = await almacen.leer(s.id);
-      if (!actual || actual.estado !== 'pendiente') continue;
-      await almacen.guardar({ ...actual, intentada: true });
+      const actual = await almacen.cambiar(s.id, (x) => (x.estado === 'pendiente' ? { ...x, intentada: true } : null));
+      if (!actual) continue;
       const r = await enviarUna(actual, version, opciones);
-      const ahora = await almacen.leer(s.id);
-      if (!ahora) continue;
-      if (r.resultado === 'recibida') { await almacen.guardar({ ...ahora, estado: r.estado, enviada: new Date().toISOString(), aviso: '', fotos: ahora.fotos }); cambios++; }
-      else if (r.resultado === 'rechazada') { await almacen.guardar({ ...ahora, estado: 'borrador', intentada: false, aviso: r.motivo }); cambios++; }
+      if (r.resultado === 'sin_respuesta') continue;
+      const hecho = await almacen.cambiar(s.id, (x) => {
+        if (x.estado !== 'pendiente' || x.actualizada !== actual.actualizada) return null; // se ha cambiado mientras tanto
+        if (r.resultado === 'recibida') return { ...x, estado: r.estado, enviada: new Date().toISOString(), aviso: '' };
+        const borrador = { ...x, estado: 'borrador', intentada: false, aviso: r.motivo };
+        return r.conflicto ? null : borrador;
+      });
+      if (hecho) cambios++;
+      else if (r.conflicto) {
+        // queda como borrador con identificador nuevo: enviarla otra vez crea una sugerencia distinta
+        const otra = nueva();
+        await almacen.guardar({ ...actual, id: otra.id, secreto: otra.secreto, estado: 'borrador', intentada: false, aviso: r.motivo });
+        await almacen.borrar(actual.id);
+        cambios++;
+      }
     } finally { enCurso.delete(s.id); }
   }
   return cambios;
@@ -73,7 +84,7 @@ export async function actualizarEstados(almacen, opciones) {
   let cambios = 0;
   for (const s of enviadas) {
     const nuevo = estados.get(s.id);
-    if (nuevo && nuevo !== s.estado) { await almacen.guardar({ ...s, estado: nuevo }); cambios++; }
+    if (nuevo && nuevo !== s.estado && await almacen.cambiar(s.id, (x) => ({ ...x, estado: nuevo }))) cambios++;
   }
   return cambios;
 }

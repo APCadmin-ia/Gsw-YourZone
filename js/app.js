@@ -1059,9 +1059,9 @@ function confirmarReinicio() {
   $('#re-ok', v).onclick = async (ev) => {
     ev.currentTarget.disabled = true; $('#re-no', v).disabled = true;
     // primero los archivos (nóminas y documentos): si no se pueden borrar, no se toca nada y se avisa
-    try { await P.borrarTodo(() => toast('Cierra las otras ventanas de la app para terminar de borrar'));
-      await borrarSugerencias(); }
-    catch { toast('No he podido borrar tus nóminas. Vuelve a intentarlo.'); cerrarHoja(); return; }
+    try { await borrarSugerencias();
+      await P.borrarTodo(() => toast('Cierra las otras ventanas de la app para terminar de borrar')); }
+    catch { toast('No he podido borrar todos tus archivos. Vuelve a intentarlo.'); cerrarHoja(); return; }
     try { localStorage.clear(); sessionStorage.clear(); } catch { /* nada */ }
     location.reload();
   };

@@ -75,7 +75,8 @@ t('solo se editan borradores y pendientes', S.editable({ estado: 'borrador' }) &
 
 // ---------- App y buzón ----------
 const mapa = new Map();
-const almacen = { listar: async () => [...mapa.values()].map((x) => structuredClone(x)), leer: async (id) => structuredClone(mapa.get(id)), guardar: async (x) => { mapa.set(x.id, structuredClone(x)); } };
+const almacen = { listar: async () => [...mapa.values()].map((x) => structuredClone(x)), leer: async (id) => structuredClone(mapa.get(id)), guardar: async (x) => { mapa.set(x.id, structuredClone(x)); }, borrar: async (id) => { mapa.delete(id); },
+  cambiar: async (id, fn) => { const x = mapa.get(id); const n = x ? fn(structuredClone(x)) : null; if (n) mapa.set(id, structuredClone(n)); return n; } };
 const s1 = S.preparar(completa(), persona);
 await almacen.guardar(s1);
 
@@ -119,14 +120,20 @@ await almacen.guardar(mala);
 await EN.enviarPendientes(almacen, '3.1.0', opciones);
 t('la rechazada vuelve a borrador con el motivo', mapa.get(mala.id).estado === 'borrador' && /foto/.test(mapa.get(mala.id).aviso));
 
-// corregida tras perderse la respuesta: se actualiza la misma fila, sin duplicar
+// corregida tras perderse la respuesta: la hoja no se modifica y queda como borrador nuevo
 const antes = hm().length, nCorreos = correos.length;
 const s4 = S.preparar(completa(), persona);
 await EN.enviarUna(s4, '3.1.0', opciones);
-await EN.enviarUna({ ...s4, titulo: 'Barandilla corregida' }, '3.1.0', opciones);
-t('la corrección sustituye a la anterior', hm().length === antes + 1 && hm().at(-1)[7] === 'Barandilla corregida' && correos.length === nCorreos + 2 && hm().at(-1)[12] === 'Enviado');
-await EN.enviarUna({ ...s4, titulo: 'Barandilla corregida' }, '3.1.0', opciones);
-t('repetir la corregida no manda otro correo', correos.length === nCorreos + 2);
+await almacen.guardar({ ...s4, titulo: 'Barandilla corregida', actualizada: 'otra' });
+await EN.enviarPendientes(almacen, '3.1.0', opciones);
+const corregida = [...mapa.values()].find((x) => x.titulo === 'Barandilla corregida');
+t('la corrección no pisa lo recibido ni se pierde', hm().length === antes + 1 && correos.length === nCorreos + 1 && !mapa.has(s4.id) && corregida.estado === 'borrador' && corregida.id !== s4.id && !!corregida.aviso);
+
+// una respuesta que llega tarde no pisa una edición ni recupera algo borrado
+const s5 = S.preparar(completa(), persona);
+await almacen.guardar(s5);
+await EN.enviarPendientes(almacen, '3.1.0', { url: 'x', pedir: async (u, o) => { mapa.delete(s5.id); return buzon(u, o); } });
+t('lo borrado mientras se enviaba no reaparece', !mapa.has(s5.id));
 
 // límite diario por persona
 let ultima;
