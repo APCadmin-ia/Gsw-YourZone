@@ -1,6 +1,11 @@
 // Pantallas del perfil Eventual: mis días (apuntados o asignados), contador y próximos días
 import * as D from './datos.js';
 import * as E from './eventual.js';
+import * as X from './economico.js';
+import * as PU from './puestos.js';
+import * as ER from './eventual-reglas.js';
+import { conEscalon } from './eventual-nomina.js';
+import { ZONAS } from './zonas.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1 } from './ui.js';
 import { LIMITES } from './config.js';
 
@@ -10,6 +15,10 @@ const maxFecha = () => `${D.ANIOS[D.ANIOS.length - 1]}-12-31`;
 const TURNO = { M: 'Mañana', T: 'Tarde', N: 'Noche' };
 const relevoTxt = (x) => (x.relevos.length ? `Relevo ${x.relevos.join(' y ')}` : 'Sin relevo ese turno');
 const estadoTxt = (x) => (x.estado === 'trabajado' ? 'Trabajado' : 'Pendiente');
+const num = (n) => String(n).replace('.', ',');
+/** Todas las jornadas con el calendario y el escalón que corresponde a cada una */
+const todasConEscalon = (lista = E.jornadas(), hoy = D.hoy()) => conEscalon(lista.map((j) => E.detalle(j, hoy)), ER.config());
+const escTxt = (x) => (x.escalonCalc ? `escalón ${x.escalonCalc}` : '');
 
 function statsEventual(a, m) {
   const c = E.contador(a, m);
@@ -22,9 +31,8 @@ function statsEventual(a, m) {
 /** Mis días (vista mes o lista) */
 export function pintarMisDias(cont, meses, vista, marcarFest, conNota) {
   const hoyD = D.hoy();
-  const todas = E.jornadas();
   const porDia = {};
-  todas.forEach((j) => { (porDia[j.fecha] ||= []).push(E.detalle(j, hoyD)); });
+  todasConEscalon(E.jornadas(), hoyD).forEach((j) => { (porDia[j.fecha] ||= []).push(j); });
   cont.append(h(`<div class="leyenda">${['M', 'T', 'N'].map((t) => `<span><i class="turno ${t}"></i>${TURNO[t]}</span>`).join('')}<span><i class="ev-trab"></i>Trabajado</span><span><i class="ev-pend"></i>Pendiente</span>${marcarFest ? '<span><i class="F"></i>Festivo</span>' : ''}<span><i class="Nt"></i>Nota</span></div>`));
   for (const { a, m } of meses) {
     const bloque = h(`<section class="mes" data-k="${a}-${m}"><div class="mes-cab"><h3>${cap1(D.MESES[m])} <span>${a}</span></h3></div></section>`);
@@ -39,7 +47,7 @@ export function pintarMisDias(cont, meses, vista, marcarFest, conNota) {
         const clase = x ? `turno ${x.turno} ev ${x.estado === 'pendiente' ? 'pendiente' : 'trabajado'}${js.length > 1 ? ' doble' : ''}` : 'turno L';
         const letra = js.map((j) => j.turno).join('·');
         const marca = x && x.relevos.length === 1 ? `<span class="marca m-relevo">${x.relevos[0]}</span>` : '';
-        celdas += `<button class="dia ${clase}${marcarFest && D.festivo(f) ? ' festivo' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}${conNota.has(k) ? ' con-nota' : ''}" style="--i:${d}" data-f="${k}"><span class="num">${d}</span><span class="letra">${letra}</span>${marca}</button>`;
+        celdas += `<button class="dia ${clase}${marcarFest && D.festivo(f) ? ' festivo' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}${conNota.has(k) ? ' con-nota' : ''}" style="--i:${d}" data-f="${k}"><span class="num">${d}</span><span class="letra">${letra}</span>${x?.escalonCalc ? `<span class="ev-esc" aria-label="escalón ${x.escalonCalc}">E${x.escalonCalc}</span>` : ''}${marca}</button>`;
       }
       bloque.append(h(`<div class="relevo-mes mio" data-id="ev-mes"><div class="rm-cab"><span class="badge-relevo">${IC.usuario}</span><span class="rm-nombre">Mis días<small>Eventual</small></span></div>
         ${statsEventual(a, m)}
@@ -53,7 +61,7 @@ export function pintarMisDias(cont, meses, vista, marcarFest, conNota) {
         const finde = f.getDay() === 0 || f.getDay() === 6;
         caja.append(h(`<div class="lista-dia${finde ? ' finde' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}" data-f="${k}">
           <div class="fecha"><b>${d}</b><small>${D.DIAS[f.getDay()].slice(0, 3)}</small></div>
-          <div><div class="pildoras">${js.length ? js.map((x) => `<span class="pildora turno ${x.turno} ev ${x.estado}">${TURNO[x.turno]}${x.relevo ? ' · ' + x.relevo : ''}${x.estado === 'pendiente' ? ' · pendiente' : ''}</span>`).join('') : '<span class="pildora turno L">—</span>'}</div>
+          <div><div class="pildoras">${js.length ? js.map((x) => `<span class="pildora turno ${x.turno} ev ${x.estado}">${TURNO[x.turno]}${x.relevo ? ' · ' + x.relevo : ''}${x.escalonCalc ? ' · E' + x.escalonCalc : ''}${x.estado === 'pendiente' ? ' · pendiente' : ''}</span>`).join('') : '<span class="pildora turno L">—</span>'}</div>
           ${D.festivo(f) && marcarFest ? `<span class="tag-festivo">${D.TIPO_FESTIVO[D.festivo(f)]}</span>` : ''}</div></div>`));
       }
       bloque.append(caja);
@@ -73,6 +81,10 @@ function panelContador(refrescar) {
   const mes = Number.isInteger(sel) && sel >= -1 && sel <= 11 ? sel : D.hoy().getMonth();
   const c = E.contador(anio, mes === -1 ? null : mes);
   const caja = (n, t, cls = '') => `<div class="cuenta ${cls}"><b>${n}</b><span>${t}</span></div>`;
+  const porEsc = {};
+  todasConEscalon().filter((x) => x.estado === 'trabajado' && x.fecha.startsWith(mes === -1 ? `${anio}-` : `${anio}-${String(mes + 1).padStart(2, '0')}-`))
+    .forEach((x) => { const k = x.escalonCalc ? `Escalón ${x.escalonCalc}` : 'Sin escalón (falta el puesto o tus contratos)'; porEsc[k] = (porEsc[k] || 0) + 1; });
+  const escalones = Object.entries(porEsc).map(([k, n]) => `${esc(k)}: <b>${n}</b> ${n === 1 ? 'día' : 'días'}`).join(' · ');
   const det = h(`<details class="grupo" id="g-contador" data-id="ev-contador">
     <summary><span class="ico">${IC.contador}</span><span><b>Mi contador</b><small><strong>${c.total}</strong> ${c.total === 1 ? 'día' : 'días'} en ${mes === -1 ? anio : D.MESES[mes]}</small></span>${ICO.flecha}</summary>
     <div class="grupo-cuerpo">
@@ -82,13 +94,14 @@ function panelContador(refrescar) {
         ${caja(c.M, 'Mañanas', 'c-M')}${caja(c.T, 'Tardes', 'c-T')}${caja(c.N, 'Noches', 'c-N')}
       </div>
       <p class="ayuda" style="margin-top:0">Ya hechos: <b>${c.nochesTrabajadas}</b> ${c.nochesTrabajadas === 1 ? 'noche' : 'noches'} y <b>${c.festivosTrabajados}</b> ${c.festivosTrabajados === 1 ? 'festivo' : 'festivos'}.</p>
+      ${escalones ? `<p class="ayuda">Días trabajados por escalón. ${escalones}</p>` : ''}
     </div></details>`);
   $('select', det).onchange = (e) => { sessionStorage.setItem('gsw2.mesContador', e.target.value); refrescar(); };
   return det;
 }
 
 function panelProximos(refrescar) {
-  const ps = E.proximas();
+  const ps = todasConEscalon().filter((x) => x.estado === 'pendiente').slice(0, 10);
   const det = h(`<details class="grupo" id="g-proximos" data-id="ev-proximos">
     <summary><span class="ico">${IC.lista}</span><span><b>Próximos días</b><small>${ps.length ? `Siguiente: ${D.fechaCorta(ps[0].d)} · ${TURNO[ps[0].turno].toLowerCase()}` : 'No tienes días pendientes'}</small></span>${ICO.flecha}</summary>
     <div class="grupo-cuerpo">
@@ -99,7 +112,7 @@ function panelProximos(refrescar) {
 }
 
 const filaJornada = (x, conFecha = true) => `<div class="cambio-item"><span class="ci-ico turno ${x.turno} ev ${x.estado}">${x.turno}</span>
-  <span class="fila-texto"><b>${conFecha ? cap1(D.fechaLarga(x.d)) : TURNO[x.turno]}</b><small>${conFecha ? TURNO[x.turno] + ' · ' : ''}${relevoTxt(x)}${x.noche ? ' · noche' : ''}${x.festivo ? ' · festivo' : ''} · ${estadoTxt(x)}${x.puesto ? ' · ' + esc(x.puesto) : ''}</small></span>
+  <span class="fila-texto"><b>${conFecha ? cap1(D.fechaLarga(x.d)) : TURNO[x.turno]}</b><small>${conFecha ? TURNO[x.turno] + ' · ' : ''}${relevoTxt(x)}${x.noche ? ' · noche' : ''}${x.festivo ? ' · festivo' : ''} · ${estadoTxt(x)}${x.puesto ? ' · ' + esc(x.puesto) : ''}${x.escalonCalc ? ' · ' + escTxt(x) : ''}${x.tpp ? ' · TPP ' + num(x.tpp) : ''}${x.horas !== 8 ? ' · ' + num(x.horas) + ' h' : ''}${x.extra ? ' · ' + num(x.extra) + ' h extra' : ''}</small></span>
   <button class="icono-btn" data-editar="${esc(x.id)}" aria-label="Editar">${IC.lapiz}</button></div>`;
 
 /**
@@ -113,20 +126,69 @@ export function hojaJornada(datos, refrescar, perfil) {
   const defecto = hoyD < D.rango().desde || hoyD > D.rango().hasta ? D.rango().desde : hoyD;
   let fechas = editando ? [editando.fecha] : [D.iso(datos.fecha || defecto)];
   let turno = editando?.turno || null;
-  const ultimoPuesto = [...lista].reverse().find((j) => j.puesto)?.puesto;
-  const puestoIni = editando ? editando.puesto : (perfil?.puesto || ultimoPuesto || '');
+  const ultimo = editando || [...lista].sort((x, y) => (x.editado || x.creado).localeCompare(y.editado || y.creado)).pop();
+  const zonaIni = ZONAS.includes(ultimo?.zona) ? ultimo.zona : (perfil?.zona || ZONAS[0]);
+  const idPuesto = (j, zona) => j?.puestoId || PU.puestosDeZona(zona).find((p) => p.nombre === j?.puesto)?.id || '';
+  const niveles = X.datosEconomicos()?.tablas.at(-1).escalones.map((x) => x.escalon) || Array.from({ length: 16 }, (_, i) => i + 6);
+  const opciones = (lista, sel) => lista.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(sel ?? '') ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const v = h(`<div class="form-hoja"><h3>${editando ? 'Editar día' : 'Añadir día trabajado'}</h3>
-    <div class="sub">${editando ? 'Cambia la fecha, el turno o el puesto.' : 'Sirve para días ya trabajados y para los que te asignen. El relevo, la noche y el festivo se ponen solos.'}</div>
+    <div class="sub">${editando ? 'Cambia lo que haga falta de ese día.' : 'Apunta dónde has trabajado. El escalón, el relevo, la noche y el festivo se ponen solos.'}</div>
     <span class="etiqueta-mini">${editando ? 'Fecha' : 'Fechas'}</span>
     <div class="fechas" data-id="ev-fechas"></div>
     ${editando ? '' : `<div class="nueva-fecha"><input type="date" class="campo" id="j-otra" min="${minFecha()}" max="${maxFecha()}" aria-label="Otra fecha"><button class="mini" id="j-mas">${IC.mas} Añadir fecha</button></div>`}
     <span class="etiqueta-mini">Turno</span>
     <div class="selector-turno tres" data-id="ev-turno">${['M', 'T', 'N'].map((t) => `<button data-n="${t}" class="turno ${t}${turno === t ? ' on' : ''}"><b>${TURNO[t]}</b><small data-rel="${t}"></small></button>`).join('')}</div>
-    <label><span class="etiqueta-mini">Puesto</span><input class="campo" id="j-puesto" maxlength="${LIMITES.puesto}" placeholder="Ej.: ayudante de colada" value="${esc(puestoIni)}"></label>
+    <label><span class="etiqueta-mini">Zona</span><select class="campo" id="j-zona">${opciones(ZONAS.map((z) => [z, z]), zonaIni)}</select></label>
+    <label><span class="etiqueta-mini">Puesto que cubres</span><select class="campo" id="j-puesto"></select></label>
+    <div class="j-otro" hidden><label><span class="etiqueta-mini">Nombre del puesto</span><input class="campo" id="j-otro-nombre" maxlength="${LIMITES.puesto}" placeholder="Ej.: ayudante de colada"></label>
+      <label><span class="etiqueta-mini">Escalón del puesto</span><select class="campo" id="j-nivel">${opciones([['', 'No lo sé'], ...niveles.map((n) => [n, n])], editando?.nivel)}</select></label></div>
+    <div class="dos-campos">
+      <label><span class="etiqueta-mini">Puntos TPP</span><select class="campo" id="j-tpp">${opciones([['', 'No lo sé'], [0, 'No tiene'], [1, '1'], [1.5, '1,5'], [2, '2'], [2.5, '2,5'], [3, '3']], editando?.tpp)}</select></label>
+      <label><span class="etiqueta-mini">Escalón que cobras</span><select class="campo" id="j-esc">${opciones([['', 'Automático'], ...niveles.map((n) => [n, n])], editando?.escalon)}</select></label>
+      <label><span class="etiqueta-mini">Horas de jornada</span><input class="campo" id="j-horas" type="number" inputmode="decimal" min="0.5" max="12" step="0.5" value="${editando?.horas ?? 8}"></label>
+      <label><span class="etiqueta-mini">Horas extra</span><input class="campo" id="j-extra" type="number" inputmode="decimal" min="0" max="16" step="0.5" value="${editando?.extra || 0}"></label>
+    </div>
     <div class="previo" id="j-previo"></div>
     <button class="boton" id="j-ok">${editando ? 'Guardar cambios' : 'Guardar'}</button>
     ${editando ? `<button class="boton secundario" id="j-borrar">${IC.basura} Borrar este día</button>` : ''}</div>`);
   const cajaF = $('.fechas', v), previo = $('#j-previo', v);
+  const selZona = $('#j-zona', v), selPuesto = $('#j-puesto', v), selTpp = $('#j-tpp', v);
+  const OTRO = '__otro';
+  const ponerPuestos = (sel) => {
+    selPuesto.innerHTML = opciones([['', 'Elige el puesto…'], ...PU.puestosDeZona(selZona.value).map((p) => [p.id, p.nombre]), [OTRO, 'Otro puesto (no sale en la lista)']], sel);
+    $('.j-otro', v).hidden = selPuesto.value !== OTRO;
+  };
+  const inicial = idPuesto(ultimo, zonaIni) || (ultimo?.puesto && ultimo.zona === zonaIni ? OTRO : '');
+  ponerPuestos(inicial);
+  if (inicial === OTRO) { $('#j-otro-nombre', v).value = ultimo.puesto; if (ultimo.nivel) $('#j-nivel', v).value = String(ultimo.nivel); }
+  /** Lo que se ha elegido para ese día */
+  const leerDia = () => {
+    const p = PU.puestoPorId(selPuesto.value);
+    const horas = Number($('#j-horas', v).value), extra = Number($('#j-extra', v).value || 0);
+    return {
+      zona: selZona.value, puestoId: p ? p.id : '',
+      puesto: p ? p.nombre : selPuesto.value === OTRO ? $('#j-otro-nombre', v).value.trim() : '',
+      nivel: p ? p.nivel : selPuesto.value === OTRO ? (+$('#j-nivel', v).value || null) : null,
+      tpp: selTpp.value === '' ? null : Number(selTpp.value),
+      horas, extra, escalon: +$('#j-esc', v).value || null,
+    };
+  };
+  /** Los puntos TPP que pusiste la última vez en ese puesto */
+  const recordarTpp = () => {
+    const d = leerDia();
+    const antes = [...lista].reverse().find((j) => j.tpp !== null && (d.puestoId ? j.puestoId === d.puestoId : d.puesto && j.puesto === d.puesto && j.zona === d.zona));
+    selTpp.value = antes ? String(antes.tpp) : '';
+  };
+  if (!editando) recordarTpp();
+  selZona.onchange = () => { ponerPuestos(''); recordarTpp(); pintarRelevos(); };
+  selPuesto.onchange = () => { $('.j-otro', v).hidden = selPuesto.value !== OTRO; recordarTpp(); pintarRelevos(); };
+  for (const id of ['#j-nivel', '#j-esc', '#j-otro-nombre']) $(id, v).addEventListener('change', () => pintarRelevos());
+  /** Escalón que saldrá en cada fecha elegida */
+  const escalonesDe = () => {
+    const d = leerDia(), otras = lista.filter((j) => j.id !== editando?.id);
+    const nuevas = fechas.map((k) => ({ ...d, fecha: k, turno, horas: 8 }));
+    return conEscalon([...otras, ...nuevas], ER.config()).slice(otras.length);
+  };
   const pintar = () => {
     cajaF.innerHTML = editando
       ? `<input type="date" class="campo" id="j-fecha" min="${minFecha()}" max="${maxFecha()}" value="${fechas[0]}">`
@@ -140,12 +202,14 @@ export function hojaJornada(datos, refrescar, perfil) {
       $(`[data-rel="${t}"]`, v).textContent = fechas.length === 1 ? (rs.length ? `Relevo ${rs.join(' y ')}` : '—') : '';
     }
     if (!turno) { previo.textContent = ''; return; }
+    const escs = escalonesDe(), distintos = [...new Set(escs.map((x) => x.escalonCalc).filter(Boolean))];
+    const txtEsc = distintos.length ? `Escalón ${distintos.join(' y ')}` : ER.config().contratos.length || ER.config().tramoManual ? 'Elige el puesto para saber el escalón' : 'Pon tus contratos en «Mi nómina» para saber el escalón';
     if (fechas.length === 1) {
       const x = E.detalle({ fecha: fechas[0], turno }, hoyD);
-      previo.innerHTML = `<b>${relevoTxt(x)}</b> · ${TURNO[turno]}${x.noche ? ' · noche' : ''}${x.festivo ? ' · festivo' : ''} · ${estadoTxt(x).toLowerCase()}`;
+      previo.innerHTML = `<b>${relevoTxt(x)}</b> · ${TURNO[turno]}${x.noche ? ' · noche' : ''}${x.festivo ? ' · festivo' : ''} · ${estadoTxt(x).toLowerCase()}<br><b>${txtEsc}</b>`;
     } else {
       const xs = fechas.map((k) => E.detalle({ fecha: k, turno }, hoyD));
-      previo.innerHTML = `<b>${fechas.length} días</b> de ${TURNO[turno].toLowerCase()} · ${xs.filter((x) => x.festivo).length} festivos · ${xs.filter((x) => x.estado === 'pendiente').length} pendientes`;
+      previo.innerHTML = `<b>${fechas.length} días</b> de ${TURNO[turno].toLowerCase()} · ${xs.filter((x) => x.festivo).length} festivos · ${xs.filter((x) => x.estado === 'pendiente').length} pendientes<br><b>${txtEsc}</b>`;
     }
   };
   pintar();
@@ -164,10 +228,13 @@ export function hojaJornada(datos, refrescar, perfil) {
   $('#j-ok', v).onclick = () => {
     if (!turno) { toast('Elige el turno'); return; }
     if (!fechas.length || fechas.some((k) => !k)) { toast('Elige la fecha'); return; }
-    const puesto = $('#j-puesto', v).value;
+    const dia = leerDia();
+    if (!(dia.horas >= 0.5 && dia.horas <= 12)) { toast('Las horas de jornada van de 0,5 a 12'); return; }
+    if (!(dia.extra >= 0 && dia.extra <= 16)) { toast('Las horas extra van de 0 a 16'); return; }
+    if (!Number.isInteger(dia.horas * 2) || !Number.isInteger(dia.extra * 2)) { toast('Las horas van de media en media'); return; }
     let l = E.jornadas(), n = 0, repetidos = 0;
     for (const k of fechas) {
-      const r = E.guardarJornada({ id: editando?.id, fecha: k, turno, puesto, zona: perfil?.zona }, l);
+      const r = E.guardarJornada({ ...dia, id: editando?.id, fecha: k, turno }, l);
       if (r.ok) { l = r.lista; n++; } else if (!editando && /Ya tienes/.test(r.msg)) repetidos++; else { toast(r.msg); return; }
     }
     if (!n) { toast('Ese turno ya estaba apuntado'); return; }
@@ -187,7 +254,7 @@ export function hojaJornada(datos, refrescar, perfil) {
 
 /** Parte del detalle de un día para el perfil Eventual */
 export function seccionDia(f, refrescar, perfil) {
-  const js = E.jornadasDia(f).map((j) => E.detalle(j));
+  const js = todasConEscalon().filter((j) => j.fecha === D.iso(f));
   const caja = h(`<div class="mis-cambios" data-id="dia-mio"><div class="seccion-titulo">Mis turnos este día</div>
     <div class="lista-cambios">${js.length ? js.map((x) => filaJornada(x, false)).join('') : '<div class="grupo-vacio">No tienes nada apuntado este día.</div>'}</div>
     <button class="boton secundario pequeno" data-a="nuevo" style="margin-top:.6rem">${IC.mas} ${js.length ? 'Apuntar otro turno' : 'Apuntar turno este día'}</button></div>`);

@@ -40,7 +40,7 @@ export const RECORRIDOS = {
   'calendario-eventual': [
     { sel: '', t: 'Tus días de trabajo', x: 'Apunta los días que te asignan o que ya has trabajado. La app sabe sola el relevo, si es noche y si es festivo.' },
     { sel: D('cal-modo'), t: 'Tus días o los relevos', x: '«Mis días» es tu calendario. En «Relevos» ves qué turno hace cada relevo.' },
-    { sel: D('ev-anadir'), t: 'Añadir día trabajado', x: 'Elige la fecha (o varias), el turno y el puesto. También puedes tocar un día del calendario.' },
+    { sel: D('ev-anadir'), t: 'Añadir día trabajado', x: 'Elige la fecha (o varias), el turno, la zona y el puesto que cubres: el escalón se pone solo. También puedes tocar un día del calendario.' },
     ...comunesCal,
     { sel: D('ev-mes'), t: 'Tu mes', x: 'Los días con borde de rayas están pendientes; los rellenos, ya trabajados. Cambia solo según pasan los días.' },
     { sel: D('ev-contador'), t: 'Mi contador', x: 'Elige un mes y ve cuántos días, mañanas, tardes, noches y festivos llevas.' },

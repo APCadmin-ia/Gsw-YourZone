@@ -7,10 +7,13 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Entorno de Codex Cloud (necesario para encargarle programación): PENDIENTE. Pedírselo al propietario en el mensaje inicial si se va a delegar programación.
 
 ## Comandos
-- Pruebas: `npm test` (batería, perfiles, convenio, económico, nómina en PDF y v3; todas en verde).
+- Pruebas: `npm test` (batería, perfiles, convenio, económico, nómina en PDF, v3, sugerencias y eventuales; todas en verde).
 - Publicar un paquete del administrador: `node tools/aplicar_paquete.mjs <paquete.json>`, revisar el diff, subir VERSION y abrir PR.
 
 ## Estado actual
+- Versión 3.2.0 (27-dic): app adaptada a EVENTUALES. Sin puesto ni escalón fijos: se apuntan en cada día (zona, puesto, TPP, horas, extra); el escalón sale del puesto y del tramo (`js/eventual-reglas.js`, art. 24; meses naturales o 120 días, lo que llegue antes); antigüedad por contratos (`gsw2.eventual`, art. 20). Mi nómina por horas (`js/eventual-nomina.js`, salario-hora art. 14); pagas extra y vacaciones aparte, sin sumar.
+  - **SIN COMPROBAR con ninguna nómina real de eventual** (pedir una al propietario): pago por hora, pagas, vacaciones y lectura del PDF. Dudas de convenio: la disposición novena clasifica a «eventuales y apoyo» en nivel 9; la app sigue la escala de nuevo ingreso del art. 24. No está claro cómo se combinan meses y 120 días.
+  - Los puntos TPP por puesto no están en el convenio: se recuerdan los que ponga la persona. El calendario solo tiene 2027: no se pueden apuntar días anteriores.
 - Versión 3.1.0 PUBLICADA (27-dic, PR #21): sección «Sugerencias de mejora» (fábrica) SIN ENVÍO (`URL_SUGERENCIAS` vacía: Enviar guarda un borrador) y corrección de antigüedad en mes parcial.
   - **SIGUIENTE ACTUALIZACIÓN (recordárselo al propietario): activar el envío.** Desde un ordenador: pegar `apps-script/Code.gs`, ejecutar `prepararSugerencias` (llega un correo de prueba con PDF), publicar versión nueva de la implementación; poner `URL_SUGERENCIAS = URL_REGISTRO`, probar de principio a fin y restaurar en los textos (cabecera, ayuda, agente) que ya se envía.
   - P2 pendientes: reintento periódico del correo, agrupar el autoguardado, conflicto entre pestañas. La copia en Excel no incluye las sugerencias.
@@ -35,7 +38,7 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 ## Pendiente (para más adelante)
 - Lista oficial de números internos (la consigue el propietario).
 - Clave del administrador (ahora vacía).
-- Escala de eventuales (art. 24), puntos TPP por puesto, paga de beneficios.
+- Nómina real de un eventual para validar el cálculo; puntos TPP por puesto; paga de beneficios.
 
 ## Falta para cerrar lo económico
 1. Nómina MENSUAL real (con noches y festivos) para confirmar nocturnidad y plus festivo (¿por hora o por día?), horas extra y descuento de salidas/bajas.

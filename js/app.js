@@ -12,6 +12,7 @@ import * as VB from './vista-bajas.js';
 import * as CV from './convenio.js';
 import * as O from './oficina.js';
 import * as E from './eventual.js';
+import * as ER from './eventual-reglas.js';
 import * as AP from './agente-personal.js';
 import * as VE from './vista-eventual.js';
 import { pintarNomina, tarjetaNominaAjustes, leerNomina, revisarNomina, calcularConContexto } from './vista-nomina.js';
@@ -516,7 +517,17 @@ function burbujaBot(r, animar = true) {
 }
 const sugerencias = () => AP.SUGERENCIAS_PERFIL[perfil()?.tipo] || SUGERENCIAS;
 /** Lo que el agente necesita para hablar de tu nómina */
-const contextoNomina = (p) => ({ datos: X.datosEconomicos(), usuario: X.usuario(), anios: D.ANIOS, ref: D.hoy(), tipo: p?.tipo, calcular: (ym) => calcularConContexto(p, ym, X.usuario(), X.datosEconomicos()) });
+/** Un eventual no tiene datos fijos: al agente se le dan los de hoy (escalón del último puesto apuntado) */
+function usuarioDe(p) {
+  const u = X.usuario();
+  if (p?.tipo !== 'eventual') return u;
+  const cfg = ER.config(), js = E.jornadas(), ult = js.filter((j) => j.fecha <= D.iso(D.hoy())).pop();
+  const t = ER.tramoEn(D.iso(D.hoy()), cfg, js.map((j) => j.fecha));
+  const escalon = ult?.escalon || (t ? ER.escalonDe(ult?.nivel ?? null, t.tramo) : null);
+  const params = escalon ? [{ desde: '2026-01', escalon, categoria: cfg.categoria, antiguedad: ER.fechaAntiguedad(cfg), tpp: ult?.tpp || 0, puestoId: ult?.puestoId || '' }] : [];
+  return { ...u, params };
+}
+const contextoNomina = (p) => ({ datos: X.datosEconomicos(), usuario: usuarioDe(p), anios: D.ANIOS, ref: D.hoy(), tipo: p?.tipo, calcular: (ym) => calcularConContexto(p, ym, X.usuario(), X.datosEconomicos()) });
 /** Datos del móvil que el agente necesita para responder sobre la persona */
 const datosAgente = () => ({ cambios: P.cambios(), vacaciones: O.vacaciones(), horas: O.horasExtra(), jornadas: E.jornadas(), bajas: B.bajas() });
 
@@ -824,16 +835,20 @@ function pantallaRegistro() {
         <label class="etiqueta">Tipo de trabajador</label>
         <div class="tipos">${opcionesTipo(null)}</div>
         <div class="r-relevo" hidden><label class="etiqueta">Tu relevo</label>${selectorRelevo(null)}</div>
-        <label class="etiqueta" for="r-zona">Zona de trabajo</label>
+        <label class="etiqueta" for="r-zona">Zona de trabajo <small class="r-zona-ev" hidden>(donde sueles estar)</small></label>
         ${selectorZona('r-zona', '')}
-        <label class="etiqueta">Tus datos de nómina <small>(opcional, se piden una sola vez)</small></label>
-        <div id="r-eco"></div>
+        <div class="r-fijo"><label class="etiqueta">Tus datos de nómina <small>(opcional, se piden una sola vez)</small></label>
+        <div id="r-eco"></div></div>
+        <div class="r-eventual" hidden><label class="etiqueta" for="r-inicio">¿Cuándo empezaste en la fábrica? <small>(opcional)</small></label>
+        <input type="date" class="campo" id="r-inicio" min="1970-01-01">
+        <p class="ayuda">El puesto y el escalón los apuntas en cada día que trabajes. Si has tenido varios contratos, ponlos luego en «Mi nómina».</p></div>
       </div>
       <div class="pie"><button class="boton" id="r-ok" disabled>Empezar</button></div>
     </div>`);
   const ok = $('#r-ok', v), nombre = $('#r-nombre', v), zona = $('#r-zona', v);
   const eco = X.datosEconomicos() ? camposEconomicos({ tipo: null, zona: '', mostrarAnt: true }) : null;
-  if (eco) $('#r-eco', v).append(eco.el); else $('#r-eco', v).closest('label')?.remove();
+  if (eco) $('#r-eco', v).append(eco.el); else $('.r-fijo', v).remove();
+  $('#r-inicio', v).max = D.iso(D.hoy());
   const validar = () => { ok.disabled = !(nombre.value.trim().split(/\s+/).length >= 2 && tipo && zona.value && (tipo !== 'relevos' || relevo)); };
   nombre.oninput = validar; zona.onchange = () => { eco?.setZona(zona.value); validar(); };
   $('.tipos', v).onclick = (e) => {
@@ -842,6 +857,10 @@ function pantallaRegistro() {
     v.querySelectorAll('.opcion-tipo').forEach((x) => x.classList.toggle('on', x === b));
     eco?.setTipo(tipo);
     $('.r-relevo', v).hidden = tipo !== 'relevos';
+    // el eventual no tiene puesto ni escalón fijos: solo se le pregunta cuándo empezó
+    if ($('.r-fijo', v)) $('.r-fijo', v).hidden = tipo === 'eventual';
+    $('.r-eventual', v).hidden = tipo !== 'eventual';
+    $('.r-zona-ev', v).hidden = tipo !== 'eventual';
     validar();
   };
   $('.selector-relevo', v).onclick = (e) => {
@@ -851,13 +870,15 @@ function pantallaRegistro() {
     validar();
   };
   ok.onclick = () => {
-    const lec = eco ? eco.leer() : { puestoNombre: '', entrada: null };
+    const lec = eco && tipo !== 'eventual' ? eco.leer() : { puestoNombre: '', entrada: null };
+    const inicio = tipo === 'eventual' ? $('#r-inicio', v).value : '';
     try { guardarPerfil({ nombre: nombre.value, tipo, zona: zona.value, relevo: tipo === 'relevos' ? relevo : null, puesto: lec.puestoNombre }); } catch { toast('Revisa los datos'); return; }
     C.borrarDatosTipo(); // un registro nuevo nunca tiene datos de trabajo
     let eco0 = lec.entrada ? X.ponerDato(null, 'params', lec.entrada) : null; // datos de nómina nuevos (o vacíos)
     if (lec.delMes) eco0 = X.ponerDato(eco0, 'params', lec.delMes);
     if (lec.irpf) eco0 = X.ponerDato(eco0, 'irpf', lec.irpf);
     X.guardarUsuario(eco0);
+    if (inicio && inicio <= D.iso(D.hoy())) ER.guardarConfig({ contratos: [{ desde: inicio, hasta: '' }] });
     v.style.transition = 'opacity .3s'; v.style.opacity = 0;
     setTimeout(() => v.remove(), 300);
     empezarDeCero(esInstalada() ? null : () => setTimeout(ofrecerInstalacion, 500));
@@ -886,13 +907,13 @@ function tarjetaPerfil(p) {
       ${fila('Tipo de trabajador', TIPOS[p?.tipo]?.nombre)}
       ${p?.tipo === 'relevos' ? fila('Relevo', p.relevo ? 'Relevo ' + p.relevo : '') : ''}
       ${fila('Zona' + (hz.length > 1 ? ` · desde el ${D.fechaCorta(D.deIso(hz[hz.length - 1].desde))}` : ''), p?.zona)}
-      ${fila('Puesto', p?.puesto || 'Sin indicar')}
+      ${p?.tipo === 'eventual' ? '' : fila('Puesto', p?.puesto || 'Sin indicar')}
       ${p?.tipo === 'oficina' ? fila('Horario de oficina', (p.horario ? O.HORARIOS_NOMBRE[p.horario] : 'Según tu zona (' + O.HORARIOS_NOMBRE[O.grupoHorario(p)] + ')'), '<button class="chip" id="editar-horario">Cambiar</button>') : ''}
       <details class="cambio-puesto" data-id="aj-cambio">
         <summary><span><b>Cambio de puesto</b><small>Relevo, puesto, zona o tipo de trabajador</small></span>${ICO.flecha}</summary>
         <div class="opciones-lista">
           ${p?.tipo === 'relevos' ? `<button class="fila-boton" data-a="relevo">${IC.cambio}<span class="fila-texto"><b>Cambiar de relevo</b><small>Tus datos se mantienen</small></span></button>` : ''}
-          <button class="fila-boton" data-a="zona">${IC.maletin}<span class="fila-texto"><b>Cambiar de puesto o zona</b><small>${p?.tipo === 'eventual' ? 'Tus días se conservan y queda anotado el cambio de zona' : 'Tus datos se mantienen'}</small></span></button>
+          <button class="fila-boton" data-a="zona">${IC.maletin}<span class="fila-texto"><b>${p?.tipo === 'eventual' ? 'Cambiar de zona habitual' : 'Cambiar de puesto o zona'}</b><small>${p?.tipo === 'eventual' ? 'El puesto de cada día se pone al apuntarlo' : 'Tus datos se mantienen'}</small></span></button>
           <button class="fila-boton" data-a="tipo">${IC.usuario}<span class="fila-texto"><b>Cambiar tipo de trabajador</b><small>Relevos, horario de oficina o eventual. Empiezas de cero</small></span></button>
         </div></details></div>`);
   $('#editar-nombre', card).onclick = hojaNombre;
@@ -963,12 +984,12 @@ function hojaZona() {
   const hoy = D.hoy(), ahora = X.ymDe(hoy.getFullYear(), hoy.getMonth());
   const desde = ahora < '2026-01' ? '2026-01' : ahora;
   const base = X.vigente(X.usuario().params, desde) || {};
-  const v = h(`<div class="form-hoja"><h3>Cambiar de puesto o zona</h3>
-    <div class="sub">${p.tipo === 'eventual' ? 'Tus días apuntados se conservan; el cambio de zona queda anotado.' : 'El resto de tus datos se mantiene.'} Los datos de nómina del puesto nuevo valdrán desde este mes.</div>
+  const v = h(`<div class="form-hoja"><h3>${p.tipo === 'eventual' ? 'Cambiar de zona habitual' : 'Cambiar de puesto o zona'}</h3>
+    <div class="sub">${p.tipo === 'eventual' ? 'Es la zona que sale por defecto al apuntar un día. Tus días se conservan.' : 'El resto de tus datos se mantiene. Los datos de nómina del puesto nuevo valdrán desde este mes.'}</div>
     <label><span class="etiqueta-mini">Zona</span>${selectorZona('z-zona', p.zona)}</label>
     <div id="z-eco"></div>
     <button class="boton" id="z-ok">Guardar</button></div>`);
-  const eco = X.datosEconomicos() ? camposEconomicos({ tipo: p.tipo, zona: p.zona, base, mostrarAnt: false, desde, puestoTexto: p.puesto }) : null;
+  const eco = p.tipo !== 'eventual' && X.datosEconomicos() ? camposEconomicos({ tipo: p.tipo, zona: p.zona, base, mostrarAnt: false, desde, puestoTexto: p.puesto }) : null;
   if (eco) $('#z-eco', v).append(eco.el);
   $('#z-zona', v).onchange = (e) => eco?.setZona(e.target.value);
   $('#z-ok', v).onclick = () => {
@@ -983,7 +1004,7 @@ function hojaZona() {
       X.guardarUsuario(nuevo);
     }
     cerrarHoja(); vibrar(); pintarAjustes(); pintarNomina();
-    toast(cambiaZona ? `Zona cambiada a ${zona}` : 'Puesto guardado');
+    toast(cambiaZona ? `Zona cambiada a ${zona}` : p.tipo === 'eventual' ? 'Zona guardada' : 'Puesto guardado');
   };
   abrirHoja(v);
 }
@@ -992,7 +1013,7 @@ function hojaTipo() {
   const p = perfil();
   let tipo = null, relevo = null, descargada = false;
   const v = h(`<div class="form-hoja"><h3>Cambiar tipo de trabajador</h3>
-    <div class="aviso-suave">${IC.descargar}<span>Ahora eres <b>${TIPOS[p.tipo].nombre}</b>. Al cambiar empezarás de cero: se borrarán ${p.tipo === 'relevos' ? 'tus días libres, salidas y cambios de turno' : p.tipo === 'oficina' ? 'tus vacaciones y horas extra' : 'tus días trabajados y asignados'}. Tus notas y tus bajas se conservan. Descarga antes una copia por si la necesitas.</span></div>
+    <div class="aviso-suave">${IC.descargar}<span>Ahora eres <b>${TIPOS[p.tipo].nombre}</b>. Al cambiar empezarás de cero: se borrarán ${p.tipo === 'relevos' ? 'tus días libres, salidas y cambios de turno' : p.tipo === 'oficina' ? 'tus vacaciones y horas extra' : 'tus días trabajados y asignados y tus contratos'}. Tus notas y tus bajas se conservan. Descarga antes una copia por si la necesitas.</span></div>
     <button class="boton secundario pequeno" id="t-descargar">${IC.descargar} Descargar mis datos (Excel)</button>
     <span class="etiqueta-mini">Nuevo tipo</span>
     <div class="tipos">${opcionesTipo(null, p.tipo)}</div>

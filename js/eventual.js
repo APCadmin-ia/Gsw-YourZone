@@ -1,6 +1,7 @@
 // Perfil Eventual: días de trabajo apuntados por la persona (o, en el futuro, asignados por su encargado).
 // Se guarda SOLO en este móvil:
-//   gsw2.jornadas = [{ id, fecha: "2027-04-13", turno: "M"|"T"|"N", puesto, zona, origen: "propio"|"asignado", creado, editado }]
+//   gsw2.jornadas = [{ id, fecha: "2027-04-13", turno: "M"|"T"|"N", puesto, zona, origen: "propio"|"asignado", creado, editado,
+//                      puestoId, nivel (del puesto), tpp (null = no se sabe), horas, extra, escalon (solo si se pone a mano) }]
 // El relevo, si es noche y si es festivo NO se guardan: se calculan siempre con el calendario oficial.
 // El estado tampoco se marca a mano: un día pasado es "trabajado"; hoy y los días futuros, "pendiente".
 import * as D from './datos.js';
@@ -13,6 +14,20 @@ const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const fechaValida = (k) => typeof k === 'string' && FECHA.test(k) && D.iso(D.deIso(k)) === k;
 const limpiar = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 export const nuevaId = () => 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+const entero = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : null);
+const medias = (v, min, max, def) => (typeof v === 'number' && v >= min && v <= max ? Math.round(v * 2) / 2 : def);
+/** Los datos de nómina de un día, ya limpios */
+export function datosDia(j) {
+  return {
+    puestoId: typeof j.puestoId === 'string' && /^[\w-]{1,80}$/.test(j.puestoId) ? j.puestoId : '',
+    nivel: entero(j.nivel, 6, 21),
+    tpp: [0, 1, 1.5, 2, 2.5, 3].includes(j.tpp) ? j.tpp : null,
+    horas: medias(j.horas, 0.5, 12, 8),
+    extra: medias(j.extra, 0, 16, 0),
+    escalon: entero(j.escalon, 6, 21),
+  };
+}
 
 export function limpiarJornadas(lista) {
   if (!Array.isArray(lista)) return [];
@@ -27,6 +42,7 @@ export function limpiarJornadas(lista) {
       id: typeof j.id === 'string' && /^[\w-]{1,40}$/.test(j.id) ? j.id : nuevaId(),
       fecha: j.fecha, turno: j.turno,
       puesto: limpiar(j.puesto, LIMITES.puesto), zona: limpiar(j.zona, LIMITES.puesto),
+      ...datosDia(j),
       origen: j.origen === 'asignado' ? 'asignado' : 'propio',
       creado: typeof j.creado === 'string' ? j.creado.slice(0, 30) : new Date().toISOString(),
       editado: typeof j.editado === 'string' ? j.editado.slice(0, 30) : null,
@@ -61,8 +77,8 @@ export function guardarJornada(datos, lista = jornadas()) {
   const ahora = new Date().toISOString();
   const i = datos.id ? lista.findIndex((j) => j.id === datos.id) : -1;
   const nueva = [...lista];
-  if (i >= 0) nueva[i] = { ...nueva[i], fecha: datos.fecha, turno: datos.turno, puesto: datos.puesto ?? nueva[i].puesto, editado: ahora };
-  else nueva.push({ id: nuevaId(), fecha: datos.fecha, turno: datos.turno, puesto: datos.puesto || '', zona: datos.zona || '', origen: 'propio', creado: ahora, editado: null });
+  if (i >= 0) nueva[i] = { ...nueva[i], ...datos, id: nueva[i].id, origen: nueva[i].origen, creado: nueva[i].creado, puesto: datos.puesto ?? nueva[i].puesto, zona: datos.zona ?? nueva[i].zona, editado: ahora };
+  else nueva.push({ ...datosDia(datos), id: nuevaId(), fecha: datos.fecha, turno: datos.turno, puesto: datos.puesto || '', zona: datos.zona || '', origen: 'propio', creado: ahora, editado: null });
   return { ok: true, lista: limpiarJornadas(nueva) };
 }
 export const borrarJornada = (id, lista = jornadas()) => lista.filter((j) => j.id !== id);

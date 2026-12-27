@@ -89,13 +89,6 @@ t('basura no rompe', X.limpiarUsuario('hola').params.length === 0 && X.limpiarUs
   t('horas extra = (base + antigüedad) × 16 ÷ 1696 × 1,75', ex && casi(ex.importe, 3 * valor, 0.02), ex?.importe);
   t('sin noches ni festivos para oficina', !r.lineas.some((x) => x.id === 'nocturno' || x.id === 'festivo'));
 }
-{
-  const r = X.calcularMes('2027-02', { tipo: 'eventual', trabajados: 6, noches: 2, festivos: 1, pendientes: 3 }, u0, datos);
-  t('eventual: salario por días × base día', casi(r.lineas.find((x) => x.id === 'salario').importe, 6 * 92.69) && r.lineas.find((x) => x.id === 'salario').estimado);
-  t('eventual: sin paga extra en la lista', !r.lineas.some((x) => x.id === 'paga'));
-  t('eventual: aviso de días asignados', r.avisos.some((a) => /asignados/.test(a)));
-}
-
 // ---------- Historial: un cambio de escalón no altera los meses anteriores ----------
 {
   const u = X.ponerDato(u0, 'params', { desde: '2027-03', escalon: 19, categoria: 'Oficial 1', antiguedad: '2017-07-05', tpp: 0 });
