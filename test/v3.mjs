@@ -360,5 +360,21 @@ t('«sin la extra»: explica cómo verlo', /Mi nómina/.test(nom('cuánto cobro 
   localStorage.removeItem('gsw2.bajas');
 }
 
+t('«este mes de marzo» es marzo', AG.mesPreguntado(' cuanto cobro este mes de marzo ', new Date(2027, 1, 10), [2027]) === '2027-03');
+t('este mes y el que viene: de uno en uno', !/€/.test(nom('cuánto cobro este mes y el que viene', { ref: new Date(2027, 1, 10) })), nom('cuánto cobro este mes y el que viene', { ref: new Date(2027, 1, 10) }));
+{
+  const V = await import('../js/vista-nomina.js'), P = await import('../js/personal.js');
+  localStorage.removeItem('gsw2.cambios');
+  const mal = [];
+  for (const relevo of ['A', 'B', 'C', 'D', 'E']) for (let m = 0; m < 12; m++) {
+    const fin = new Date(2027, m + 1, 0).getDate(), mm = String(m + 1).padStart(2, '0');
+    localStorage.setItem('gsw2.bajas', JSON.stringify([{ id: 'bm1', desde: `2027-${mm}-01`, hasta: `2027-${mm}-${fin}`, tipo: 'comun' }]));
+    const u1 = V.usoDelMes({ tipo: 'relevos', relevo }, `2027-${mm}`);
+    if (u1.vacaciones !== 0) mal.push([relevo, mm, u1.vacaciones]);
+  }
+  t('un mes entero de baja no deja vacaciones pagadas', !mal.length, JSON.stringify(mal));
+  localStorage.removeItem('gsw2.bajas');
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

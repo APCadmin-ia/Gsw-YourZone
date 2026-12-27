@@ -49,9 +49,10 @@ export function usoDelMes(p, ym, { sinBajas = false } = {}) {
       if (d.getMonth() === m && deBaja(d)) enBajaMes++;
     }
     const pagadas = totalV > 25 ? 25 / totalV : 1, medios = (x) => Math.round(x * pagadas * 2) / 2;
-    const cuota = medios(hasta) - medios(antes), perdidas = Math.min(cuota, medios(enBajaMes));
-    r.vacaciones = cuota - perdidas;
-    r.baja += perdidas;
+    // mismo redondeo para la cuota y para lo perdido: un mes entero de baja no deja medias jornadas sueltas
+    const cuota = medios(hasta) - medios(antes);
+    r.vacaciones = medios(hasta) - medios(antes + enBajaMes);
+    r.baja += cuota - r.vacaciones;
     return { tipo: 'relevos', trabajados: r.trabajados, noches: r.noches, festivos: r.festivos, salidas: r.salidas, bajas: r.baja, vacaciones: r.vacaciones, diasTpp: r.trabajados + r.vacaciones, it: B.diasITMes(a, m, bajas), accidente, horasExtra: 0, futuro };
   }
   if (p.tipo === 'oficina') {
@@ -391,7 +392,8 @@ export function hojaDatos() {
     const lec = eco.leer();
     if (!lec.entrada) { $('#d-aviso', v).textContent = 'Elige tu escalón (o tu puesto) para poder calcular.'; return; }
     let nuevo = X.ponerDato(X.usuario(), 'params', lec.entrada);
-    if (lec.delMes) nuevo = X.ponerDato(nuevo, 'params', lec.delMes);
+    // nunca se pisa lo que ya había en el mes de la nómina o después
+    if (lec.delMes && !X.usuario().params.some((x) => x.desde >= lec.delMes.desde)) nuevo = X.ponerDato(nuevo, 'params', lec.delMes);
     if (lec.irpf) nuevo = X.ponerDato(nuevo, 'irpf', lec.irpf);
     X.guardarUsuario(nuevo);
     if (lec.puestoNombre && lec.puestoNombre !== p.puesto) guardarPerfil({ ...perfil(), puesto: lec.puestoNombre });

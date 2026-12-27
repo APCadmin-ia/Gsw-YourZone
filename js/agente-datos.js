@@ -46,7 +46,8 @@ export function mesPreguntado(s, ref, anios) {
   // Referencias relativas: siempre respecto a hoy (si ese año no tiene calendario, se dirá)
   const relativo = (n) => { const d = new Date(ref.getFullYear(), ref.getMonth() + n, 1); return X.ymDe(d.getFullYear(), d.getMonth()); };
   if (has(s, / (mes pasado|pasado mes|mes anterior|ultimo mes) /)) return relativo(-1);
-  if (has(s, / este mes /)) return relativo(0); // «este mes» es el mes real, aunque no tenga calendario
+  // «este mes» es el mes real, aunque no tenga calendario; si además se nombra un mes, manda el nombrado
+  if (has(s, / este mes /) && !MESES.some((x) => s.includes(` ${x} `))) return relativo(0);
   const anio = (s.match(/ (20\d\d) /) || [])[1];
   const m = MESES.findIndex((x) => s.includes(` ${x} `));
   // «la siguiente paga» o «la última paga»: la que toca según la fecha (marzo, julio, octubre, diciembre; se abonan el día 15)
@@ -135,7 +136,7 @@ export function nomina(q, ctx) {
 
   // Un año sin mes («en 2026») no se contesta con el dato de otro periodo
   const meses = MESES.filter((m) => s.includes(` ${m} `)).length;
-  const sinMes = (/ 20\d\d /.test(s) && !meses && !RELATIVO.test(s)) || meses > 1; // y con dos meses, que elija uno
+  const sinMes = (/ 20\d\d /.test(s) && !meses && !RELATIVO.test(s)) || meses > 1 || / y (el )?(mes )?(que viene|siguiente|proximo|anterior|pasado) /.test(s); // y con dos meses, que elija uno
   const pideMes = { texto: 'Lo miro mes a mes: dime de qué mes, por ejemplo «en marzo de 2027».' };
 
   // «las extras» sin decir horas ni paga: puede ser cualquiera de las dos
@@ -219,7 +220,7 @@ export function nomina(q, ctx) {
   // Un año sin mes («cuánto cobro en 2026») no se contesta con la previsión de otro periodo
   if (/ 20\d\d /.test(s) && !MESES.some((m) => s.includes(` ${m} `)) && !RELATIVO.test(s)) return { texto: 'Calculo mes a mes: dime de qué mes, por ejemplo «cuánto cobro en marzo».' };
   // «¿cuánto cobré?» sin decir cuándo: no se responde con una previsión
-  if (meses > 1 || (!meses && !nombraMes(s) && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /))) return pideMes;
+  if (meses > 1 || (sinMes && !/ 20\d\d /.test(s)) || (!meses && !nombraMes(s) && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /))) return pideMes;
   if (!u.params.length) return { texto: SIN_DATOS };
   if (!anios.includes(+ym.slice(0, 4))) return { texto: `Solo puedo calcular los meses con calendario cargado (${anios.join(', ')}).` };
   const r = calcular(ym);
