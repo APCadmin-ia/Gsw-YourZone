@@ -318,5 +318,8 @@ t('última paga de marzo antes del día 15 es la del año anterior', AG.mesPregu
 t('«de más» pide aclaración', !/€/.test(nom('cuánto cobro de más en marzo')), nom('cuánto cobro de más en marzo'));
 t('«más o menos» sigue respondiendo', /€/.test(nom('cuánto cobro más o menos en marzo')));
 
+t('«cobré la paga de marzo» el 5 de marzo es la del año anterior', AG.mesPreguntado(' cuanto cobre en la paga de marzo ', new Date(2027, 2, 5), [2027]) === '2026-03' && AG.mesPreguntado(' cuanto cobro en la proxima paga de marzo ', new Date(2027, 2, 5), [2027]) === '2027-03');
+t('«de menos» pide aclaración', !/€/.test(nom('cuánto cobro de menos en marzo')), nom('cuánto cobro de menos en marzo'));
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

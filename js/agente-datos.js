@@ -60,8 +60,12 @@ export function mesPreguntado(s, ref, anios) {
     return ant === undefined ? X.ymDe(ref.getFullYear() - 1, PAGAS[3]) : X.ymDe(ref.getFullYear(), ant);
   }
   // «marzo pasado», aunque estemos en marzo, es el del año anterior
-  // «la última paga de diciembre» es la que ya pasó
-  if (m >= 0 && !anio && has(s, / (ultima|anterior|pasada) (paga|extra)| (paga|extra) (extra )?(anterior|pasada) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() || (m === ref.getMonth() && ref.getDate() <= 15) ? 1 : 0), m); // las pagas se abonan el día 15
+  // Una paga con su mes («la paga de marzo»): se abona el día 15, así que se sabe si ya pasó o está por llegar
+  if (m >= 0 && !anio && has(s, / (paga|extra) /)) {
+    const pagada = m < ref.getMonth() || (m === ref.getMonth() && ref.getDate() > 15);
+    if (has(s, / (cobre|gane|ingrese|cobrado|pagaron|ultima|anterior|pasada|pasado) /)) return X.ymDe(ref.getFullYear() - (pagada ? 0 : 1), m);
+    if (has(s, / (proxima|proximo|siguiente|que viene|cobrare|voy a cobrar) /)) return X.ymDe(ref.getFullYear() + (pagada ? 1 : 0), m);
+  }
   if (m >= 0 && !anio && has(s, / pasado /)) return X.ymDe(ref.getFullYear() - (m >= ref.getMonth() ? 1 : 0), m);
   // En pasado («cuánto cobré en diciembre») es el último diciembre, no el que viene
   if (m >= 0 && !anio && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() ? 1 : 0), m);
@@ -206,7 +210,7 @@ export function nomina(q, ctx) {
     has(s, / (cuanto|cuanta) .*(neto|bruto|sueldo|paga extra|de paga|la paga|mi paga) /) || has(s, / (mi) (sueldo|neto|bruto|salario|paga extra) /);
   if (!cuanto || !esDeUnMes(s)) return null;
   // «cuánto cobro de más» pregunta por una diferencia, no por el total
-  if (has(s, / mas /) && !has(s, / (mas o menos|mas (la |mi )?((proxima|siguiente|ultima) )?(paga|extra)) /)) return { texto: '¿Más respecto a qué? Puedo decirte lo que sale un mes («cuánto cobro en marzo») o una paga («cuánto cobro de paga extra en marzo») y los comparas.' };
+  if ((has(s, / mas /) || has(s, / menos /)) && !has(s, / (mas o menos|(mas|menos) (la |mi |las )?((proxima|siguiente|ultima) )?(paga|extra)) /)) return { texto: '¿Más o menos respecto a qué? Puedo decirte lo que sale un mes («cuánto cobro en marzo») o una paga («cuánto cobro de paga extra en marzo») y los comparas.' };
   // «menos la extra», «quitando la paga»: es una resta que no se hace; mejor no dar la cifra contraria
   if (has(s, / (menos|sin|quitando|excepto|salvo) (la |mi |las )?(paga|extra)/)) return { texto: 'Para verlo sin la paga extra, abre Mi nómina en ese mes: cada concepto sale por separado y la paga es una línea aparte.' };
   // Un año sin mes («cuánto cobro en 2026») no se contesta con la previsión de otro periodo

@@ -97,11 +97,14 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
       poner('esc', p.escalon); poner('cat', p.categoria); poner('ant', p.antiguedad); poner('tpp', p.tpp);
       escAuto = false; catAuto = false;
       ymNomina = a.ym;
+      // nómina normal sin plus tóxico: no se arrastran los puntos del puesto anterior (se avisa para revisarlo)
+      const sinTpp = !!(a.sueldo && !a.tpp && !a.hayBaja && +q('tpp').value > 0);
+      if (sinTpp) q('tpp').value = '0';
       antLeida = p.antiguedad || ''; // aunque el campo no se vea en esta pantalla
       const inicio = datos.tablas[0].desde;
       if (mostrarDesde) poner('desde', sinDatos ? inicio : a.ym); // sin datos previos valen desde que empiezan las tablas, aunque la nómina sea anterior
       irpfLeido = p.irpfPct !== null ? { desde: a.ym, pct: p.irpfPct, origen: 'nomina' } : null;
-      q('leida').textContent = `Rellenado con tu nómina de ${X.nombreMes(a.ym)}${irpfLeido ? ` (IRPF ${num(irpfLeido.pct)} %)` : ''}. Revísalo y guarda.`;
+      q('leida').textContent = `Rellenado con tu nómina de ${X.nombreMes(a.ym)}${irpfLeido ? ` (IRPF ${num(irpfLeido.pct)} %)` : ''}. Revísalo y guarda.${sinTpp ? ' Esta nómina no lleva plus tóxico: he dejado los puntos TPP en «Ninguno».' : ''}`;
     } catch { toast('No he podido abrir ese archivo. Tiene que ser el PDF de tu nómina.'); }
   };
 
