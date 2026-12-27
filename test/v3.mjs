@@ -237,5 +237,9 @@ for (const q of ['cuánto me pagan el plus tóxico', 'cuál es el precio de la h
   t('cada baja con su base', Math.abs(dos - (una * 5 + de2 * 3) / 8) < 0.02 && dos !== una, JSON.stringify([una, de2, dos]));
 }
 
+t('sin decir mes, el precio es el de hoy', nom('cuánto vale mi hora extra') === nom('cuánto vale mi hora extra este mes'), nom('cuánto vale mi hora extra') + ' | ' + nom('cuánto vale mi hora extra este mes'));
+t('domingo de noche: los dos pluses', /se suman/.test(nom('cuánto cobro un domingo de noche')) && /9,76/.test(nom('cuánto cobro un domingo de noche')) && /4,46/.test(nom('cuánto cobro un domingo de noche')), nom('cuánto cobro un domingo de noche'));
+t('«mi extra» es la paga', AG.nomina('cuánto cobro de mi extra en julio', ctx()).texto === AG.nomina('cuánto cobro de paga extra en julio', ctx()).texto, nom('cuánto cobro de mi extra en julio'));
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

@@ -259,7 +259,7 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   if (uso.accidente > 0) res.avisos.push('Los días de baja por accidente de trabajo o enfermedad profesional se calculan como trabajados: la empresa complementa hasta el 100 % (art. 86).');
   if (b.p.categoria && !b.cat) res.avisos.push('No reconozco tu categoría de quinquenios en las tablas: no estoy sumando antigüedad.');
   if (b.cat && !b.p.antiguedad) res.avisos.push('Falta tu fecha de antigüedad: no estoy sumando quinquenios.');
-  if (res.descuentoPagaFuturo > 0) res.avisos.push(`Por los días de baja de este mes se anotará un descuento de ${euros(res.descuentoPagaFuturo)} que se restará en la próxima paga extra.`);
+  if (res.descuentoPagaFuturo > 0) res.avisos.push(`Por los días de baja de este mes cada paga extra cuyo periodo incluya este mes llevará un descuento de unos ${euros(res.descuentoPagaFuturo)} (los periodos de las pagas se solapan, art. 21).`);
   if (brEstimada) res.avisos.push('No tengo la nómina del mes anterior, así que la base de la baja se ha calculado con este mes.');
   if (uso.futuro) res.avisos.push('Es un mes que aún no ha pasado: es una previsión según tu calendario.');
   if (uso.tipo === 'eventual' && uso.pendientes > 0) res.avisos.push(`Solo cuentan los días ya trabajados; tienes ${uso.pendientes} ${uso.pendientes === 1 ? 'día asignado' : 'días asignados'} por venir.`);
