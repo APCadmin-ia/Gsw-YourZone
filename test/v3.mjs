@@ -381,5 +381,9 @@ t('«este mes y en agosto»: de uno en uno', !/€/.test(nom('cuánto cobro este
 
 t('«qué IRPF tenía en marzo» es el marzo pasado', AG.mesPreguntado(' que irpf tenia en marzo ', new Date(2026, 11, 27), [2027]) === '2026-03');
 
+t('«marzo del año pasado»', AG.mesPreguntado(' que irpf tenia en marzo del ano pasado ', new Date(2027, 5, 10), [2027]) === '2026-03' && AG.mesPreguntado(' en marzo del ano que viene ', new Date(2026, 5, 10), [2027]) === '2027-03');
+t('«el año pasado» sin mes: pide el mes', /dime de qué mes/.test(nom('qué irpf tenía el año pasado')), nom('qué irpf tenía el año pasado'));
+t('«el mes que viene y este mes»: de uno en uno', !/€/.test(nom('cuánto cobro el mes que viene y este mes', { ref: new Date(2027, 1, 10) })), nom('cuánto cobro el mes que viene y este mes', { ref: new Date(2027, 1, 10) }));
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

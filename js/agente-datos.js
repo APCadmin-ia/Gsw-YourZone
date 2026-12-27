@@ -48,7 +48,9 @@ export function mesPreguntado(s, ref, anios) {
   if (has(s, / (mes pasado|pasado mes|mes anterior|ultimo mes) /)) return relativo(-1);
   // «este mes» es el mes real, aunque no tenga calendario; si además se nombra un mes, manda el nombrado
   if (has(s, / este mes /) && !MESES.some((x) => s.includes(` ${x} `))) return relativo(0);
-  const anio = (s.match(/ (20\d\d) /) || [])[1];
+  // «del año pasado», «el año que viene», «este año»: valen igual que decir el número del año
+  const relAnio = has(s, / (ano pasado|pasado ano|ano anterior) /) ? -1 : has(s, / (ano que viene|proximo ano|ano proximo|siguiente ano|ano siguiente) /) ? 1 : has(s, / este ano /) ? 0 : null;
+  const anio = (s.match(/ (20\d\d) /) || [])[1] || (relAnio === null ? undefined : String(ref.getFullYear() + relAnio));
   const m = MESES.findIndex((x) => s.includes(` ${x} `));
   // «la siguiente paga» o «la última paga»: la que toca según la fecha (marzo, julio, octubre, diciembre; se abonan el día 15)
   const PAGAS = [2, 6, 9, 11];
@@ -85,7 +87,8 @@ export function mesPreguntado(s, ref, anios) {
 /** Si la pregunta nombra un mes (por su nombre o «el que viene», «el anterior»…) */
 const RELATIVO = / (este mes|mes pasado|pasado mes|mes anterior|ultimo mes|mes que viene|proximo mes|mes proximo|siguiente mes|mes siguiente) /;
 const POR_PAGA = / (proxima|siguiente|ultima|anterior|pasada) (paga|extra)| (paga|extra) (extra )?(que viene|siguiente|proxima|anterior|pasada) /;
-const nombraMes = (s) => POR_PAGA.test(s) || MESES.some((m) => s.includes(` ${m} `)) || RELATIVO.test(s) || / 20\d\d /.test(s);
+const RELANIO = / (ano pasado|pasado ano|ano anterior|ano que viene|proximo ano|ano proximo|siguiente ano|ano siguiente|este ano) /;
+const nombraMes = (s) => RELANIO.test(s) || POR_PAGA.test(s) || MESES.some((m) => s.includes(` ${m} `)) || RELATIVO.test(s) || / 20\d\d /.test(s);
 
 /** «con la paga», «nómina y extra», «extra más sueldo»: se pide el mes entero, en cualquier orden */
 const CON_PAGA = / (y|con|mas) (la |mi )?((proxima|siguiente|ultima) )?(paga|extra) | (paga|extra)( extra)?( (en|de) \w+)? (y|con|mas) (la |mi |el )?(nomina|sueldo|salario) /;
@@ -137,7 +140,7 @@ export function nomina(q, ctx) {
 
   // Un año sin mes («en 2026») no se contesta con el dato de otro periodo
   const meses = MESES.filter((m) => s.includes(` ${m} `)).length;
-  const sinMes = (/ 20\d\d /.test(s) && !meses && !RELATIVO.test(s)) || meses > 1 || / y (el )?(mes )?(que viene|siguiente|proximo|anterior|pasado) /.test(s); // y con dos meses, que elija uno
+  const sinMes = ((/ 20\d\d /.test(s) || RELANIO.test(s)) && !meses && !RELATIVO.test(s)) || meses > 1 || / y (el )?(mes )?(que viene|siguiente|proximo|anterior|pasado) | y (este|el) mes /.test(s); // y con dos meses, que elija uno
   const pideMes = { texto: 'Lo miro mes a mes: dime de qué mes, por ejemplo «en marzo de 2027».' };
 
   // «las extras» sin decir horas ni paga: puede ser cualquiera de las dos
