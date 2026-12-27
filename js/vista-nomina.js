@@ -110,7 +110,7 @@ export function calcularConContexto(p, ym, u, datos) {
     if (bases.length) opciones.bases = bases;
     if (bases.some((x) => !x.br)) {
       // sin base anterior se estima con este mismo mes entero, como si no hubiera habido baja
-      const r0 = X.calcularMes(ym, usoDelMes(p, ym, { sinBajas: true }), u, datos);
+      const r0 = X.calcularMes(ym, { ...usoDelMes(p, ym, { sinBajas: true }), horasSdfVacaciones: uso.horasSdfVacaciones }, u, datos);
       const ausencias = r0.lineas.find((x) => x.id === 'ausencias')?.importe || 0;
       if (r0.baseCot) opciones.brMesCompleto = Math.round(((r0.baseCot - ausencias) / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100;
     }

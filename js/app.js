@@ -1027,7 +1027,7 @@ function hojaCargar(copia) {
   const fecha = copia.exportado ? new Date(copia.exportado) : null;
   const v = h(`<div class="form-hoja"><h3>Cargar datos</h3>
     <div class="sub">Copia de <b>${esc(copia.perfil.nombre)}</b> · ${TIPOS[copia.perfil.tipo].nombre} · ${esc(copia.perfil.zona)}${fecha && !isNaN(fecha) ? ` · ${D.fechaCorta(fecha)} ${fecha.getFullYear()}` : ''}</div>
-    <div class="aviso-suave">${IC.cargar}<span>Contiene ${esc(C.resumenCopia(copia))}. ${cambiaTipo ? `Tu perfil pasará de <b>${TIPOS[p.tipo].nombre}</b> a <b>${TIPOS[copia.perfil.tipo].nombre}</b> y` : 'Tus datos actuales'} se sustituirán por los de la copia. Las notas se suman a las que ya tienes.</span></div>
+    <div class="aviso-suave">${IC.cargar}<span>Contiene ${esc(C.resumenCopia(copia))}. ${cambiaTipo ? `Tu perfil pasará de <b>${TIPOS[p.tipo].nombre}</b> a <b>${TIPOS[copia.perfil.tipo].nombre}</b> y` : 'Tus datos actuales'} se sustituirán por los de la copia. Las notas y los contactos se suman a los que ya tienes.</span></div>
     <button class="boton" id="c-ok">Cargar datos</button><button class="boton secundario" id="c-no">Cancelar</button></div>`);
   $('#c-no', v).onclick = cerrarHoja;
   $('#c-ok', v).onclick = () => {

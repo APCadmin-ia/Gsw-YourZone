@@ -379,5 +379,7 @@ t('este mes y el que viene: de uno en uno', !/€/.test(nom('cuánto cobro este 
 t('en el día 15, «la última paga» en pasado es la de ese día', AG.mesPreguntado(' cuanto cobre en la ultima paga ', new Date(2027, 6, 15), [2027]) === '2027-07');
 t('«este mes y en agosto»: de uno en uno', !/€/.test(nom('cuánto cobro este mes y en agosto', { ref: new Date(2027, 1, 10) })));
 
+t('«qué IRPF tenía en marzo» es el marzo pasado', AG.mesPreguntado(' que irpf tenia en marzo ', new Date(2026, 11, 27), [2027]) === '2026-03');
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

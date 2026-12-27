@@ -63,14 +63,14 @@ export function mesPreguntado(s, ref, anios) {
   // «marzo pasado», aunque estemos en marzo, es el del año anterior
   // Una paga con su mes («la paga de marzo»): se abona el día 15, así que se sabe si ya pasó o está por llegar
   if (m >= 0 && !anio && has(s, / (paga|extra) /) && !has(s, CON_PAGA)) {
-    const enPasado = has(s, / (cobre|gane|ingrese|cobrado|pagaron|ultima|anterior|pasada|pasado) /);
+    const enPasado = has(s, / (tenia|tenian|era|aplicaban|aplicaron|retenian|retuvieron|quitaban|quitaron|pagaban|cobraba|ganaba|cobre|gane|ingrese|cobrado|pagaron|ultima|anterior|pasada|pasado) /);
     const pagada = m < ref.getMonth() || (m === ref.getMonth() && ref.getDate() >= (enPasado ? 15 : 16));
-    if (has(s, / (cobre|gane|ingrese|cobrado|pagaron|ultima|anterior|pasada|pasado) /)) return X.ymDe(ref.getFullYear() - (pagada ? 0 : 1), m);
+    if (has(s, / (tenia|tenian|era|aplicaban|aplicaron|retenian|retuvieron|quitaban|quitaron|pagaban|cobraba|ganaba|cobre|gane|ingrese|cobrado|pagaron|ultima|anterior|pasada|pasado) /)) return X.ymDe(ref.getFullYear() - (pagada ? 0 : 1), m);
     if (has(s, / (proxima|proximo|siguiente|que viene|cobrare|voy a cobrar) /)) return X.ymDe(ref.getFullYear() + (pagada ? 1 : 0), m);
   }
   if (m >= 0 && !anio && has(s, / pasado /)) return X.ymDe(ref.getFullYear() - (m >= ref.getMonth() ? 1 : 0), m);
   // En pasado («cuánto cobré en diciembre») es el último diciembre, no el que viene
-  if (m >= 0 && !anio && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() ? 1 : 0), m);
+  if (m >= 0 && !anio && has(s, / (tenia|tenian|era|aplicaban|aplicaron|retenian|retuvieron|quitaban|quitaron|pagaban|cobraba|ganaba|cobre|gane|ingrese|cobrado|pagaron) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() ? 1 : 0), m);
   // en futuro («cobraré en enero») es el siguiente que llegue
   if (m >= 0 && !anio && m < ref.getMonth() && has(s, / (cobrare|ganare|ingresare|voy a cobrar|voy a ganar|vas a cobrar|cobraria) /)) return X.ymDe(ref.getFullYear() + 1, m);
   // «el próximo enero» o «enero que viene»: el siguiente que llegue
@@ -219,7 +219,7 @@ export function nomina(q, ctx) {
   // Un año sin mes («cuánto cobro en 2026») no se contesta con la previsión de otro periodo
   if (/ 20\d\d /.test(s) && !MESES.some((m) => s.includes(` ${m} `)) && !RELATIVO.test(s)) return { texto: 'Calculo mes a mes: dime de qué mes, por ejemplo «cuánto cobro en marzo».' };
   // «¿cuánto cobré?» sin decir cuándo: no se responde con una previsión
-  if ((meses && RELATIVO.test(s) && / y /.test(s)) || meses > 1 || (sinMes && !/ 20\d\d /.test(s)) || (!meses && !nombraMes(s) && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /))) return pideMes;
+  if ((meses && RELATIVO.test(s) && / y /.test(s)) || meses > 1 || (sinMes && !/ 20\d\d /.test(s)) || (!meses && !nombraMes(s) && has(s, / (tenia|tenian|era|aplicaban|aplicaron|retenian|retuvieron|quitaban|quitaron|pagaban|cobraba|ganaba|cobre|gane|ingrese|cobrado|pagaron) /))) return pideMes;
   if (!u.params.length) return { texto: SIN_DATOS };
   if (!anios.includes(+ym.slice(0, 4))) return { texto: `Solo puedo calcular los meses con calendario cargado (${anios.join(', ')}).` };
   const r = calcular(ym);
