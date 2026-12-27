@@ -11,6 +11,10 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Publicar un paquete del administrador: `node tools/aplicar_paquete.mjs <paquete.json>`, revisar el diff, subir VERSION y abrir PR.
 
 ## Estado actual
+- Versión 3.1.0 EN PR (27-dic), rama `claude/project-thread-dob155`: sección «Sugerencias de mejora» (fábrica) y corrección de antigüedad en mes parcial. 3 rondas de Codex, última sin P0/P1. El propietario autorizó publicar cuando esté probado y funcional: falta que pegue `apps-script/Code.gs`, ejecute `prepararSugerencias` (llega un correo de prueba con PDF) y publique versión nueva de la implementación; después integrar y probar un envío real desde el móvil.
+  - P2 pendientes: reintento periódico del correo, agrupar el autoguardado, conflicto entre pestañas.
+  - La copia en Excel no incluye las sugerencias.
+  - Futuro (no hacer aún): mandos con acceso propio y contraseñas comprobadas en servidor; correo y almacenamiento internos de la fábrica.
 - Versión 3.0.0 PUBLICADA el 27-dic (PR #20). El propietario autorizó publicar sin el visto bueno final de Codex (sin cupo); quedan sin revisar por Codex los últimos cambios:
   - Ajustes en apartados plegados; fuera el cuadro de Calendario y el de Ayuda.
   - Sección Contactos: propios en el móvil (`gsw2.contactos`, van en la copia Excel) y lista oficial `data/contactos.json` VACÍA. **Pendiente: recordar al propietario que consiga la lista de números internos.**
