@@ -16,12 +16,21 @@ t('tramos por meses', () => {
   for (const [f, tr] of [['2025-01-15', 1], ['2025-07-14', 1], ['2025-07-15', 2], ['2026-01-15', 3], ['2026-07-15', 4], ['2027-01-14', 4], ['2027-01-15', 5]]) assert.equal(R.tramoEn(f, cfg).tramo, tr, f);
   assert.equal(R.tramoEn('2025-01-14', cfg), null);
 });
+t('meses naturales aunque el contrato empiece a mitad de febrero', () => {
+  const c = R.limpiarConfig({ contratos: [{ desde: '2025-02-15' }] });
+  assert.deepEqual([R.tramoEn('2025-08-14', c).tramo, R.tramoEn('2025-08-15', c).tramo], [1, 2]);
+});
+t('un contrato posterior no cambia la antigüedad de antes', () => {
+  const c = R.limpiarConfig({ contratos: [{ desde: '2020-01-01', hasta: '2020-12-31' }, { desde: '2027-01-01' }] });
+  assert.equal(R.fechaAntiguedad(c, '2020-12-31'), '2020-01-01');
+});
 t('escalón según tramo y puesto', () => {
   assert.deepEqual([1, 2, 3, 4, 5].map((x) => R.escalonDe(16, x)), [6, 9, 12, 15, 16]);
   assert.deepEqual([4, 5].map((x) => R.escalonDe(12, x)), [12, 12]);
   assert.equal(R.escalonDe(null, 2), 9);
   assert.equal(R.escalonDe(null, 4), null);
-  assert.equal(R.escalonDe(8, 2), 8);
+  assert.equal(R.escalonDe(8, 2), 9);
+  assert.equal(R.escalonDe(12, 4), 12);
 });
 t('120 días efectivos adelantan el tramo', () => {
   const dias = []; for (let d = new Date(Date.UTC(2025, 0, 15)); dias.length < 120; d = new Date(+d + 864e5)) dias.push(d.toISOString().slice(0, 10));

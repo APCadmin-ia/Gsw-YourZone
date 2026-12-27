@@ -231,6 +231,7 @@ export function hojaJornada(datos, refrescar, perfil) {
     const dia = leerDia();
     if (!(dia.horas >= 0.5 && dia.horas <= 12)) { toast('Las horas de jornada van de 0,5 a 12'); return; }
     if (!(dia.extra >= 0 && dia.extra <= 16)) { toast('Las horas extra van de 0 a 16'); return; }
+    if (!Number.isInteger(dia.horas * 2) || !Number.isInteger(dia.extra * 2)) { toast('Las horas van de media en media'); return; }
     let l = E.jornadas(), n = 0, repetidos = 0;
     for (const k of fechas) {
       const r = E.guardarJornada({ ...dia, id: editando?.id, fecha: k, turno }, l);

@@ -13,9 +13,9 @@ const horasConPlus = (h) => (h > 1 ? h : 0);
 
 /** Completa cada jornada con su tramo y su escalón (el que se haya puesto a mano manda) */
 export function conEscalon(jornadas, cfg) {
-  const fechas = [...new Set(jornadas.map((j) => j.fecha))];
+  const tramo = R.calculadorTramos(cfg, jornadas.map((j) => j.fecha));
   return jornadas.map((j) => {
-    const t = R.tramoEn(j.fecha, cfg, fechas);
+    const t = tramo(j.fecha);
     const auto = t ? R.escalonDe(j.nivel, t.tramo) : null;
     return { ...j, tramo: t?.tramo ?? null, escalonAuto: auto, escalonCalc: j.escalon || auto };
   });
@@ -36,7 +36,7 @@ export function calcularEventual(ym, jornadas, cfg, u, datos) {
   const pendientes = delMes.length - dias.length;
 
   const cat = t.quinquenios.find((x) => x.categoria === cfg.categoria) || null;
-  const antig = R.fechaAntiguedad(cfg);
+  const antig = R.fechaAntiguedad(cfg, `${ym}-31`);
   const nq = cat ? X.quinquenios(antig, ym, reglas.años_por_quinquenio) : 0;
 
   const sumas = new Map(); // id|clave → línea acumulada
@@ -84,7 +84,7 @@ export function calcularEventual(ym, jornadas, cfg, u, datos) {
   res.bruto = redondear(res.lineas.reduce((s, x) => s + x.importe, 0));
 
   pagas = redondear(pagas); vacaciones = redondear(vacaciones);
-  if (pagas > 0) res.generado.push({ concepto: 'Pagas extra', importe: pagas, texto: 'Parte proporcional de las pagas de marzo, julio, octubre y diciembre (art. 21). Se cobran en esos meses o en el finiquito.' });
+  if (pagas > 0) res.generado.push({ concepto: 'Pagas extra', importe: pagas, texto: 'Parte proporcional de las pagas de marzo, julio, octubre y diciembre (art. 21). Se cobran en esos meses o en el finiquito. No incluye la paga de beneficios de mayo.' });
   if (vacaciones > 0) res.generado.push({ concepto: 'Vacaciones', importe: vacaciones, texto: 'Parte proporcional de 200 horas al año (arts. 26 y 33). Se cobran al disfrutarlas o en el finiquito. Sin la media de nocturnidad y festivos.' });
 
   if (sinEscalon) {

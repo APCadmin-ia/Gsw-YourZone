@@ -61,41 +61,65 @@ export function periodos(contratos) {
 }
 
 /**
- * Tramo del art. 24 que corresponde en una fecha. `trabajados` son las fechas con trabajo apuntado.
- * Devuelve { tramo, meses, dias, manual } (meses y días ya acumulados dentro del tramo) o null si faltan datos.
+ * Tramo del art. 24 en cada fecha. `trabajados` son las fechas con trabajo apuntado.
+ * Devuelve una función fecha → { tramo, meses, dias } (acumulado dentro del tramo), o null si faltan datos.
+ * El calendario se recorre una sola vez, aunque se pregunten cientos de fechas.
  */
-export function tramoEn(fecha, cfg, trabajados = []) {
-  if (!fechaValida(fecha)) return null;
-  const manual = cfg.tramoManual && cfg.tramoManual.desde <= fecha ? cfg.tramoManual : null;
-  const per = periodos(cfg.contratos);
-  const inicio = manual ? manual.desde : per[0]?.desde;
-  if (!inicio || inicio > fecha) return null;
-  const dias = new Set(trabajados);
-  let tramo = manual ? manual.tramo : 1, meses = 0, efectivos = 0;
-  const fin = aFecha(fecha);
-  for (let d = aFecha(inicio); d < fin && tramo < 5; d = sumarDias(d, 1)) {
-    const k = aIso(d);
-    // con el tramo puesto a mano y sin contratos apuntados, se entiende que se sigue contratado
-    if (per.length ? per.some((p) => k >= p.desde && k <= p.hasta) : true) meses += 1 / diasDelMes(d);
-    if (dias.has(k)) efectivos++;
-    if (meses >= MESES_TRAMO - 1e-9 || efectivos >= DIAS_TRAMO) { tramo++; meses = 0; efectivos = 0; }
-  }
-  return { tramo, meses, dias: efectivos, manual: !!manual };
+export function calculadorTramos(cfg, trabajados = []) {
+  const per = periodos(cfg.contratos), dias = new Set(trabajados);
+  // Los meses son naturales (del 15 de febrero al 15 de agosto son 6). Al juntar contratos, 30 días sueltos hacen un mes.
+  const tramoDias = MESES_TRAMO * 30;
+  const llevado = (ancla, hasta) => { // días «de convenio» desde ancla hasta hasta (sin incluirlo)
+    let m = 0;
+    while (sumarMeses(ancla, m + 1) <= hasta) m++;
+    return m * 30 + Math.min(29, Math.round((hasta - sumarMeses(ancla, m)) / 864e5));
+  };
+  const serie = (inicio, tramoInicial) => {
+    const t0 = aFecha(inicio);
+    let tramo = tramoInicial, previos = 0, efectivos = 0, ancla = null, meta = null;
+    const estados = [{ tramo, meses: 0, dias: 0 }]; // estados[i] = antes de trabajar el día inicio+i
+    return (fecha) => {
+      const n = Math.round((aFecha(fecha) - t0) / 864e5);
+      while (estados.length <= n && tramo < 5) {
+        const d = sumarDias(t0, estados.length - 1), k = aIso(d), manana = sumarDias(d, 1);
+        // con el tramo puesto a mano y sin contratos apuntados, se entiende que se sigue contratado
+        const contratado = per.length ? per.some((p) => k >= p.desde && k <= p.hasta) : true;
+        if (contratado && !ancla) {
+          ancla = d;
+          const falta = tramoDias - previos;
+          meta = sumarDias(sumarMeses(d, Math.floor(falta / 30)), falta % 30);
+        }
+        if (!contratado && ancla) { previos += llevado(ancla, d); ancla = null; }
+        if (dias.has(k)) efectivos++;
+        if ((contratado && manana >= meta) || efectivos >= DIAS_TRAMO) { tramo++; previos = 0; efectivos = 0; ancla = null; }
+        estados.push({ tramo, meses: (previos + (ancla ? llevado(ancla, manana) : 0)) / 30, dias: efectivos });
+      }
+      return n < estados.length ? { ...estados[n] } : { tramo: 5, meses: 0, dias: 0 };
+    };
+  };
+  const manual = cfg.tramoManual;
+  const auto = per.length ? serie(per[0].desde, 1) : null;
+  const aMano = manual ? serie(manual.desde, manual.tramo) : null;
+  return (fecha) => {
+    if (!fechaValida(fecha)) return null;
+    if (aMano && fecha >= manual.desde) return { ...aMano(fecha), manual: true };
+    return auto && fecha >= per[0].desde ? { ...auto(fecha), manual: false } : null;
+  };
 }
+export const tramoEn = (fecha, cfg, trabajados = []) => calculadorTramos(cfg, trabajados)(fecha);
 
 /** Escalón que se cobra según el tramo y el nivel del puesto que se cubre. null si hace falta el nivel y no se sabe. */
 export function escalonDe(nivel, tramo) {
   const n = Number.isInteger(nivel) ? nivel : null;
   if (tramo >= 5) return n;
-  if (tramo === 4) return n === null ? null : Math.min(n, Math.max(12, n - 1));
-  const escala = [0, 6, 9, 12][tramo];
-  if (!escala) return null;
-  return n === null ? escala : Math.min(n, escala);
+  if (tramo === 4) return n === null ? null : Math.max(12, n - 1);
+  return [null, 6, 9, 12][tramo] ?? null;
 }
 
 /** Fecha a efectos de quinquenios: el primer contrato, retrasado lo que duren los parones de 6 meses o más */
-export function fechaAntiguedad(cfg) {
-  const per = periodos(cfg.contratos);
+export function fechaAntiguedad(cfg, hasta = '9999-12-31') {
+  // un contrato posterior no cambia la antigüedad de los meses anteriores
+  const per = periodos(cfg.contratos).filter((p) => p.desde <= hasta);
   if (!per.length) return '';
   let fuera = 0;
   for (let i = 1; i < per.length; i++) {
