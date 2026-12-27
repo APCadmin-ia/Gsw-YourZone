@@ -204,5 +204,20 @@ t('nómina y paga: el mes entero', /brutos/.test(nom('cuánto cobro de nómina y
 t('mes próximo y mes siguiente', AG.mesPreguntado(' cuanto cobro el mes proximo ', new Date(2027, 1, 10), [2027]) === '2027-03' && AG.mesPreguntado(' el mes siguiente ', new Date(2027, 1, 10), [2027]) === '2027-03');
 t('un año sin mes no da otro periodo', /dime de qué mes/.test(nom('cuánto cobro en 2026')), nom('cuánto cobro en 2026'));
 
+t('«de extra» es la paga', AG.nomina('cuánto cobro de extra en marzo', ctx()).texto === AG.nomina('cuánto cobro de paga extra en marzo', ctx()).texto, nom('cuánto cobro de extra en marzo'));
+t('hora extra en bruto el domingo', /Tu hora extra/.test(nom('cuánto cobro por una hora extra en bruto el domingo')), nom('cuánto cobro por una hora extra en bruto el domingo'));
+t('«cobré en diciembre» es el pasado', AG.mesPreguntado(' cuanto cobre en diciembre ', new Date(2027, 0, 10), [2027]) === '2026-12' && AG.mesPreguntado(' cuanto cobro en diciembre ', new Date(2027, 0, 10), [2027]) === '2027-12');
+{
+  const V = await import('../js/vista-nomina.js');
+  localStorage.setItem('gsw2.bajas', JSON.stringify([{ id: 'b1', desde: '2027-02-27', hasta: '2027-03-05', tipo: 'comun' }]));
+  localStorage.setItem('gsw2.horasExtra', JSON.stringify({ '2027-02-27': { horas: 5 } }));
+  const p = { tipo: 'oficina', zona: 'Hornos' };
+  const feb = V.calcularConContexto(p, '2027-02', u, datos), mar = V.calcularConContexto(p, '2027-03', u, datos);
+  t('la base de la baja no cambia al cruzar de mes', feb.baseRegDia > 0 && feb.baseRegDia === mar.baseRegDia, JSON.stringify([feb.baseRegDia, mar.baseRegDia]));
+  const O = await import('../js/oficina.js');
+  t('sin horas extra en días de baja', !feb.lineas.some((x) => x.id === 'extras' || x.id === 'festivo'), JSON.stringify([O.horasExtra(), V.usoDelMes(p, '2027-02')]));
+  t('la prueba de horas tiene datos', Object.keys(O.horasExtra()).length === 1);
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

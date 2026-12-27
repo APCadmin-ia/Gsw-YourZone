@@ -178,6 +178,8 @@ function secEconomico(c) {
       <button class="boton" data-a="guardar-tabla">Guardar tabla</button>`;
   };
   d.addEventListener('input', (e) => {
+    // si cambia el mes o el %, el borrador preparado ya no vale
+    if (e.target.id === 'ad-desde' || e.target.id === 'ad-pct') { borrador = null; $('#ad-previa', d).innerHTML = ''; return; }
     const x = e.target.closest('input[data-k]');
     if (x && borrador) borrador.escalones[+x.dataset.i][x.dataset.k] = Number(x.value.trim().replace(',', '.'));
   });

@@ -46,6 +46,9 @@ if (p.contactos) { const c = leer('data/contactos.json'); c.contactos = limpiarC
 if (documentos.length) {
   const l = leer('data/documentos.json');
   for (const d of documentos) {
+    // el mismo documento publicado dos veces no se duplica
+    const igual = l.documentos.find((x) => existsSync(new URL(x.archivo, raiz)) && readFileSync(new URL(x.archivo, raiz)).equals(d.datos));
+    if (igual) { igual.titulo = d.titulo; console.log('ya estaba', igual.archivo); continue; }
     writeFileSync(new URL(d.archivo, raiz), d.datos); console.log('escrito', d.archivo);
     l.documentos = [...l.documentos.filter((x) => x.archivo !== d.archivo), { titulo: d.titulo, archivo: d.archivo }];
   }

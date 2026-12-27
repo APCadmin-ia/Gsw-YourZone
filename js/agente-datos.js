@@ -47,6 +47,8 @@ export function mesPreguntado(s, ref, anios) {
   if (has(s, / este mes /)) return relativo(0); // «este mes» es el mes real, aunque no tenga calendario
   const anio = (s.match(/ (20\d\d) /) || [])[1];
   const m = MESES.findIndex((x) => s.includes(` ${x} `));
+  // En pasado («cuánto cobré en diciembre») es el último diciembre, no el que viene
+  if (m >= 0 && !anio && has(s, / (cobre|gane|ingrese|cobrado|pagaron|pasado) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() ? 1 : 0), m);
   if (m >= 0) return X.ymDe(anio ? +anio : (anios.includes(ref.getFullYear()) ? ref.getFullYear() : anios[0]), m);
   if (has(s, / (mes que viene|proximo mes|mes proximo|siguiente mes|mes siguiente) /)) return relativo(1);
   return porDefecto;
@@ -96,7 +98,8 @@ export function nomina(q, ctx) {
   // Precio de una hora o de un plus (no de un mes entero)
   // «se paga la hora» es el verbo: solo «la paga», «mi paga»… hablan de la paga
   const pagaMes = has(s, / (pagas|nomina|sueldo|neto|bruto|salario) | (la|mi|mis|de|una) paga /);
-  const extraH = has(s, / horas? extras? | extras /) && !pagaMes;
+  // «hora extra en bruto» sigue siendo la hora extra
+  const extraH = (has(s, / horas? extras? /) && !has(s, / (nomina|sueldo|salario) /)) || (has(s, / extras /) && !pagaMes);
   const tox = has(s, / (tpp|toxico\w*|penos\w*|peligros\w*) /);
   const concepto = PRECIOS.find((x) => x.re.test(s));
   if ((concepto || extraH || tox) && has(s, / (cuanto|precio|valor|vale|pagan|paga|cobro|cobra) /) && !has(s, / (baja|vacaciones|permiso|convenio|llevo|libro|trabajo en|tengo en) /)) {
@@ -155,7 +158,7 @@ export function nomina(q, ctx) {
   if (r.faltan === 'calendario') return { texto: 'No se ha podido cargar el calendario de ese año. Conéctate y vuelve a abrir la app.' };
   if (r.faltan) return { texto: r.faltan === 'tabla' ? `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` : `Para ${X.nombreMes(ym)} no tengo tus datos. Revisa Ajustes > Mis datos de nómina.` };
   // Solo la paga; «nómina y paga extra» o «con la paga» piden el mes entero
-  if (has(s, / paga /) && !has(s, / (nomina|sueldo|salario) | (y|con|mas) (la |mi )?paga /)) {
+  if (has(s, / (paga|de extra|la extra) /) && !has(s, / (nomina|sueldo|salario) | (y|con|mas) (la |mi )?paga /)) {
     if (tipo === 'eventual') return { texto: 'Para eventuales la app no calcula el reparto de las pagas extra: míralo en tu nómina.' };
     const paga = r.lineas.find((x) => x.id === 'paga');
     if (!paga) return { texto: `En ${X.nombreMes(ym)} no hay paga extra: son en marzo, julio, octubre y diciembre.` };

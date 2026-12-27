@@ -234,6 +234,7 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   const todoElMes = nat >= new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate(); // febrero entero de baja también cuenta
   const prorrata = uso.tipo === 'eventual' || todoElMes ? 0 : redondear((b.salario + b.antiguedad) * (R.pagas_prorrata ?? 5) / 12 * Math.max(0, diasMesIT - nat) / diasMesIT);
   let brDia = opciones.baseRegDia ?? null, brEstimada = false;
+  if (brDia === null && opciones.baseEstimada) { brDia = opciones.baseEstimada; brEstimada = true; }
   const diasPago = (it?.d13 || 0) + (it?.d415 || 0);
   if (diasPago > 0 && uso.tipo !== 'eventual') {
     if (brDia === null) {
@@ -245,11 +246,13 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
     if (it.d415 > 0) add('it', 'Prestación por baja', it.d415 * unit, `${it.d415} ${it.d415 === 1 ? 'día' : 'días'} (del 4.º al ${R.it_dias_empresa ?? 15}.º) × ${euros(unit)} (el ${R.it_porcentaje ?? 60} % de ${euros(brDia)} diarios${brEstimada ? ', calculado con este mes' : ', según la cotización del mes anterior'}).`, true);
     if (it.d13 > 0) add('itc', 'Complemento de la empresa por baja', it.d13 * unit, `${it.d13} ${it.d13 === 1 ? 'día' : 'días'} (del 1.º al 3.º) × ${euros(unit)} (el ${R.it_porcentaje ?? 60} % de ${euros(brDia)} diarios; art. 86).`, true);
   }
+  res.baseRegDia = brDia;
   res.baseCot = uso.tipo === 'eventual' ? null : Math.max(0, redondear(ordinaria + prorrata + diasPago * (brDia || 0)));
   if (nat > 0 && uso.tipo !== 'eventual') res.descuentoPagaFuturo = redondear((b.salario + b.antiguedad) * nat / (R.descuento_paga_dias ?? 120));
   res.bruto = redondear(res.lineas.reduce((s, x) => s + (x.importe || 0), 0));
   if (uso.tipo === 'eventual') res.baseCot = res.bruto;
 
+  if (uso.horasEnBaja > 0) res.avisos.push(`Hay ${f(uso.horasEnBaja)} h extra apuntadas en días de baja: no las sumo.`);
   if (it && it.d16 > 0) res.avisos.push(`A partir del día 16 de baja paga la Seguridad Social directamente, así que no sale en tu nómina (${it.d16} ${it.d16 === 1 ? 'día' : 'días'} este mes).`);
   if (it && it.otros > 0) res.avisos.push('Alguna baja está apuntada como «Otra»: el cálculo la trata como enfermedad común.');
   if (nat > 0) res.avisos.push('No incluyo el complemento hasta el 100 % de la baja común (art. 86): depende del absentismo de la fábrica y descuenta las primeras 40 horas. En hospitalización sí se complementa.');

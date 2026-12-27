@@ -169,7 +169,7 @@ export function comprobar(a, datos) {
   }
   if (a.ssImporte !== undefined && a.baseCot > 0 && t.ss_trabajador) {
     // cada concepto con su propia base (desempleo y formación pueden tener otra)
-    const calc = r2(['contingencias', 'desempleo', 'formacion'].reduce((s, k, i) => s + r2((a.ssBases?.[i] || a.baseCot) * (t.ss_trabajador[k] || 0) / 100), 0));
+    const calc = r2(['contingencias', 'desempleo', 'formacion'].reduce((s, k, i) => s + r2((a.ssBases?.[i] ?? a.baseCot) * (t.ss_trabajador[k] || 0) / 100), 0));
     fila('ssimporte', 'Seguridad Social (importe)', a.ssImporte, calc, `Sobre tu base de cotización de ${X.euros(a.baseCot)}.`);
   }
   if (a.hayBaja) res.avisos.push('Esta nómina tiene bajas o ausencias: de momento solo compruebo los precios por unidad, no las retenciones.');

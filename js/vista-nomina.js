@@ -39,9 +39,12 @@ export function usoDelMes(p, ym) {
   }
   if (p.tipo === 'oficina') {
     const r = O.resumenMesOficina(a, m, O.vacaciones(), O.horasExtra(), bajas);
+    // Las horas apuntadas en un día de baja no se pagan: ese día no se ha trabajado
+    const todas = O.horasPeriodo(a, m).dias, dias = todas.filter((x) => !B.enBaja(x.fecha));
+    const horas = dias.reduce((s, x) => s + x.horas, 0), horasEnBaja = todas.reduce((s, x) => s + x.horas, 0) - horas;
     // Horas extra en sábado, domingo o festivo: llevan además el plus SDF (art. 18); más de 4 h = jornada entera y 1 h o menos no lo genera
-    const horasSdfExtra = O.horasPeriodo(a, m).dias.filter((x) => D.diaPlus(x.fecha)).reduce((s, x) => s + (x.horas > 4 ? 8 : x.horas > 1 ? x.horas : 0), 0);
-    return { tipo: 'oficina', trabajados: r.trabajo, diasTpp: r.trabajo + r.vacaciones, noches: 0, festivos: 0, salidas: 0, bajas: r.baja, it: B.diasITMes(a, m, bajas), accidente, horasExtra: r.horas, horasSdfExtra, futuro };
+    const horasSdfExtra = dias.filter((x) => D.diaPlus(x.fecha)).reduce((s, x) => s + (x.horas > 4 ? 8 : x.horas > 1 ? x.horas : 0), 0);
+    return { tipo: 'oficina', trabajados: r.trabajo, diasTpp: r.trabajo + r.vacaciones, noches: 0, festivos: 0, salidas: 0, bajas: r.baja, it: B.diasITMes(a, m, bajas), accidente, horasExtra: horas, horasEnBaja, horasSdfExtra, futuro };
   }
   const c = E.contador(a, m);
   return { tipo: 'eventual', trabajados: c.trabajados, noches: c.nochesTrabajadas, festivos: c.festivosTrabajados, salidas: 0, bajas: 0, horasExtra: 0, pendientes: c.pendientes, futuro };
@@ -62,10 +65,20 @@ export function calcularConContexto(p, ym, u, datos) {
   const uso = usoDelMes(p, ym), opciones = {};
   const lista = mesesLista(), k = lista.indexOf(ym);
   if (uso.it && uso.it.d13 + uso.it.d415 > 0 && k > 0) {
-    // solo vale si es de verdad el mes anterior (puede faltar el calendario de un año)
-    const antes = new Date(+ym.slice(0, 4), +ym.slice(5) - 2, 1);
-    const prev = lista[k - 1] === X.ymDe(antes.getFullYear(), antes.getMonth()) ? calcularConContexto(p, lista[k - 1], u, datos) : {}; // con su propio contexto (si también hubo baja)
-    if (prev.baseCot) opciones.baseRegDia = Math.round((prev.baseCot / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100;
+  }
+  if (uso.it && uso.it.d13 + uso.it.d415 > 0) {
+    // La base de una baja es la del mes anterior a su inicio, y no cambia aunque la baja siga en otro mes
+    const a = +ym.slice(0, 4), m = +ym.slice(5) - 1;
+    const baja = bajasQueDescuentan().filter((x) => { const i = B.diasITMes(a, m, [x]); return i.d13 + i.d415 > 0; }).sort((x, y) => x.desde.localeCompare(y.desde))[0];
+    if (baja) {
+      const ini = D.deIso(baja.desde), inicio = X.ymDe(ini.getFullYear(), ini.getMonth());
+      const antes = new Date(ini.getFullYear(), ini.getMonth() - 1, 1), anterior = X.ymDe(antes.getFullYear(), antes.getMonth());
+      // solo vale si es de verdad ese mes (puede faltar el calendario de un año)
+      const prev = lista.includes(anterior) ? calcularConContexto(p, anterior, u, datos) : {};
+      if (prev.baseCot) opciones.baseRegDia = Math.round((prev.baseCot / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100;
+      // sin él, se usa la misma estimación que en el mes en que empezó la baja
+      else if (inicio < ym && lista.includes(inicio)) opciones.baseEstimada = calcularConContexto(p, inicio, u, datos).baseRegDia;
+    }
   }
   const pe = p.tipo === 'eventual' ? undefined : X.pagaExtra(ym, u, datos, 1);
   if (pe) {

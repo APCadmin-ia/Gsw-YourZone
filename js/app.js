@@ -500,7 +500,8 @@ function burbujaBot(r, animar = true) {
   chat.append(b);
   if (r.paraMejorar) {
     const e = h('<div class="sugerencias"><button class="sugerencia">Enviar mi pregunta para mejorar el agente</button></div>');
-    e.onclick = () => { enviar('pregunta_no_entendida', perfil(), { texto: r.paraMejorar }); e.replaceChildren(document.createTextNode('Enviada. ¡Gracias!')); };
+    // solo el botón envía (no el hueco de al lado), y una sola vez
+    $('button', e).onclick = (ev) => { ev.currentTarget.disabled = true; enviar('pregunta_no_entendida', perfil(), { texto: r.paraMejorar }); e.replaceChildren(document.createTextNode('Enviada. ¡Gracias!')); };
     chat.append(e);
   }
   if (r.sugerencias) {
