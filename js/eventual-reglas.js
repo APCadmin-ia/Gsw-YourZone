@@ -91,7 +91,10 @@ export function calculadorTramos(cfg, trabajados = []) {
         if (contratado && !ancla) {
           ancla = d; usado = 0;
         }
-        if (!contratado && ancla) { previos += llevado(ancla, d, 30) - usado; ancla = null; }
+        if (!contratado && ancla) {
+          previos += llevado(ancla, d, 30) - usado; ancla = null;
+          if (previos >= tramoDias && tramo < 5) { tramo++; previos -= tramoDias; efectivos = 0; } // se completa al acabar el contrato
+        }
         if (dias.has(k)) efectivos++;
         // la misma cuenta decide el ascenso y lo que se lleva
         const falta = tramoDias - previos;

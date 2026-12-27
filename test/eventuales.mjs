@@ -32,6 +32,10 @@ t('un contrato suelto de 30 días cuenta como un mes entero', () => {
   const c = R.limpiarConfig({ contratos: [{ desde: '2025-01-01', hasta: '2025-01-30' }, { desde: '2025-03-01' }] });
   assert.deepEqual([R.tramoEn('2025-07-31', c).tramo, R.tramoEn('2025-08-01', c).tramo], [1, 2]);
 });
+t('seis contratos de 30 días completan el tramo al acabar el último', () => {
+  const c = R.limpiarConfig({ contratos: ['01', '03', '05', '07', '08', '10'].map((m) => ({ desde: `2025-${m}-01`, hasta: `2025-${m}-30` })).concat({ desde: '2025-12-01' }) });
+  assert.equal(R.tramoEn('2025-12-01', c).tramo, 2);
+});
 t('un contrato posterior no cambia la antigüedad de antes', () => {
   const c = R.limpiarConfig({ contratos: [{ desde: '2020-01-01', hasta: '2020-12-31' }, { desde: '2027-01-01' }] });
   assert.equal(R.fechaAntiguedad(c, '2020-12-31'), '2020-01-01');
