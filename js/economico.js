@@ -244,6 +244,7 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   if (diasPago > 0 && uso.tipo !== 'eventual') {
     // Sin la base del mes anterior se estima con un mes completo normal (no con el sueldo ya recortado por la propia baja)
     const estimar = () => {
+      if (opciones.brMesCompleto) return opciones.brMesCompleto;
       const sinBaja = res.lineas.filter((x) => ORD.includes(x.id) && x.id !== 'ausencias').reduce((a, x) => a + (x.importe || 0), 0);
       return redondear((redondear(sinBaja) + redondear((b.salario + b.antiguedad) * (R.pagas_prorrata ?? 5) / 12)) / diasMesIT);
     };

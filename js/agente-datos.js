@@ -86,7 +86,7 @@ const POR_PAGA = / (proxima|siguiente|ultima|anterior|pasada) (paga|extra)| (pag
 const nombraMes = (s) => POR_PAGA.test(s) || MESES.some((m) => s.includes(` ${m} `)) || RELATIVO.test(s) || / 20\d\d /.test(s);
 
 /** «con la paga», «nómina y extra», «extra más sueldo»: se pide el mes entero, en cualquier orden */
-const CON_PAGA = / (y|con|mas) (la |mi )?((proxima|siguiente|ultima) )?(paga|extra) | (paga|extra)( extra)? (y|con|mas) (la |mi |el )?(nomina|sueldo|salario) /;
+const CON_PAGA = / (y|con|mas) (la |mi )?((proxima|siguiente|ultima) )?(paga|extra) | (paga|extra)( extra)?( (en|de) \w+)? (y|con|mas) (la |mi |el )?(nomina|sueldo|salario) /;
 
 const PRECIOS = [
   { re: / (nocturn\w*|noche|noches) /, campo: 'nocturno_hora', nombre: 'La hora de nocturnidad', art: 17 },
@@ -97,7 +97,7 @@ const PRECIOS = [
 // (un permiso, las vacaciones, un supuesto…) y es mejor no contestar con el sueldo del mes.
 const DE_UN_MES = new Set((`cuanto cuanta que voy vas a cobrar cobro cobrare cobre cobraria gano ganare ganar ingreso ingresare me toca corresponde
   mi mis la el de del en para este ese mes que viene pasado anterior proximo siguiente ultimo nomina sueldo neto bruto salario paga extra con proxima ultima pasada
-  es cual al sera seria va y aproximadamente mas o menos tengo limpio sale saldra queda quedara dinero total ${MESES.join(' ')}`).split(/\s+/));
+  es cual al sera seria va y aproximadamente sin quitando excepto salvo mas o menos tengo limpio sale saldra queda quedara dinero total ${MESES.join(' ')}`).split(/\s+/));
 const soloCon = (lista, s) => s.trim().split(' ').every((w) => lista.has(w) || /^20\d\d$/.test(w));
 const esDeUnMes = (s) => soloCon(DE_UN_MES, s);
 // Igual para los precios: ante una palabra que no se espera (un supuesto, un permiso…) es mejor no dar una cifra

@@ -345,5 +345,20 @@ t('buscar teléfono con guiones', C.buscar('91-50', [{ nombre: 'Taller', numero:
   }
 }
 
+t('paga en marzo y la nómina: el mes entero', /Salario/.test(nom('cuánto cobro de paga extra en marzo y la nómina')), nom('cuánto cobro de paga extra en marzo y la nómina'));
+t('«sin la extra»: explica cómo verlo', /Mi nómina/.test(nom('cuánto cobro en marzo sin la extra')) && !/€/.test(nom('cuánto cobro en marzo sin la extra')), nom('cuánto cobro en marzo sin la extra'));
+{
+  const V = await import('../js/vista-nomina.js');
+  const p = { tipo: 'relevos', relevo: 'A', zona: 'Hornos' };
+  localStorage.removeItem('gsw2.bajas'); localStorage.removeItem('gsw2.cambios');
+  const dic0 = V.usoDelMes(p, '2027-12');
+  localStorage.setItem('gsw2.bajas', JSON.stringify([{ id: 'b06', desde: '2027-04-06', hasta: '2027-04-06', tipo: 'comun' }]));
+  const dic1 = V.usoDelMes(p, '2027-12');
+  t('una baja en abril no descuenta nada en diciembre', dic1.bajas === dic0.bajas && dic1.vacaciones === dic0.vacaciones, JSON.stringify([dic0, dic1]));
+  const br = (dia) => { localStorage.setItem('gsw2.bajas', JSON.stringify([{ id: 'b01', desde: dia, hasta: dia, tipo: 'comun' }])); return V.calcularConContexto(p, '2027-01', u, datos).baseRegDia; };
+  t('la base estimada no baja porque la baja caiga en día trabajado', br('2027-01-01') === br('2027-01-03'), JSON.stringify([br('2027-01-01'), br('2027-01-03')]));
+  localStorage.removeItem('gsw2.bajas');
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

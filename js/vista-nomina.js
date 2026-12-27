@@ -26,8 +26,8 @@ const mesPorDefecto = () => {
 /** Bajas que recortan la nómina: en accidente de trabajo se cobra como trabajando (art. 86) */
 const bajasQueDescuentan = () => B.bajas().filter((x) => x.tipo !== 'accidente');
 
-export function usoDelMes(p, ym) {
-  const bajas = bajasQueDescuentan(), a = +ym.slice(0, 4), m = +ym.slice(5) - 1;
+export function usoDelMes(p, ym, { sinBajas = false } = {}) {
+  const bajas = sinBajas ? [] : bajasQueDescuentan(), a = +ym.slice(0, 4), m = +ym.slice(5) - 1;
   const hoy = D.hoy();
   const futuro = new Date(a, m, 1) > hoy;
   const accidente = B.diasITMes(a, m, B.bajas().filter((x) => x.tipo === 'accidente')).naturales;
@@ -39,17 +39,19 @@ export function usoDelMes(p, ym) {
     // Si una baja cae sobre días de vacaciones, esas jornadas se descuentan como cualquier otra de baja.
     // Se reparte con redondeo acumulado: así los doce meses suman justo las 25 jornadas
     const deBaja = bajas.length ? (d) => !!B.enBaja(d, bajas) : () => false;
-    let totalV = 0, antes = 0, hasta = 0, vacAntes = 0, vacHasta = 0;
+    // La cuota de cada mes no depende de las bajas; de ella se descuentan solo los días de baja de ese mismo mes
+    let totalV = 0, antes = 0, hasta = 0, enBajaMes = 0;
     for (let d = new Date(a, 0, 1); d.getFullYear() === a; d = D.sumarDias(d, 1)) {
       if (P.turnoReal(p.relevo, d) !== 'V') continue;
       totalV++;
-      const trabajada = deBaja(d) ? 0 : 1;
-      if (d.getMonth() < m) { antes++; vacAntes += trabajada; }
-      if (d.getMonth() <= m) { hasta++; vacHasta += trabajada; }
+      if (d.getMonth() < m) antes++;
+      if (d.getMonth() <= m) hasta++;
+      if (d.getMonth() === m && deBaja(d)) enBajaMes++;
     }
     const pagadas = totalV > 25 ? 25 / totalV : 1, medios = (x) => Math.round(x * pagadas * 2) / 2;
-    r.vacaciones = medios(vacHasta) - medios(vacAntes);
-    r.baja += Math.max(0, medios(hasta) - medios(antes) - r.vacaciones);
+    const cuota = medios(hasta) - medios(antes), perdidas = Math.min(cuota, medios(enBajaMes));
+    r.vacaciones = cuota - perdidas;
+    r.baja += perdidas;
     return { tipo: 'relevos', trabajados: r.trabajados, noches: r.noches, festivos: r.festivos, salidas: r.salidas, bajas: r.baja, vacaciones: r.vacaciones, diasTpp: r.trabajados + r.vacaciones, it: B.diasITMes(a, m, bajas), accidente, horasExtra: 0, futuro };
   }
   if (p.tipo === 'oficina') {
@@ -105,6 +107,12 @@ export function calcularConContexto(p, ym, u, datos) {
       bases.push({ br, estimada, d13: i.d13, d415: i.d415 });
     }
     if (bases.length) opciones.bases = bases;
+    if (bases.some((x) => !x.br)) {
+      // sin base anterior se estima con este mismo mes entero, como si no hubiera habido baja
+      const r0 = X.calcularMes(ym, usoDelMes(p, ym, { sinBajas: true }), u, datos);
+      const ausencias = r0.lineas.find((x) => x.id === 'ausencias')?.importe || 0;
+      if (r0.baseCot) opciones.brMesCompleto = Math.round(((r0.baseCot - ausencias) / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100;
+    }
   }
   const pe = p.tipo === 'eventual' ? undefined : X.pagaExtra(ym, u, datos, 1);
   if (pe) {
