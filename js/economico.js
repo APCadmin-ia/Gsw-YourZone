@@ -145,23 +145,13 @@ export function pagaExtra(ym, u, datos, fraccion = 1) {
   if (!r) return undefined; // este mes no hay paga
   const anio = +ym.slice(0, 4);
   const ini = ymDe(anio + r.desde[0], r.desde[1] - 1), n = (r.hasta[1] - r.desde[1]) + 12 * (r.hasta[0] - r.desde[0]) + 1;
-  const fin = sumaMeses(ini, n - 1);
-  // Quien ha entrado a mitad del periodo solo ha devengado desde su alta (art. 21); la fecha es la de antigüedad
-  const alta = vigente(u.params, ym)?.antiguedad || '';
-  const d0 = Date.UTC(+ini.slice(0, 4), +ini.slice(5) - 1, 1), d1 = Date.UTC(+fin.slice(0, 4), +fin.slice(5), 0);
-  const dAlta = alta ? Date.parse(alta) : NaN;
-  const desdeAlta = dAlta > d0;
-  const contratado = desdeAlta ? Math.max(0, (d1 - dAlta) / 864e5 + 1) / ((d1 - d0) / 864e5 + 1) : 1;
-  let s = 0, a = 0, meses = 0;
+  let s = 0, a = 0;
   for (let i = 0; i < n; i++) {
-    const mes = sumaMeses(ini, i);
-    if (desdeAlta && mes < alta.slice(0, 7)) continue;
-    const b = baseDelMes(mes, u, datos);
+    const b = baseDelMes(sumaMeses(ini, i), u, datos);
     if (!b) return null;
-    s += b.salario; a += b.antiguedad; meses++;
+    s += b.salario; a += b.antiguedad;
   }
-  const fr = fraccion * contratado;
-  return { salario: meses ? redondear((s / meses) * fr) : 0, antiguedad: meses ? redondear((a / meses) * fr) : 0, desde: ini, hasta: fin, fraccion: fr };
+  return { salario: redondear((s / n) * fraccion), antiguedad: redondear((a / n) * fraccion), desde: ini, hasta: sumaMeses(ini, n - 1), fraccion };
 }
 
 /**
@@ -192,11 +182,6 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
     if (b.antiguedad > 0 && h > 0 && b.cat.valor_hora) add('antiguedad', 'Antigüedad', b.nq * b.cat.valor_hora * h, `${catTxt}: ${f(h)} h × ${euros(b.cat.valor_hora)} por hora y quinquenio.`, true);
   } else if (b.antiguedad > 0) add('antiguedad', 'Antigüedad', b.antiguedad, `${catTxt}: ${euros(b.cat.fijo_mes)} por quinquenio.`);
 
-  if (opciones.fraccionMes < 1 && uso.tipo !== 'eventual') {
-    // mes de entrada en la empresa: sueldo y antigüedad solo por los días en plantilla
-    for (const x of res.lineas) if (x.id === 'salario' || x.id === 'antiguedad') { x.importe = redondear(x.importe * opciones.fraccionMes); x.estimado = true; }
-    res.avisos.push('Es tu mes de entrada en la empresa (según tu fecha de antigüedad): el sueldo y los pluses son una estimación en proporción a los días.');
-  }
   const salidasPeriodo = opciones.paga?.salidas || 0, diasITPeriodo = opciones.paga?.diasIT || 0;
   const diasDescuento = R.descuento_paga_dias ?? 120;
   if (uso.tipo !== 'eventual') {
@@ -283,6 +268,9 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   res.bruto = redondear(res.lineas.reduce((s, x) => s + (x.importe || 0), 0));
   if (uso.tipo === 'eventual') res.baseCot = res.bruto;
 
+  // La app no sabe calcular una entrada a mitad de mes o de paga: se dice claramente en vez de aproximar
+  const alta = (b.p.antiguedad || '').slice(0, 7), peri = uso.tipo === 'eventual' ? undefined : pagaExtra(ym, u, datos, 1);
+  if (uso.tipo !== 'eventual' && alta && (alta >= ym || (peri && alta >= peri.desde))) res.avisos.unshift(`Ojo: según tu fecha de antigüedad entraste ${alta > ym ? 'después de este mes' : alta === ym ? 'este mes' : 'durante el periodo de esta paga'}. La app no reparte por fecha de entrada: ${peri && alta >= peri.desde ? 'el mes y la paga salen completos' : 'el mes sale completo'}, así que cobrarás menos.`);
   if (uso.horasEnBaja > 0) res.avisos.push(`Hay ${f(uso.horasEnBaja)} h extra apuntadas en días de baja: no las sumo.`);
   if (it && it.d16 > 0) res.avisos.push(`A partir del día 16 de baja paga la Seguridad Social directamente, así que no sale en tu nómina (${it.d16} ${it.d16 === 1 ? 'día' : 'días'} este mes).`);
   if (it && it.otros > 0) res.avisos.push('Alguna baja está apuntada como «Otra»: el cálculo la trata como enfermedad común.');

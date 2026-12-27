@@ -189,7 +189,6 @@ export function nomina(q, ctx) {
   if (!anios.includes(+ym.slice(0, 4))) return { texto: `Solo puedo calcular los meses con calendario cargado (${anios.join(', ')}).` };
   const r = calcular(ym);
   if (r.faltan === 'calendario') return { texto: 'No se ha podido cargar el calendario de ese año. Conéctate y vuelve a abrir la app.' };
-  if (r.faltan === 'alta') return { texto: `Según tu fecha de antigüedad, en ${X.nombreMes(ym)} aún no estabas en la empresa.` };
   if (r.faltan) return { texto: r.faltan === 'tabla' ? `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` : `Para ${X.nombreMes(ym)} no tengo tus datos. Revisa Ajustes > Mis datos de nómina.` };
   // Solo la paga; «nómina y paga extra» o «con la paga» piden el mes entero
   if (has(s, / (paga|extra) /) && !has(s, / (nomina|sueldo|salario) | (y|con|mas) (la |mi )?(paga|extra) /)) {

@@ -153,7 +153,8 @@ export function comprobar(a, datos) {
   if (cat && a.antiguedad) {
     const nq = X.quinquenios(a.antiguedad, a.ym, datos.reglas.años_por_quinquenio);
     res.nq = nq;
-    fila('antiguedad', 'Antigüedad', a.antig ? a.antig.importe : 0, r2(nq * cat.fijo_mes * parte(a.antig)), `${nq} ${nq === 1 ? 'quinquenio' : 'quinquenios'} de «${cat.categoria}».`);
+    // una paga extra no lleva sueldo ni antigüedad del mes: no hay nada que comprobar aquí
+    if (a.sueldo || a.antig) fila('antiguedad', 'Antigüedad', a.antig ? a.antig.importe : 0, r2(nq * cat.fijo_mes * parte(a.antig)), `${nq} ${nq === 1 ? 'quinquenio' : 'quinquenios'} de «${cat.categoria}».`);
   } else if (a.antig) res.avisos.push('No he podido comprobar la antigüedad: falta la categoría o la fecha.');
   if (a.noct) fila('nocturno', 'Nocturnidad', a.noct.importe, r2(a.noct.unidades * E.nocturno_hora), `${a.noct.unidades} h × ${X.euros(E.nocturno_hora)}.`);
   if (a.sdf) fila('festivo', 'Plus sábado, domingo y festivo', a.sdf.importe, r2(a.sdf.unidades * E.plus_sdf_hora), `${a.sdf.unidades} h × ${X.euros(E.plus_sdf_hora)}.`);
