@@ -55,7 +55,7 @@ export function pintarContactos() {
   const clic = async (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const id = b.closest('.contacto').dataset.idC;
-    const c = [...C.propios(), ...C.oficiales()].find((x) => x.id === id);
+    const c = (oficial.contains(b) ? C.oficiales() : C.propios()).find((x) => x.id === id);
     if (!c) return;
     if (b.dataset.a === 'editar') { vibrar(); hojaContacto(c); }
     if (b.dataset.a === 'copiar') {

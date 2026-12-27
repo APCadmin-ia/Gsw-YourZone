@@ -60,8 +60,8 @@ export function usoDelMes(p, ym, { sinBajas = false } = {}) {
     // Las horas apuntadas en un día de baja no se pagan: ese día no se ha trabajado
     const todas = O.horasPeriodo(a, m).dias, dias = todas.filter((x) => !B.enBaja(x.fecha));
     const horas = dias.reduce((s, x) => s + x.horas, 0), horasEnBaja = todas.reduce((s, x) => s + x.horas, 0) - horas;
-    // Horas extra en sábado, domingo o festivo: llevan además el plus SDF (art. 18); más de 4 h = jornada entera y 1 h o menos no lo genera
-    const horasSdfExtra = dias.filter((x) => D.diaPlus(x.fecha)).reduce((s, x) => s + (x.horas > 4 ? 8 : x.horas > 1 ? x.horas : 0), 0);
+    // Horas extra en sábado, domingo o festivo: llevan además el plus SDF (art. 18); se paga por las horas trabajadas y 1 h o menos no lo genera
+    const horasSdfExtra = dias.filter((x) => D.diaPlus(x.fecha)).reduce((s, x) => s + (x.horas > 1 ? x.horas : 0), 0);
     return { tipo: 'oficina', trabajados: r.trabajo, diasTpp: r.trabajo + r.vacaciones, noches: 0, festivos: 0, salidas: 0, bajas: r.baja, it: B.diasITMes(a, m, bajas), accidente, horasExtra: horas, horasEnBaja, horasSdfExtra, futuro };
   }
   const c = E.contador(a, m);
@@ -323,7 +323,9 @@ function hojaNomina(a, c, { guardada = false } = {}) {
     let nuevo = X.limpiarUsuario(X.usuario());
     if (p.escalon) {
       const previo = X.vigente(nuevo.params, a.ym);
-      const entrada = { desde: a.ym, escalon: p.escalon, categoria: p.categoria || previo?.categoria || '', puestoId: previo?.puestoId || '', antiguedad: p.antiguedad || previo?.antiguedad || '', tpp: p.tpp ?? ($('#n-sin-tpp', v)?.checked ? 0 : previo?.tpp ?? 0) };
+      const entrada = { desde: a.ym, escalon: p.escalon, categoria: p.categoria || previo?.categoria || '', puestoId: previo?.puestoId || '', antiguedad: p.antiguedad || previo?.antiguedad || '', tpp: p.tpp ?? ($('#n-sin-tpp', v)?.checked ? 0 : previo?.tpp ?? 0),
+        // una paga extra no trae el plus tóxico: esos puntos son copiados, no leídos
+        tppHeredado: p.tpp === null && !$('#n-sin-tpp', v)?.checked && !a.sueldo };
       const inicio = datos?.tablas?.[0]?.desde;
       // sin datos previos valen además desde que empiezan las tablas
       if (!nuevo.params.length && inicio && a.ym > inicio) nuevo = X.ponerDato(nuevo, 'params', { ...entrada, desde: inicio });

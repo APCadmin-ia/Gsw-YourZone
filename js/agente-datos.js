@@ -69,13 +69,13 @@ export function mesPreguntado(s, ref, anios) {
     const enPasado = has(s, / (tenia|tenian|era|aplicaban|aplicaron|retenian|retuvieron|quitaban|quitaron|pagaban|cobraba|ganaba|cobre|gane|ingrese|cobrado|pagaron|ultima|anterior|pasada|pasado) /);
     const pagada = m < ref.getMonth() || (m === ref.getMonth() && ref.getDate() >= (enPasado ? 15 : 16));
     if (has(s, / (tenia|tenian|era|aplicaban|aplicaron|retenian|retuvieron|quitaban|quitaron|pagaban|cobraba|ganaba|cobre|gane|ingrese|cobrado|pagaron|ultima|anterior|pasada|pasado) /)) return X.ymDe(ref.getFullYear() - (pagada ? 0 : 1), m);
-    if (has(s, / (proxima|proximo|siguiente|que viene|cobrare|voy a cobrar) /)) return X.ymDe(ref.getFullYear() + (pagada ? 1 : 0), m);
+    if (has(s, / (proxima|proximo|siguiente|que viene|cobrare|voy a cobrar|tendre|tendra) /)) return X.ymDe(ref.getFullYear() + (pagada ? 1 : 0), m);
   }
   if (m >= 0 && !anio && has(s, / pasado /)) return X.ymDe(ref.getFullYear() - (m >= ref.getMonth() ? 1 : 0), m);
   // En pasado («cuánto cobré en diciembre») es el último diciembre, no el que viene
   if (m >= 0 && !anio && has(s, / (tenia|tenian|era|aplicaban|aplicaron|retenian|retuvieron|quitaban|quitaron|pagaban|cobraba|ganaba|cobre|gane|ingrese|cobrado|pagaron) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() ? 1 : 0), m);
   // en futuro («cobraré en enero») es el siguiente que llegue
-  if (m >= 0 && !anio && m < ref.getMonth() && has(s, / (cobrare|ganare|ingresare|voy a cobrar|voy a ganar|vas a cobrar|cobraria) /)) return X.ymDe(ref.getFullYear() + 1, m);
+  if (m >= 0 && !anio && m < ref.getMonth() && has(s, / (cobrare|cobraremos|ganare|ingresare|voy a cobrar|voy a ganar|voy a tener|vas a cobrar|cobraria|tendre|tendras|tendra|tendremos|cumplire|llevare|sera|seran|pagaran|pagara|aplicaran|retendran) /)) return X.ymDe(ref.getFullYear() + 1, m);
   // «el próximo enero» o «enero que viene»: el siguiente que llegue
   if (m >= 0 && !anio && has(s, / (proximo|proxima|siguiente|que viene) /)) return X.ymDe(ref.getFullYear() + (m > ref.getMonth() ? 0 : 1), m);
   // «este diciembre», «este año» o el mes en el que estamos son de este año, haya o no calendario
@@ -164,7 +164,7 @@ export function nomina(q, ctx) {
     if (!esc) return { texto: sinDatos };
     const jornada = datos.reglas.horas_jornada;
     // arts. 17 y 18: una hora o menos no genera el plus; con más de 4 se cobra la jornada entera
-    const umbral = ' Solo se cobra si trabajas más de 1 hora en ese tramo; con más de 4 horas se paga la jornada entera.';
+    const umbral = ' Solo se cobra si trabajas más de 1 hora en ese tramo; con más de 4 horas se paga toda la jornada que hagas.';
     const enBruto = has(s, / (neto|neta|netos|netas) /) ? ' Es en bruto: el neto depende de tu IRPF y tu Seguridad Social.' : '';
     if (extraH) {
       const cat = tabla.quinquenios.find((x) => x.categoria === p.categoria);
@@ -173,7 +173,7 @@ export function nomina(q, ctx) {
       // con puntos TPP, la hora extra en el puesto también lleva el plus (art. 19), igual que en Mi nómina
       const tppH = tabla.tpp.find((x) => x.puntos === p.tpp)?.euros_hora || 0;
       const conTpp = tppH ? ` Si la haces en tu puesto se suma el plus tóxico, ${X.euros(tppH)}: unos ${X.euros(valor + tppH)}.` : '';
-      const finde = has(s, PRECIOS[1].re) ? ` Si en sábado, domingo o festivo haces más de 1 hora, se suma el plus de ${X.euros(esc.plus_sdf_hora)} la hora: unos ${X.euros(valor + tppH + esc.plus_sdf_hora)} en total (con más de 4 h, el plus se cobra por la jornada entera).` : '';
+      const finde = has(s, PRECIOS[1].re) ? ` Si en sábado, domingo o festivo haces más de 1 hora, se suma el plus de ${X.euros(esc.plus_sdf_hora)} la hora: unos ${X.euros(valor + tppH + esc.plus_sdf_hora)} en total (con más de 4 h, el plus se cobra por toda la jornada que hagas).` : '';
       const noche = has(s, PRECIOS[0].re) ? ' Si es de noche, la app no calcula ningún recargo de nocturnidad sobre las horas extra: confírmalo en tu nómina.' : '';
       return { texto: `Tu hora extra (escalón ${p.escalon}${nq ? `, con ${plural(nq, 'quinquenio', 'quinquenios')}` : ''}) sale a unos ${X.euros(valor)}, con el recargo del 75 % (art. 23).${conTpp}${finde}${noche} También puedes compensarla: 1 hora extra da 2 horas de descanso.${enBruto}` };
     }

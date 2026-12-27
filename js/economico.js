@@ -94,6 +94,7 @@ export function limpiarUsuario(o) {
       puestoId: typeof x.puestoId === 'string' && /^[\w-]{1,80}$/.test(x.puestoId) ? x.puestoId : '',
       antiguedad: typeof x.antiguedad === 'string' && FECHA_RE.test(x.antiguedad) ? x.antiguedad : '',
       tpp: Number.isFinite(tpp) && tpp >= 0 && tpp <= 3 ? tpp : 0,
+      ...(x.tppHeredado === true ? { tppHeredado: true } : {}), // puntos no leídos en esa nómina, sino copiados
     };
   });
   for (const k of ['irpf', 'ss']) out[k] = por(o[k], (x) => { if (k === 'ss' && x.auto === true) return { desde: x.desde, auto: true }; /* desde aquí, otra vez automática */ const p = pctValido(x.pct); return p === null ? null : { desde: x.desde, pct: p, ...(x.origen === 'nomina' ? { origen: 'nomina' } : {}) }; });
@@ -107,7 +108,13 @@ export const vigente = (lista, ym) => { let r = null; for (const x of lista || [
 export function ponerDato(u, clave, entrada) {
   const nuevo = limpiarUsuario(u);
   nuevo[clave] = [...nuevo[clave].filter((x) => x.desde !== entrada.desde), entrada];
-  return limpiarUsuario(nuevo);
+  const out = limpiarUsuario(nuevo);
+  // Unos puntos TPP leídos de verdad corrigen los meses siguientes que solo los habían copiado
+  if (clave === 'params' && entrada.tppHeredado !== true) {
+    const i = out.params.findIndex((x) => x.desde === entrada.desde);
+    for (let j = i + 1; i >= 0 && j < out.params.length && out.params[j].tppHeredado; j++) out.params[j].tpp = out.params[i].tpp;
+  }
+  return out;
 }
 
 // ================= Cálculo =================
@@ -204,7 +211,7 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   }
   if (uso.noches > 0) add('nocturno', 'Nocturnidad', uso.noches * horas * b.esc.nocturno_hora, `${f(uso.noches)} ${uso.noches === 1 ? 'noche' : 'noches'} × ${horas} h × ${euros(b.esc.nocturno_hora)} la hora (art. 17).`, true);
   if (uso.festivos > 0) add('festivo', 'Plus sábado, domingo y festivo', uso.festivos * horas * b.esc.plus_sdf_hora, `${f(uso.festivos)} ${uso.festivos === 1 ? 'día' : 'días'} × ${horas} h × ${euros(b.esc.plus_sdf_hora)} la hora (art. 18).`, true);
-  if (uso.horasSdfExtra > 0) add('festivo', 'Plus sábado, domingo y festivo', uso.horasSdfExtra * b.esc.plus_sdf_hora, `${f(uso.horasSdfExtra)} h extra hechas en sábado, domingo o festivo × ${euros(b.esc.plus_sdf_hora)} la hora (art. 18; más de 1 h, y con más de 4 h la jornada entera).`, true);
+  if (uso.horasSdfExtra > 0) add('festivo', 'Plus sábado, domingo y festivo', uso.horasSdfExtra * b.esc.plus_sdf_hora, `${f(uso.horasSdfExtra)} h extra hechas en sábado, domingo o festivo × ${euros(b.esc.plus_sdf_hora)} la hora (art. 18; solo si ese día son más de 1 h).`, true);
   const tpp = (b.t.tpp || []).find((x) => x.puntos === b.p.tpp);
   const diasTpp = uso.diasTpp ?? (uso.trabajados || 0); // con vacaciones incluidas: en ellas se mantienen los complementos del puesto (art. 26)
   // las horas extra hechas en el mismo puesto también generan el plus (art. 19)

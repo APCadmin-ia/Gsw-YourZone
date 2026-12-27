@@ -397,5 +397,13 @@ for (const q of ['qué irpf tenía en la nómina anterior', 'cuánto cobro en mi
   t('copia antigua sin apartado de nómina: conserva', X.usuario().params.length === 1);
 }
 
+t('«tendré en enero» en diciembre es el enero que viene', AG.mesPreguntado(' cuantos quinquenios tendre en enero ', new Date(2027, 11, 10), [2027]) === '2028-01');
+{
+  let n = X.ponerDato(null, 'params', { desde: '2027-01', escalon: 18, tpp: 1 });
+  n = X.ponerDato(n, 'params', { desde: '2027-03', escalon: 18, tpp: 1, tppHeredado: true });
+  n = X.ponerDato(n, 'params', { desde: '2027-02', escalon: 18, tpp: 2 });
+  t('la paga extra no fija los puntos TPP', X.vigente(n.params, '2027-03').tpp === 2 && X.vigente(n.params, '2027-01').tpp === 1);
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);
