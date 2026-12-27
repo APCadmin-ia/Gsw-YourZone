@@ -191,7 +191,7 @@ export function nomina(q, ctx) {
 
   // Lo mío
   if (has(s, / (mi|que|tengo|estoy) /) && has(s, / escalon /) && !has(s, / (convenio|tabla|consolid\w*|cambi\w*|sube|subir) /))
-    return { texto: p ? `Tienes guardado el escalón ${p.escalon}${p.categoria ? ` (${p.categoria})` : ''}. Se cambia en Ajustes > Mis datos de nómina.` : SIN_DATOS };
+    return sinMes ? pideMes :  { texto: p ? `Tienes guardado el escalón ${p.escalon}${p.categoria ? ` (${p.categoria})` : ''}. Se cambia en Ajustes > Mis datos de nómina.` : SIN_DATOS };
   if (has(s, / (cuantos|cuando|mis|mi) /) && has(s, / (quinquenio|quinquenios) /)) {
     if (sinMes) return pideMes;
     if (!p?.antiguedad) return { texto: 'No tengo tu fecha de antigüedad. Ponla en Ajustes > Mis datos de nómina, o sube tu nómina.' };

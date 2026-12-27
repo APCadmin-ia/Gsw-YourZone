@@ -413,5 +413,7 @@ t('«tendré en enero» en diciembre es el enero que viene', AG.mesPreguntado(' 
   t('al borrar un cambio, los puntos copiados se recalculan', X.vigente(X.limpiarUsuario(n).params, '2027-03').tpp === 1);
 }
 
+t('«qué escalón tenía en 2026» pide el mes', /dime de qué mes/.test(nom('qué escalón tenía en 2026')), nom('qué escalón tenía en 2026'));
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

@@ -98,7 +98,7 @@ export function limpiarUsuario(o) {
     };
   });
   // Los puntos TPP copiados (nóminas que no los traen) se recalculan siempre desde el último dato real, también tras borrar o añadir meses
-  let tpp = out.params.find((x) => !x.tppHeredado)?.tpp;
+  let tpp; // solo se hereda de meses anteriores, nunca de una nómina posterior
   for (const x of out.params) { if (!x.tppHeredado) tpp = x.tpp; else if (tpp !== undefined) x.tpp = tpp; }
   for (const k of ['irpf', 'ss']) out[k] = por(o[k], (x) => { if (k === 'ss' && x.auto === true) return { desde: x.desde, auto: true }; /* desde aquí, otra vez automática */ const p = pctValido(x.pct); return p === null ? null : { desde: x.desde, pct: p, ...(x.origen === 'nomina' ? { origen: 'nomina' } : {}) }; });
   return out;
