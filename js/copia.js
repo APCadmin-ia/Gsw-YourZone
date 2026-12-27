@@ -59,8 +59,8 @@ export function datosActuales(tipo) {
 }
 
 /** Borra los datos de trabajo del perfil (al cambiar de tipo se empieza de cero). Las notas se conservan. */
-export function borrarDatosTipo() {
-  Object.values(K_DATOS).flat().forEach((k) => localStorage.removeItem(k));
+export function borrarDatosTipo(conservar = []) {
+  Object.values(K_DATOS).flat().filter((k) => !conservar.includes(k)).forEach((k) => localStorage.removeItem(k));
 }
 
 export function nombreArchivo(p) {

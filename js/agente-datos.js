@@ -183,7 +183,8 @@ export function nomina(q, ctx) {
   if (!cuanto || !esDeUnMes(s)) return null;
   // Un año sin mes («cuánto cobro en 2026») no se contesta con la previsión de otro periodo
   if (/ 20\d\d /.test(s) && !MESES.some((m) => s.includes(` ${m} `)) && !RELATIVO.test(s)) return { texto: 'Calculo mes a mes: dime de qué mes, por ejemplo «cuánto cobro en marzo».' };
-  if (meses > 1) return pideMes;
+  // «¿cuánto cobré?» sin decir cuándo: no se responde con una previsión
+  if (meses > 1 || (!meses && !RELATIVO.test(s) && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /))) return pideMes;
   if (!u.params.length) return { texto: SIN_DATOS };
   if (!anios.includes(+ym.slice(0, 4))) return { texto: `Solo puedo calcular los meses con calendario cargado (${anios.join(', ')}).` };
   const r = calcular(ym);

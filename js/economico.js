@@ -145,13 +145,23 @@ export function pagaExtra(ym, u, datos, fraccion = 1) {
   if (!r) return undefined; // este mes no hay paga
   const anio = +ym.slice(0, 4);
   const ini = ymDe(anio + r.desde[0], r.desde[1] - 1), n = (r.hasta[1] - r.desde[1]) + 12 * (r.hasta[0] - r.desde[0]) + 1;
-  let s = 0, a = 0;
+  const fin = sumaMeses(ini, n - 1);
+  // Quien ha entrado a mitad del periodo solo ha devengado desde su alta (art. 21); la fecha es la de antigüedad
+  const alta = vigente(u.params, ym)?.antiguedad || '';
+  const d0 = Date.UTC(+ini.slice(0, 4), +ini.slice(5) - 1, 1), d1 = Date.UTC(+fin.slice(0, 4), +fin.slice(5), 0);
+  const dAlta = alta ? Date.parse(alta) : NaN;
+  const desdeAlta = dAlta > d0;
+  const contratado = desdeAlta ? Math.max(0, (d1 - dAlta) / 864e5 + 1) / ((d1 - d0) / 864e5 + 1) : 1;
+  let s = 0, a = 0, meses = 0;
   for (let i = 0; i < n; i++) {
-    const b = baseDelMes(sumaMeses(ini, i), u, datos);
+    const mes = sumaMeses(ini, i);
+    if (desdeAlta && mes < alta.slice(0, 7)) continue;
+    const b = baseDelMes(mes, u, datos);
     if (!b) return null;
-    s += b.salario; a += b.antiguedad;
+    s += b.salario; a += b.antiguedad; meses++;
   }
-  return { salario: redondear((s / n) * fraccion), antiguedad: redondear((a / n) * fraccion), desde: ini, hasta: sumaMeses(ini, n - 1), fraccion };
+  const fr = fraccion * contratado;
+  return { salario: meses ? redondear((s / meses) * fr) : 0, antiguedad: meses ? redondear((a / meses) * fr) : 0, desde: ini, hasta: fin, fraccion: fr };
 }
 
 /**
@@ -237,7 +247,7 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   const it = uso.it || null, nat = it?.naturales || 0;
   const todoElMes = nat >= new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate(); // febrero entero de baja también cuenta
   const prorrata = uso.tipo === 'eventual' || todoElMes ? 0 : redondear((b.salario + b.antiguedad) * (R.pagas_prorrata ?? 5) / 12 * Math.max(0, diasMesIT - nat) / diasMesIT);
-  let brDia = opciones.baseRegDia ?? null, brEstimada = false;
+  let brDia = opciones.baseRegDia ?? null, brEstimada = false, baseIT = 0;
   const diasPago = (it?.d13 || 0) + (it?.d415 || 0);
   if (diasPago > 0 && uso.tipo !== 'eventual') {
     // Sin la base del mes anterior se estima con un mes completo normal (no con el sueldo ya recortado por la propia baja)
@@ -245,18 +255,25 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
       const sinBaja = res.lineas.filter((x) => ORD.includes(x.id) && x.id !== 'ausencias').reduce((a, x) => a + (x.importe || 0), 0);
       return redondear((redondear(sinBaja) + redondear((b.salario + b.antiguedad) * (R.pagas_prorrata ?? 5) / 12)) / diasMesIT);
     };
-    if (opciones.bases?.length) {
-      // cada baja con su base (o la estimación si le falta) y media según sus días
-      const dias = opciones.bases.reduce((s, x) => s + x.n, 0);
-      brDia = redondear(opciones.bases.reduce((s, x) => s + (x.br || estimar()) * x.n, 0) / dias);
-      brEstimada = opciones.bases.some((x) => !x.br || x.estimada);
-    } else if (brDia === null) { brDia = estimar(); brEstimada = true; }
-    const unit = redondear(brDia * (R.it_porcentaje ?? 60) / 100);
-    if (it.d415 > 0) add('it', 'Prestación por baja', it.d415 * unit, `${it.d415} ${it.d415 === 1 ? 'día' : 'días'} (del 4.º al ${R.it_dias_empresa ?? 15}.º) × ${euros(unit)} (el ${R.it_porcentaje ?? 60} % de ${euros(brDia)} diarios${brEstimada ? ', calculado con este mes' : ', según la cotización del mes anterior'}).`, true);
-    if (it.d13 > 0) add('itc', 'Complemento de la empresa por baja', it.d13 * unit, `${it.d13} ${it.d13 === 1 ? 'día' : 'días'} (del 1.º al 3.º) × ${euros(unit)} (el ${R.it_porcentaje ?? 60} % de ${euros(brDia)} diarios; art. 86).`, true);
+    // Cada baja se calcula y redondea con su propia base (o con la estimación si le falta)
+    const tramos = opciones.bases?.length
+      ? opciones.bases.map((x) => ({ d13: x.d13, d415: x.d415, br: x.br || estimar(), estimada: !x.br || !!x.estimada }))
+      : [{ d13: it.d13, d415: it.d415, br: brDia ?? estimar(), estimada: brDia === null }];
+    brDia = tramos[0].br; brEstimada = tramos.some((x) => x.estimada);
+    const unit = (x) => redondear(x.br * (R.it_porcentaje ?? 60) / 100);
+    const linea = (id, concepto, k, cuales, extra) => {
+      const con = tramos.filter((x) => x[k] > 0), dias = con.reduce((v, x) => v + x[k], 0);
+      if (!dias) return;
+      const origen = con.some((x) => x.estimada) ? ', calculado con este mes' : ', según la cotización del mes anterior';
+      const det = con.map((x) => `${x[k]} ${x[k] === 1 ? 'día' : 'días'} × ${euros(unit(x))} (el ${R.it_porcentaje ?? 60} % de ${euros(x.br)} diarios${origen})`).join(' + ');
+      add(id, concepto, con.reduce((v, x) => v + x[k] * unit(x), 0), `${det}; ${cuales}${extra}.`, true);
+    };
+    linea('it', 'Prestación por baja', 'd415', `del 4.º al ${R.it_dias_empresa ?? 15}.º día`, '');
+    linea('itc', 'Complemento de la empresa por baja', 'd13', 'del 1.º al 3.er día', ', art. 86');
+    baseIT = tramos.reduce((v, x) => v + (x.d13 + x.d415) * x.br, 0);
   }
   res.baseRegDia = brDia;
-  res.baseCot = uso.tipo === 'eventual' ? null : Math.max(0, redondear(ordinaria + prorrata + diasPago * (brDia || 0)));
+  res.baseCot = uso.tipo === 'eventual' ? null : Math.max(0, redondear(ordinaria + prorrata + baseIT));
   if (nat > 0 && uso.tipo !== 'eventual') res.descuentoPagaFuturo = redondear((b.salario + b.antiguedad) * nat / (R.descuento_paga_dias ?? 120));
   res.bruto = redondear(res.lineas.reduce((s, x) => s + (x.importe || 0), 0));
   if (uso.tipo === 'eventual') res.baseCot = res.bruto;

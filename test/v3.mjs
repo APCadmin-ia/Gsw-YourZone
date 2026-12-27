@@ -232,9 +232,10 @@ for (const q of ['cuánto me pagan el plus tóxico', 'cuál es el precio de la h
   const una = V.calcularConContexto(p, '2027-03', u, datos).baseRegDia;
   localStorage.setItem('gsw2.bajas', JSON.stringify([{ id: 'b1', desde: '2027-02-27', hasta: '2027-03-05', tipo: 'comun' }, { id: 'b2', desde: '2027-03-15', hasta: '2027-03-17', tipo: 'comun' }]));
   const feb = V.calcularConContexto(p, '2027-02', u, datos);
-  const dos = V.calcularConContexto(p, '2027-03', u, datos).baseRegDia;
-  const de2 = Math.round(feb.baseCot / 30 * 100) / 100;
-  t('cada baja con su base', Math.abs(dos - (una * 5 + de2 * 3) / 8) < 0.02 && dos !== una, JSON.stringify([una, de2, dos]));
+  const r = V.calcularConContexto(p, '2027-03', u, datos);
+  const cobra = r.lineas.filter((x) => x.id === 'it' || x.id === 'itc').reduce((v, x) => v + x.importe, 0);
+  const de2 = Math.round(feb.baseCot / 30 * 100) / 100, unit = (br) => Math.round(br * 60) / 100;
+  t('cada baja con su base', Math.abs(cobra - (5 * unit(una) + 3 * unit(de2))) < 0.011 && de2 !== una, JSON.stringify([una, de2, cobra]));
 }
 
 t('sin decir mes, el precio es el de hoy', nom('cuánto vale mi hora extra') === nom('cuánto vale mi hora extra este mes'), nom('cuánto vale mi hora extra') + ' | ' + nom('cuánto vale mi hora extra este mes'));
@@ -253,6 +254,13 @@ t('noche o festivo: los dos por separado', /35,68/.test(nom('cuánto cobro de no
 t('«cobraré en enero» en diciembre es el siguiente', AG.mesPreguntado(' cuanto cobrare en enero ', new Date(2027, 11, 5), [2027]) === '2028-01' && AG.mesPreguntado(' cuanto voy a cobrar en marzo ', new Date(2026, 11, 26), [2027]) === '2027-03');
 t('«las extras»: pide aclarar', /horas extra o a las pagas/.test(nom('cuánto me pagan las extras')), nom('cuánto me pagan las extras'));
 t('dos meses: que elija uno', /dime de qué mes/.test(nom('cuánto cobro en marzo y abril')), nom('cuánto cobro en marzo y abril'));
+
+t('«¿cuánto cobré?» sin mes: que diga cuál', /dime de qué mes/.test(nom('cuánto cobré')), nom('cuánto cobré'));
+{
+  const nuevo = X.limpiarUsuario({ params: [{ desde: '2027-04', escalon: 18, categoria: 'Oficial 1', antiguedad: '2027-04-01', tpp: 0 }] });
+  const entero = X.pagaExtra('2027-07', u, datos, 1), medio = X.pagaExtra('2027-07', nuevo, datos, 1);
+  t('paga de quien entra en abril: media paga', medio && Math.abs(medio.salario - entero.salario * 91 / 181) < 0.02, JSON.stringify(medio));
+}
 
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

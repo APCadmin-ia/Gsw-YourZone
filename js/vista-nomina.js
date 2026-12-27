@@ -80,7 +80,7 @@ export function calcularConContexto(p, ym, u, datos) {
       // sin él, se usa la misma estimación que en el mes en que empezó la baja
       let estimada = false;
       if (!br && inicio < ym && lista.includes(inicio)) { br = calcularConContexto(p, inicio, u, datos).baseRegDia; estimada = true; }
-      bases.push({ br, n, estimada });
+      bases.push({ br, estimada, d13: i.d13, d415: i.d415 });
     }
     if (bases.length) opciones.bases = bases;
   }

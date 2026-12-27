@@ -989,7 +989,7 @@ function hojaTipo() {
   const p = perfil();
   let tipo = null, relevo = null, descargada = false;
   const v = h(`<div class="form-hoja"><h3>Cambiar tipo de trabajador</h3>
-    <div class="aviso-suave">${IC.descargar}<span>Ahora eres <b>${TIPOS[p.tipo].nombre}</b>. Al cambiar empezarás de cero: se borrarán ${p.tipo === 'relevos' ? 'tus días libres, salidas y cambios de turno' : p.tipo === 'oficina' ? 'tus vacaciones y horas extra' : 'tus días trabajados y asignados'}. Tus notas se conservan. Descarga antes una copia por si la necesitas.</span></div>
+    <div class="aviso-suave">${IC.descargar}<span>Ahora eres <b>${TIPOS[p.tipo].nombre}</b>. Al cambiar empezarás de cero: se borrarán ${p.tipo === 'relevos' ? 'tus días libres, salidas y cambios de turno' : p.tipo === 'oficina' ? 'tus vacaciones y horas extra' : 'tus días trabajados y asignados'}. Tus notas y tus bajas se conservan. Descarga antes una copia por si la necesitas.</span></div>
     <button class="boton secundario pequeno" id="t-descargar">${IC.descargar} Descargar mis datos (Excel)</button>
     <span class="etiqueta-mini">Nuevo tipo</span>
     <div class="tipos">${opcionesTipo(null, p.tipo)}</div>
@@ -1012,7 +1012,7 @@ function hojaTipo() {
   ok.onclick = () => {
     if (!descargada && ok.dataset.confirmar !== 'si') { ok.dataset.confirmar = 'si'; ok.textContent = 'No has descargado la copia. Pulsa otra vez para seguir'; return; }
     // Primero se guarda el perfil nuevo; solo si sale bien se borran los datos (si algo falla, todo vuelve como estaba)
-    try { C.transaccion(() => { guardarPerfil({ ...perfil(), tipo, relevo: tipo === 'relevos' ? relevo : null }); C.borrarDatosTipo(); }); }
+    try { C.transaccion(() => { guardarPerfil({ ...perfil(), tipo, relevo: tipo === 'relevos' ? relevo : null }); C.borrarDatosTipo(['gsw2.bajas']); }); } // las bajas son de la persona, no del tipo de turno
     catch (err) { console.error(err); toast(err instanceof C.ErrorRecuperacion ? 'No se ha podido cambiar y faltan datos por recuperar: carga tu copia de Excel' : 'No se ha podido cambiar: no se ha borrado nada'); return; }
     cerrarHoja();
     empezarDeCero();
