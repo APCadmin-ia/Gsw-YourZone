@@ -1,0 +1,75 @@
+// Único módulo que sabe a dónde van las sugerencias (hoy, el buzón de Google Apps Script).
+// Para cambiar de destino en el futuro basta con cambiar este archivo.
+// Regla: una sugerencia solo pasa a «En revisión» si el buzón confirma que la ha guardado.
+import { URL_SUGERENCIAS } from './config.js';
+
+const ESTADOS_BUZON = ['revision', 'aprobada', 'rechazada'];
+
+async function hablar(cuerpo, { url = URL_SUGERENCIAS, pedir = fetch, espera = 60000 } = {}) {
+  const corte = new AbortController();
+  const t = setTimeout(() => corte.abort(), espera);
+  try {
+    // text/plain evita la comprobación CORS previa que Apps Script no admite
+    const r = await pedir(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(cuerpo), signal: corte.signal });
+    if (!r.ok) return null;
+    const j = JSON.parse(await r.text()); // un buzón sin actualizar contesta texto suelto: no vale
+    return j && typeof j === 'object' && typeof j.ok === 'boolean' ? j : null;
+  } catch { return null; } finally { clearTimeout(t); }
+}
+
+export const paraBuzon = (s, version) => ({
+  tipo: 'sugerencia_mejora', version, id: s.id, secreto: s.secreto, fecha: s.actualizada,
+  autor: s.autor, categoria: s.categoria, titulo: s.titulo, situacion: s.situacion, propuesta: s.propuesta, fotos: s.fotos,
+});
+
+/** → { resultado: 'recibida', estado } | { resultado: 'rechazada', motivo } | { resultado: 'sin_respuesta' } */
+export async function enviarUna(s, version, opciones) {
+  const j = await hablar(paraBuzon(s, version), opciones);
+  if (j?.ok && j.id === s.id) return { resultado: 'recibida', estado: ESTADOS_BUZON.includes(j.estado) ? j.estado : 'revision' };
+  if (j && !j.ok && j.definitivo) return { resultado: 'rechazada', motivo: String(j.error || 'No se ha podido enviar').slice(0, 200) };
+  return { resultado: 'sin_respuesta' };
+}
+
+/** Estado actual en el buzón. → Map(id → estado) solo con las que existen, o null si no hay respuesta */
+export async function consultar(lista, opciones) {
+  const j = await hablar({ tipo: 'estado_sugerencias', consultas: lista.slice(0, 100).map((s) => ({ id: s.id, secreto: s.secreto })) }, opciones);
+  if (!j?.ok || !Array.isArray(j.estados)) return null;
+  return new Map(j.estados.filter((x) => ESTADOS_BUZON.includes(x.estado)).map((x) => [x.id, x.estado]));
+}
+
+const enCurso = new Set();
+export const enviandose = (id) => enCurso.has(id);
+
+/** Envía las pendientes. Cada una se vuelve a leer antes de guardar el resultado, para no pisar cambios. */
+export async function enviarPendientes(almacen, version, opciones) {
+  let cambios = 0;
+  for (const s of await almacen.listar()) {
+    if (s.estado !== 'pendiente' || enCurso.has(s.id)) continue;
+    enCurso.add(s.id);
+    try {
+      const actual = await almacen.leer(s.id);
+      if (!actual || actual.estado !== 'pendiente') continue;
+      await almacen.guardar({ ...actual, intentada: true });
+      const r = await enviarUna(actual, version, opciones);
+      const ahora = await almacen.leer(s.id);
+      if (!ahora) continue;
+      if (r.resultado === 'recibida') { await almacen.guardar({ ...ahora, estado: r.estado, enviada: new Date().toISOString(), aviso: '', fotos: ahora.fotos }); cambios++; }
+      else if (r.resultado === 'rechazada') { await almacen.guardar({ ...ahora, estado: 'borrador', intentada: false, aviso: r.motivo }); cambios++; }
+    } finally { enCurso.delete(s.id); }
+  }
+  return cambios;
+}
+
+/** Trae los cambios de estado hechos por quien revisa */
+export async function actualizarEstados(almacen, opciones) {
+  const enviadas = (await almacen.listar()).filter((s) => s.enviada);
+  if (!enviadas.length) return 0;
+  const estados = await consultar(enviadas, opciones);
+  if (!estados) return 0;
+  let cambios = 0;
+  for (const s of enviadas) {
+    const nuevo = estados.get(s.id);
+    if (nuevo && nuevo !== s.estado) { await almacen.guardar({ ...s, estado: nuevo }); cambios++; }
+  }
+  return cambios;
+}

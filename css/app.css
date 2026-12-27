@@ -755,7 +755,7 @@ label.check-fila { display: flex !important; flex-direction: row !important; gap
 .tab:active { transform: scale(.97); }
 .tab.activo svg { filter: drop-shadow(0 .1rem .25rem color-mix(in srgb, var(--acento) 35%, transparent)); }
 .tabbar.abierto .tab { animation: tabEntra .45s var(--ease) both; animation-delay: calc(var(--k, 0) * 45ms + 90ms); }
-.tab:nth-of-type(1) { --k: 0; } .tab:nth-of-type(2) { --k: 1; } .tab:nth-of-type(3) { --k: 2; } .tab:nth-of-type(4) { --k: 3; } .tab:nth-of-type(5) { --k: 4; } .tab:nth-of-type(6) { --k: 5; }
+.tab:nth-of-type(1) { --k: 0; } .tab:nth-of-type(2) { --k: 1; } .tab:nth-of-type(3) { --k: 2; } .tab:nth-of-type(4) { --k: 3; } .tab:nth-of-type(5) { --k: 4; } .tab:nth-of-type(6) { --k: 5; } .tab:nth-of-type(7) { --k: 6; }
 @keyframes tabEntra { from { opacity: 0; transform: translateX(-1.2rem); } }
 
 /* Hoja inferior, avisos y notificaciones */
@@ -961,3 +961,27 @@ label.subir:focus-within { outline: .18rem solid var(--acento); outline-offset: 
 .nomina { flex-wrap: wrap; } .nomina .fila-texto { min-width: 9rem; } .nomina-acc { margin-left: auto; display: flex; gap: .35rem; }
 .topbar-titulo { min-width: 0; }
 @media (max-width: 420px) { .topbar-titulo { font-size: 1rem; } }
+
+/* ---------- v3.1: Sugerencias de mejora ---------- */
+#panel-sugerencias > .boton { width: 100%; margin-bottom: .9rem; }
+.sug-fila { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .6rem; padding: .8rem 0; border: 0; border-bottom: 1px solid var(--borde); background: none; color: var(--texto); font: inherit; text-align: left; }
+.sug-fila:last-child { border-bottom: 0; }
+.sug-fila .fila-texto { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sug-fila small { display: block; color: var(--texto-2); font-size: .82rem; }
+.sug-estado { flex: none; display: inline-block; max-width: 8.5rem; text-align: center; border-radius: 999px; padding: .3rem .65rem; font-size: .75rem; font-weight: 800; color: #fff; background: #5b6472; }
+.sug-estado.pendiente { background: #a85d00; }
+.sug-estado.revision { background: #1d5fa8; }
+.sug-estado.aprobada { background: #1b7f46; }
+.sug-estado.rechazada { background: #c0392b; }
+.form-hoja textarea.campo { resize: vertical; font-family: inherit; }
+.sug-texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.sug-fotos { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .35rem; }
+.sug-fotos:empty { display: none; }
+.sug-foto { position: relative; width: 6rem; height: 6rem; border-radius: .8rem; overflow: hidden; background: var(--superficie-2); }
+.sug-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sug-foto button { position: absolute; top: .25rem; right: .25rem; width: 1.8rem; height: 1.8rem; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 1.1rem; line-height: 1; }
+.form-hoja label.sug-subir { display: inline-flex; position: relative; cursor: pointer; }
+.sug-subir[hidden] { display: none !important; }
+.sug-subir svg { fill: none; stroke: currentColor; stroke-width: 1.8; }
+.sug-subir:focus-within { outline: 2px solid var(--acento); }
+.sr-archivo { position: absolute; width: 1px; height: 1px; opacity: 0; }

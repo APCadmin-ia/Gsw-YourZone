@@ -13,8 +13,8 @@ const notas = { sel: D('cal-notas'), t: 'Mis notas', x: 'Apunta recordatorios. S
 export const RECORRIDOS = {
   inicio: [
     { sel: '', t: 'Bienvenido a GSW YourZone', x: 'Te enseñamos lo básico en unos pocos pasos. Toca la pantalla para seguir.' },
-    { sel: D('menu-btn'), t: 'El menú', x: 'Toca las tres rayas para abrir el menú con las secciones: Calendario, Mi nómina, Agente, Documentación, Contactos y Ajustes. También puedes abrirlo deslizando el dedo desde el borde izquierdo de la pantalla.' },
-    { sel: D('nav'), t: 'Las secciones', x: 'Calendario, Mi nómina, Agente, Documentación, Contactos y Ajustes. Toca una para ir a ella.' },
+    { sel: D('menu-btn'), t: 'El menú', x: 'Toca las tres rayas para abrir el menú con las secciones: Calendario, Mi nómina, Agente, Documentación, Contactos, Sugerencias de mejora y Ajustes. También puedes abrirlo deslizando el dedo desde el borde izquierdo de la pantalla.' },
+    { sel: D('nav'), t: 'Las secciones', x: 'Calendario, Mi nómina, Agente, Documentación, Contactos, Sugerencias de mejora y Ajustes. Toca una para ir a ella.' },
     { sel: D('ayuda-btn'), t: 'Ayuda en cada sección', x: 'Si tienes dudas, toca este botón y te explicamos la sección en la que estés.' },
   ],
   'calendario-relevos': [
@@ -71,6 +71,11 @@ export const RECORRIDOS = {
     { sel: D('aj-nomina'), t: 'Mis datos de nómina', x: 'Tu puesto, escalón, antigüedad y puntos TPP. Si cambian, cámbialos aquí desde el mes que toque.' },
     { sel: D('aj-datos'), t: 'Mis datos', x: 'Descarga una copia en Excel de tus datos o cárgala de nuevo cuando la necesites.' },
     { sel: D('aj-apariencia'), t: 'Apariencia', x: 'Tema claro u oscuro y tamaño del texto.' },
+  ],
+  sugerencias: [
+    { sel: '', t: 'Sugerencias de mejora', x: 'Propón mejoras para la fábrica. Tus datos se rellenan solos.' },
+    { sel: D('su-crear'), t: 'Crear sugerencia', x: 'Elige el tipo y cuenta qué pasa y qué propones. Se guarda sola como borrador mientras escribes.' },
+    { sel: D('su-mias'), t: 'Mis sugerencias', x: 'Aquí ves la fecha, el título y el estado de cada una. Sin cobertura quedan pendientes y se envían solas.' },
   ],
   contactos: [
     { sel: '', t: 'Contactos', x: 'Los números internos de la empresa y los tuyos, a un toque.' },
