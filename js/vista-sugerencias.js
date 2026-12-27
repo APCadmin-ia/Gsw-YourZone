@@ -113,7 +113,7 @@ function formulario(original) {
   const p = perfil();
   if (!p) return;
   const s = { ...original, fotos: [...original.fotos] };
-  let guardada = S.conContenido(original), cerrado = false, cola = Promise.resolve();
+  let guardada = S.conContenido(original), cerrado = false, cola = Promise.resolve(true), fotosListas = Promise.resolve();
   const v = h(`<form class="form-hoja" autocomplete="off"><h3>Sugerencia de mejora</h3>
     <span class="sub">${esc(autorTexto(p))}<br>${fecha(s.creada)}</span>
     ${s.aviso ? `<p class="nom-falta">${esc(s.aviso)}</p>` : ''}
@@ -137,7 +137,7 @@ function formulario(original) {
     if (!S.conContenido(s) && !guardada) return cola;
     guardada = true;
     const copia = { ...s, fotos: [...s.fotos], estado: 'borrador', actualizada: new Date().toISOString() };
-    cola = cola.then(() => almacen.guardar(copia)).then(pintarLista).catch((e) => { console.warn(e); decir('No se ha podido guardar en este móvil. Libera espacio.'); });
+    cola = cola.then(() => almacen.guardar(copia)).then(() => { pintarLista(); return true; }, (e) => { console.warn(e); decir('No se ha podido guardar en este móvil. Libera espacio.'); return false; });
     return cola;
   };
   const pintarFotos = () => {
@@ -150,9 +150,7 @@ function formulario(original) {
     subir.closest('label').hidden = s.fotos.length >= S.MAX.fotos;
   };
   let procesando = 0;
-  subir.onchange = async () => {
-    const elegidas = [...subir.files];
-    subir.value = '';
+  const anadir = async (elegidas) => {
     procesando++;
     v.querySelector('[type="submit"]').disabled = true;
     decir('');
@@ -165,9 +163,15 @@ function formulario(original) {
     pintarFotos();
     guardar();
   };
+  subir.onchange = () => {
+    const elegidas = [...subir.files];
+    subir.value = '';
+    fotosListas = Promise.all([fotosListas, anadir(elegidas)]);
+  };
   v.oninput = (e) => { if (e.target !== subir) guardar(); };
   v.elements.borrador.onclick = async () => {
-    await guardar();
+    await fotosListas;
+    if (!(await guardar())) return; // sigue abierta: no se ha podido guardar
     cerrado = true; vibrar(); cerrarHoja();
     toast(guardada ? 'Guardada como borrador' : 'No había nada que guardar');
   };

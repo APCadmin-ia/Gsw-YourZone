@@ -64,8 +64,12 @@ export async function enviarPendientes(almacen, version, opciones) {
 export async function actualizarEstados(almacen, opciones) {
   const enviadas = (await almacen.listar()).filter((s) => s.enviada);
   if (!enviadas.length) return 0;
-  const estados = await consultar(enviadas, opciones);
-  if (!estados) return 0;
+  const estados = new Map();
+  for (let i = 0; i < enviadas.length; i += 100) {
+    const parte = await consultar(enviadas.slice(i, i + 100), opciones);
+    if (!parte) return 0;
+    parte.forEach((v, k) => estados.set(k, v));
+  }
   let cambios = 0;
   for (const s of enviadas) {
     const nuevo = estados.get(s.id);

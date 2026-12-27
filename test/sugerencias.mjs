@@ -10,7 +10,7 @@ let ok = 0, ko = 0;
 const t = (nombre, cond, info = '') => { if (cond) ok++; else { ko++; console.log('✗', nombre, info); } };
 
 // ---------- Buzón simulado ----------
-const hojas = {}, correos = [];
+const hojas = {}, correos = [], props = {};
 let falloCorreo = false;
 function crearHoja() {
   const d = [];
@@ -29,7 +29,7 @@ function crearHoja() {
 const blob = (bytes, tipo, nombre = '') => { const b = { getName: () => nombre, setName: (n) => { nombre = n; return b; }, getBlob: () => b, getUrl: () => 'url:' + nombre }; return b; };
 function carpeta(id) {
   const archivos = [];
-  return { getId: () => id, createFile: (b) => { archivos.push(b); return b; }, createFolder: (n) => (carpetas[n] = carpeta(n)), getFiles: () => { let i = 0; return { hasNext: () => i < archivos.length, next: () => archivos[i++] }; }, archivos };
+  return { getId: () => id, isTrashed: () => false, createFile: (b) => { archivos.push(b); return b; }, createFolder: (n) => (carpetas[n] = carpeta(n)), getFiles: () => { let i = 0; return { hasNext: () => i < archivos.length, next: () => archivos[i++] }; }, archivos };
 }
 const carpetas = {};
 const imagen = () => ({ getWidth: () => 1600, getHeight: () => 1200, setWidth() { return this; }, setHeight() { return this; } });
@@ -38,6 +38,7 @@ const google = {
   console: { error() {}, warn() {} },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ s, setMimeType() { return this; } }) },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
   SpreadsheetApp: {
     getActiveSpreadsheet: () => ({ getSheetByName: (n) => hojas[n] || null, insertSheet: (n) => (hojas[n] = crearHoja()) }),
     newDataValidation: () => ({ requireValueInList() { return this; }, build: () => ({}) }),
@@ -103,7 +104,7 @@ falloCorreo = true;
 const s2 = S.preparar({ ...completa(), titulo: '=HYPERLINK("x")', fotos: [] }, persona);
 await almacen.guardar(s2);
 await EN.enviarPendientes(almacen, '3.1.0', opciones);
-t('si falla el correo, la sugerencia queda guardada', mapa.get(s2.id).estado === 'revision' && hm()[2][12] === 'Pendiente');
+t('si falla el correo, la sugerencia queda guardada', mapa.get(s2.id).estado === 'revision' && hm()[2][12] === 'Error|1');
 t('las fórmulas se neutralizan', hm()[2][7].startsWith("'="));
 falloCorreo = false;
 const s3 = S.preparar(completa(), persona);
@@ -118,10 +119,19 @@ await almacen.guardar(mala);
 await EN.enviarPendientes(almacen, '3.1.0', opciones);
 t('la rechazada vuelve a borrador con el motivo', mapa.get(mala.id).estado === 'borrador' && /foto/.test(mapa.get(mala.id).aviso));
 
+// corregida tras perderse la respuesta: se actualiza la misma fila, sin duplicar
+const antes = hm().length, nCorreos = correos.length;
+const s4 = S.preparar(completa(), persona);
+await EN.enviarUna(s4, '3.1.0', opciones);
+await EN.enviarUna({ ...s4, titulo: 'Barandilla corregida' }, '3.1.0', opciones);
+t('la corrección sustituye a la anterior', hm().length === antes + 1 && hm().at(-1)[7] === 'Barandilla corregida' && correos.length === nCorreos + 2 && hm().at(-1)[12] === 'Enviado');
+await EN.enviarUna({ ...s4, titulo: 'Barandilla corregida' }, '3.1.0', opciones);
+t('repetir la corregida no manda otro correo', correos.length === nCorreos + 2);
+
 // límite diario por persona
 let ultima;
 for (let i = 0; i < 12; i++) ultima = await EN.enviarUna(S.preparar(completa(), persona), '3.1.0', opciones);
-t('límite diario: queda pendiente, no se pierde', ultima.resultado === 'sin_respuesta' && hm().length === 11);
+t('límite diario: queda pendiente, no se pierde', ultima.resultado === 'sin_respuesta' && hm().length === 11, String(hm().length));
 
 // La app 3.0.0 sigue funcionando con el buzón nuevo
 const viejo = google.doPost({ postData: { contents: JSON.stringify([{ tipo: 'uso', id: 'abcd-1234', nombre: 'Ana', perfil: 'Relevos', zona: 'x' }]) } });

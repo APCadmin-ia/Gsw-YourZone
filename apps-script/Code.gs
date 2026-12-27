@@ -34,7 +34,7 @@ function doPost(e) {
   if (!Array.isArray(eventos)) eventos = [eventos];
   eventos = eventos.slice(0, MAX_EVENTOS);
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return respuesta('ocupado');
+  if (!lock.tryLock(30000)) return respuesta('ocupado');
   try {
     for (var i = 0; i < eventos.length; i++) {
       try { procesar(eventos[i]); } catch (err) { console.error('Evento ' + i + ': ' + err); }
@@ -61,8 +61,13 @@ function fechaSegura(v) {
   return isNaN(d.getTime()) ? new Date() : d;
 }
 
+/** La hoja de calculo: la del script o, si la aplicacion web no la tiene "activa", la guardada al preparar */
+function libro() {
+  return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('LIBRO'));
+}
+
 function hoja(nombre, cabecera, anchos) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = libro();
   var h = ss.getSheetByName(nombre);
   if (h && nombre == HOJA_USUARIOS && h.getLastColumn() > 0 && h.getRange(1, 2).getValue() != 'Perfil') {
     // Pestana de la version 1: se aparta para empezar de cero
@@ -117,7 +122,7 @@ function procesar(ev) {
 
 /** Activo = uso en los ultimos 7 dias. Se recalcula en cada envio (sin formulas: dependen del idioma de la hoja) */
 function refrescarActivos() {
-  var h = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(HOJA_USUARIOS);
+  var h = libro().getSheetByName(HOJA_USUARIOS);
   if (!h || h.getLastRow() < 2) return;
   var n = h.getLastRow() - 1;
   var usos = h.getRange(2, 5, n, 1).getValues();
@@ -144,7 +149,7 @@ var MAX_FOTOS = 3;
 var MAX_FOTO_BASE64 = 700000;
 var MAX_DIA_TOTAL = 60;     // sugerencias al dia entre todos (la direccion del buzon es publica)
 var MAX_DIA_PERSONA = 10;
-var CABECERA_MEJORAS = ['Fecha', 'Nombre', 'Trabajador', 'Relevo', 'Zona', 'Puesto', 'Tipo', 'Título', 'Situación actual', 'Propuesta de mejora', 'Fotos', 'Estado', 'Correo', 'PDF', 'ID', 'Clave', 'Usuario', 'Carpeta'];
+var CABECERA_MEJORAS = ['Fecha', 'Nombre', 'Trabajador', 'Relevo', 'Zona', 'Puesto', 'Tipo', 'Título', 'Situación actual', 'Propuesta de mejora', 'Fotos', 'Estado', 'Correo', 'PDF', 'ID', 'Clave', 'Usuario', 'Carpeta', 'Contenido'];
 
 function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function rechazo(msg) { return json({ ok: false, definitivo: true, error: msg }); }
@@ -154,7 +159,7 @@ function claveValida(v) { return typeof v == 'string' && /^[0-9a-f]{64}$/.test(v
 
 function hojaMejoras() {
   var h = hoja(HOJA_MEJORAS, CABECERA_MEJORAS, [130, 180, 100, 60, 130, 130, 110, 240, 360, 360, 50, 110, 80, 200]);
-  if (!h.isColumnHiddenByUser(15)) h.hideColumns(15, 4);
+  if (!h.isColumnHiddenByUser(15)) h.hideColumns(15, 5);
   return h;
 }
 
@@ -166,9 +171,19 @@ function correoDestino() {
   return c;
 }
 
+/** Carpeta propia, recordada por su identificador (nunca se busca por nombre: podria ser una compartida por otra persona) */
 function carpetaMejoras() {
-  var it = DriveApp.getFoldersByName(CARPETA_MEJORAS);
-  return it.hasNext() ? it.next() : DriveApp.createFolder(CARPETA_MEJORAS);
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('CARPETA');
+  if (id) {
+    try {
+      var c = DriveApp.getFolderById(id);
+      if (!c.isTrashed()) return c;
+    } catch (err) { console.warn('Carpeta no disponible: ' + err); }
+  }
+  var nueva = DriveApp.createFolder(CARPETA_MEJORAS);
+  props.setProperty('CARPETA', nueva.getId());
+  return nueva;
 }
 
 function filas(h) {
@@ -201,57 +216,95 @@ function recibirSugerencia(ev) {
   var fotos = leerFotos(ev.fotos);
   if (fotos === null) return rechazo('Alguna foto no es válida o es demasiado grande');
   var usuario = /^[\w-]{4,64}$/.test(String(a.id)) ? String(a.id) : '';
+  var contenido = huella(JSON.stringify([ev.categoria, titulo, situacion, propuesta, (ev.fotos || []).map(huella)]));
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return json({ ok: false, error: 'ocupado' });
+  var h, n = 0, estado = 'revision', enviar = false;
   try {
-    var h = hojaMejoras();
+    h = hojaMejoras();
     var todas = filas(h);
     var hoy = new Date().toDateString(), delDia = 0, mias = 0;
     for (var i = 0; i < todas.length; i++) {
       if (todas[i][14] === ev.id) {
-        // ya recibida (se perdio la respuesta): no se duplica
         if (todas[i][15] !== huella(ev.secreto)) return rechazo('Envío no válido');
-        if (todas[i][12] !== 'Enviado') enviarCorreo(h, i + 2);
-        return json({ ok: true, id: ev.id, estado: ESTADOS_APP[todas[i][11]] || 'revision' });
+        n = i + 2;
       }
       if (new Date(todas[i][0]).toDateString() === hoy) { delDia++; if (usuario && todas[i][16] === usuario) mias++; }
     }
-    if (delDia >= MAX_DIA_TOTAL || mias >= MAX_DIA_PERSONA) return json({ ok: false, error: 'limite diario' });
-    var carpeta = '';
-    if (fotos.length) {
-      var dir = carpetaMejoras().createFolder(ev.id);
-      for (var k = 0; k < fotos.length; k++) dir.createFile(Utilities.newBlob(fotos[k], 'image/jpeg', 'foto-' + (k + 1) + '.jpg'));
-      carpeta = dir.getId();
+    if (n) {
+      // ya recibida (se perdio la respuesta): no se duplica. Si llega corregida y aun esta en revision, se actualiza
+      var previa = todas[n - 2];
+      estado = ESTADOS_APP[previa[11]] || 'revision';
+      if (previa[18] !== contenido && estado === 'revision') {
+        h.getRange(n, 7, 1, 5).setValues([[ev.categoria, titulo, situacion, propuesta, fotos.length]]);
+        h.getRange(n, 13, 1, 2).setValues([['Pendiente', '']]);
+        h.getRange(n, 18, 1, 2).setValues([[guardarFotos(ev.id, fotos), contenido]]);
+      }
+    } else {
+      if (delDia >= MAX_DIA_TOTAL || mias >= MAX_DIA_PERSONA) return json({ ok: false, error: 'limite diario' });
+      var trabajador = PERFILES_LARGOS[a.tipo] || limpio(a.tipo, 30);
+      h.appendRow([new Date(), nombre, trabajador, limpio(a.relevo, 2), limpio(a.zona, 40), limpio(a.puesto, 60), ev.categoria, titulo, situacion, propuesta, fotos.length, 'En revisión', 'Pendiente', '', ev.id, huella(ev.secreto), usuario, guardarFotos(ev.id, fotos), contenido]);
+      n = h.getLastRow();
+      h.getRange(n, 9, 1, 2).setWrap(true);
+      h.getRange(n, 12).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTADOS_HOJA).build());
     }
-    var trabajador = PERFILES_LARGOS[a.tipo] || limpio(a.tipo, 30);
-    h.appendRow([new Date(), nombre, trabajador, limpio(a.relevo, 2), limpio(a.zona, 40), limpio(a.puesto, 60), ev.categoria, titulo, situacion, propuesta, fotos.length, 'En revisión', 'Pendiente', '', ev.id, huella(ev.secreto), usuario, carpeta]);
-    var n = h.getLastRow();
-    h.getRange(n, 9, 1, 2).setWrap(true);
-    h.getRange(n, 12).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTADOS_HOJA).build());
+    enviar = reservarCorreo(h, n);
     SpreadsheetApp.flush();
-    enviarCorreo(h, n);
-    reintentarCorreos(h, n);
   } catch (err) {
     console.error('Sugerencia: ' + err);
     return json({ ok: false, error: 'no se ha podido guardar' });
   } finally {
     lock.releaseLock();
   }
-  return json({ ok: true, id: ev.id, estado: 'revision' });
+  if (enviar) enviarCorreo(h, n);
+  reintentarCorreos(h, n);
+  return json({ ok: true, id: ev.id, estado: estado });
+}
+
+function guardarFotos(id, fotos) {
+  if (!fotos.length) return '';
+  var dir = carpetaMejoras().createFolder(id);
+  for (var k = 0; k < fotos.length; k++) dir.createFile(Utilities.newBlob(fotos[k], 'image/jpeg', 'foto-' + (k + 1) + '.jpg'));
+  return dir.getId();
 }
 
 var PERFILES_LARGOS = { relevos: 'Relevos', oficina: 'H. oficina', eventual: 'Eventual' };
 
-/** Si algun correo quedo sin salir, se reintenta (como mucho 2 por vez) */
+/**
+ * Columna Correo: Pendiente -> Enviando|hora|intento -> Enviado. Si falla: Error|intento (hasta 3).
+ * Se reserva siempre con el bloqueo puesto para que dos envios a la vez no manden el mismo correo.
+ */
+function reservarCorreo(h, n) {
+  var celda = h.getRange(n, 13);
+  var p = String(celda.getValue()).split('|');
+  var intento = 0;
+  if (p[0] === 'Error') intento = Number(p[1]);
+  else if (p[0] === 'Enviando') { if (Date.now() - Number(p[1]) < 10 * 60 * 1000) return false; intento = Number(p[2]); }
+  else if (p[0] !== 'Pendiente') return false;
+  if (intento >= 3) return false;
+  celda.setValue('Enviando|' + Date.now() + '|' + (intento + 1));
+  return true;
+}
+
+/** Si algun correo quedo sin salir, se reintenta (como mucho 1 por vez) */
 function reintentarCorreos(h, menos) {
-  var todas = filas(h), hechos = 0;
-  for (var i = 0; i < todas.length && hechos < 2; i++) {
-    if (i + 2 !== menos && todas[i][14] && todas[i][12] !== 'Enviado') { enviarCorreo(h, i + 2); hechos++; }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  var fila = 0;
+  try {
+    var todas = filas(h);
+    for (var i = 0; i < todas.length && !fila; i++) {
+      if (i + 2 !== menos && todas[i][14] && reservarCorreo(h, i + 2)) fila = i + 2;
+    }
+  } finally {
+    lock.releaseLock();
   }
+  if (fila) enviarCorreo(h, fila);
 }
 
 /** Crea el PDF de una fila y lo manda. La sugerencia ya esta guardada: un fallo aqui solo deja el correo pendiente */
 function enviarCorreo(h, n) {
+  var intento = String(h.getRange(n, 13).getValue()).split('|')[2] || 1;
   try {
     var v = h.getRange(n, 1, 1, CABECERA_MEJORAS.length).getValues()[0];
     var fotos = [];
@@ -273,6 +326,7 @@ function enviarCorreo(h, n) {
     h.getRange(n, 13).setValue('Enviado');
   } catch (err) {
     console.error('Correo de la fila ' + n + ': ' + err);
+    h.getRange(n, 13).setValue('Error|' + intento);
   }
 }
 
@@ -299,7 +353,10 @@ function crearPdf(v, fotos) {
     cuerpo.appendParagraph(String(v[9])).setHeading(DocumentApp.ParagraphHeading.NORMAL);
     if (fotos.length) {
       cuerpo.appendParagraph('Fotos').setHeading(DocumentApp.ParagraphHeading.HEADING3);
-      for (var i = 0; i < fotos.length; i++) ajustar(cuerpo.appendImage(fotos[i]), 430, 430);
+      for (var i = 0; i < fotos.length; i++) {
+        try { ajustar(cuerpo.appendImage(fotos[i]), 430, 430); }
+        catch (err) { cuerpo.appendParagraph('(La foto ' + (i + 1) + ' no se ha podido insertar)'); }
+      }
     }
     doc.saveAndClose();
     return DriveApp.getFileById(doc.getId()).getAs('application/pdf').setName(nombre + '.pdf');
@@ -316,7 +373,7 @@ function ajustar(img, ancho, alto) {
 /** Estado de las sugerencias de quien pregunta: solo si conoce la clave de cada una */
 function estadosSugerencias(ev) {
   if (!Array.isArray(ev.consultas)) return json({ ok: false, error: 'consulta no valida' });
-  var h = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(HOJA_MEJORAS);
+  var h = libro().getSheetByName(HOJA_MEJORAS);
   var porId = {};
   if (h) filas(h).forEach(function (f) { porId[f[14]] = f; });
   var estados = [];
@@ -333,6 +390,7 @@ function estadosSugerencias(ev) {
  * manda un correo de prueba con un PDF de ejemplo al correo de la casilla B1 de Configuración.
  */
 function prepararSugerencias() {
+  PropertiesService.getScriptProperties().setProperty('LIBRO', SpreadsheetApp.getActiveSpreadsheet().getId());
   hojaMejoras();
   var para = correoDestino();
   carpetaMejoras();
