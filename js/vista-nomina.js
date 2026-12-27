@@ -37,10 +37,19 @@ export function usoDelMes(p, ym) {
     const r = P.resumenMes(p.relevo, a, m, true, bajas, (d) => !!B.enBaja(d, deAccidente));
     // El calendario marca más días «V» que jornadas de vacaciones se pagan (200 h al año, art. 33): se reparten.
     // Si una baja cae sobre días de vacaciones, esas jornadas se descuentan como cualquier otra de baja.
-    let totalV = 0;
-    for (let d = new Date(a, 0, 1); d.getFullYear() === a; d = D.sumarDias(d, 1)) if (D.turno(p.relevo, d) === 'V') totalV++;
+    // Se reparte con redondeo acumulado: así los doce meses suman justo las 25 jornadas
+    const deBaja = bajas.length ? (d) => !!B.enBaja(d, bajas) : () => false;
+    let totalV = 0, antes = 0, hasta = 0, vacAntes = 0, vacHasta = 0;
+    for (let d = new Date(a, 0, 1); d.getFullYear() === a; d = D.sumarDias(d, 1)) {
+      if (P.turnoReal(p.relevo, d) !== 'V') continue;
+      totalV++;
+      const trabajada = deBaja(d) ? 0 : 1;
+      if (d.getMonth() < m) { antes++; vacAntes += trabajada; }
+      if (d.getMonth() <= m) { hasta++; vacHasta += trabajada; }
+    }
     const pagadas = totalV > 25 ? 25 / totalV : 1, medios = (x) => Math.round(x * pagadas * 2) / 2;
-    r.vacaciones = medios(r.vacaciones); r.baja += medios(r.vacBaja);
+    r.vacaciones = medios(vacHasta) - medios(vacAntes);
+    r.baja += Math.max(0, medios(hasta) - medios(antes) - r.vacaciones);
     return { tipo: 'relevos', trabajados: r.trabajados, noches: r.noches, festivos: r.festivos, salidas: r.salidas, bajas: r.baja, vacaciones: r.vacaciones, diasTpp: r.trabajados + r.vacaciones, it: B.diasITMes(a, m, bajas), accidente, horasExtra: 0, futuro };
   }
   if (p.tipo === 'oficina') {

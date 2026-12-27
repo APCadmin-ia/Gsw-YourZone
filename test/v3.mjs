@@ -334,5 +334,16 @@ t('«de extra en mi nómina» es la paga', !/Salario/.test(nom('cuánto cobro de
   localStorage.removeItem('gsw2.bajas');
 }
 
+t('paga y nómina en cualquier orden', nom('cuánto cobro de paga extra y nómina en marzo') === nom('cuánto cobro de nómina y paga extra en marzo') && /Salario/.test(nom('cuánto cobro de paga extra y nómina en marzo')), nom('cuánto cobro de paga extra y nómina en marzo'));
+t('buscar teléfono con guiones', C.buscar('91-50', [{ nombre: 'Taller', numero: '9150' }]).length === 1);
+{
+  const V = await import('../js/vista-nomina.js');
+  localStorage.removeItem('gsw2.bajas'); localStorage.removeItem('gsw2.cambios');
+  for (const relevo of ['A', 'B', 'C', 'D', 'E']) {
+    let vac = 0; for (let m = 1; m <= 12; m++) vac += V.usoDelMes({ tipo: 'relevos', relevo }, `2027-${String(m).padStart(2, '0')}`).vacaciones;
+    t(`relevo ${relevo}: 25 jornadas de vacaciones al año`, vac === 25, vac);
+  }
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

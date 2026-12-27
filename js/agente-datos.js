@@ -61,7 +61,7 @@ export function mesPreguntado(s, ref, anios) {
   }
   // «marzo pasado», aunque estemos en marzo, es el del año anterior
   // Una paga con su mes («la paga de marzo»): se abona el día 15, así que se sabe si ya pasó o está por llegar
-  if (m >= 0 && !anio && has(s, / (paga|extra) /)) {
+  if (m >= 0 && !anio && has(s, / (paga|extra) /) && !has(s, CON_PAGA)) {
     const pagada = m < ref.getMonth() || (m === ref.getMonth() && ref.getDate() > 15);
     if (has(s, / (cobre|gane|ingrese|cobrado|pagaron|ultima|anterior|pasada|pasado) /)) return X.ymDe(ref.getFullYear() - (pagada ? 0 : 1), m);
     if (has(s, / (proxima|proximo|siguiente|que viene|cobrare|voy a cobrar) /)) return X.ymDe(ref.getFullYear() + (pagada ? 1 : 0), m);
@@ -84,6 +84,9 @@ export function mesPreguntado(s, ref, anios) {
 const RELATIVO = / (este mes|mes pasado|pasado mes|mes anterior|ultimo mes|mes que viene|proximo mes|mes proximo|siguiente mes|mes siguiente) /;
 const POR_PAGA = / (proxima|siguiente|ultima|anterior|pasada) (paga|extra)| (paga|extra) (extra )?(que viene|siguiente|proxima|anterior|pasada) /;
 const nombraMes = (s) => POR_PAGA.test(s) || MESES.some((m) => s.includes(` ${m} `)) || RELATIVO.test(s) || / 20\d\d /.test(s);
+
+/** «con la paga», «nómina y extra», «extra más sueldo»: se pide el mes entero, en cualquier orden */
+const CON_PAGA = / (y|con|mas) (la |mi )?((proxima|siguiente|ultima) )?(paga|extra) | (paga|extra)( extra)? (y|con|mas) (la |mi |el )?(nomina|sueldo|salario) /;
 
 const PRECIOS = [
   { re: / (nocturn\w*|noche|noches) /, campo: 'nocturno_hora', nombre: 'La hora de nocturnidad', art: 17 },
@@ -225,7 +228,7 @@ export function nomina(q, ctx) {
   // Solo la paga; «nómina y paga extra» o «con la paga» piden el mes entero
   // «de extra en mi nómina» pide la paga; «nómina y extra» o «con la extra», el mes entero
   const pideSoloPaga = has(s, / (paga|extra) /) && (has(s, / de (la |mi )?(paga )?extra | de (la|mi) paga /) || !has(s, / (nomina|sueldo|salario) /));
-  if (pideSoloPaga && !has(s, / (y|con|mas) (la |mi )?((proxima|siguiente|ultima) )?(paga|extra) /)) {
+  if (pideSoloPaga && !has(s, CON_PAGA)) {
     if (tipo === 'eventual') return { texto: 'Para eventuales la app no calcula el reparto de las pagas extra: míralo en tu nómina.' };
     const paga = r.lineas.find((x) => x.id === 'paga');
     if (!paga) return { texto: `En ${X.nombreMes(ym)} no hay paga extra: son en marzo, julio, octubre y diciembre.` };
