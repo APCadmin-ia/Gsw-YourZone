@@ -40,6 +40,8 @@ export function pintarSugerencias() {
 }
 
 let turno = 0;
+// Borradores con fotos aún preparándose: no se reabren, para que un formulario antiguo no pise cambios nuevos
+const conFotosEnCurso = new Set();
 async function pintarLista() {
   const caja = document.querySelector('[data-id="su-mias"]');
   if (!caja) return;
@@ -59,6 +61,7 @@ async function pintarLista() {
 
 async function abrir(id) {
   vibrar();
+  if (conFotosEnCurso.has(id)) return toast('Aún se están preparando las fotos');
   let s = await almacen.leer(id);
   if (!s) return pintarLista();
   if (!S.editable(s)) return detalle(s);
@@ -152,6 +155,7 @@ function formulario(original) {
   let procesando = 0;
   const anadir = async (elegidas) => {
     procesando++;
+    conFotosEnCurso.add(s.id);
     v.querySelector('[type="submit"]').disabled = true;
     decir('');
     for (const a of elegidas) {
@@ -161,7 +165,8 @@ function formulario(original) {
     procesando--;
     if (!procesando) v.querySelector('[type="submit"]').disabled = false;
     pintarFotos();
-    guardar();
+    await guardar();
+    if (!procesando) conFotosEnCurso.delete(s.id);
   };
   subir.onchange = () => {
     const elegidas = [...subir.files];
