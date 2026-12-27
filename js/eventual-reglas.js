@@ -73,7 +73,7 @@ export function calculadorTramos(cfg, trabajados = []) {
   const llevado = (ancla, hasta) => { // días «de convenio» desde ancla hasta hasta (sin incluirlo)
     let m = 0;
     while (sumarMeses(ancla, m + 1) <= hasta) m++;
-    return m * 30 + Math.min(29, Math.round((hasta - sumarMeses(ancla, m)) / 864e5));
+    return m * 30 + Math.min(30, Math.round((hasta - sumarMeses(ancla, m)) / 864e5));
   };
   const serie = (inicio, tramoInicial) => {
     const t0 = aFecha(inicio);
