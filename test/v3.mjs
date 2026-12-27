@@ -293,5 +293,9 @@ t('«paga extra que viene» en abril es julio', AG.mesPreguntado(' cuanto cobro 
   t('hay día de vacaciones en la prueba', !!v);
 }
 
+t('plus: avisa del mínimo de una hora', /más de 1 hora/.test(nom('cuánto cobro si hago una hora de noche') || nom('cuánto vale la hora de domingo')), nom('cuánto vale la hora de domingo'));
+t('«en total con la próxima paga» es el mes entero', /Salario/.test(nom('cuánto cobro en total con la próxima paga extra', { ref: new Date(2027, 2, 10) })), nom('cuánto cobro en total con la próxima paga extra', { ref: new Date(2027, 2, 10) }));
+t('«cuánto cobré en la última paga» responde', !/dime de qué mes/.test(nom('cuánto cobré en la última paga extra', { ref: new Date(2027, 7, 10) })), nom('cuánto cobré en la última paga extra', { ref: new Date(2027, 7, 10) }));
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

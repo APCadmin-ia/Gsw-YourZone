@@ -144,6 +144,8 @@ export function nomina(q, ctx) {
     if (!tabla) return sinTabla;
     if (!esc) return { texto: sinDatos };
     const jornada = datos.reglas.horas_jornada;
+    // arts. 17 y 18: una hora o menos no genera el plus; con más de 4 se cobra la jornada entera
+    const umbral = ' Solo se cobra si trabajas más de 1 hora en ese tramo; con más de 4 horas se paga la jornada entera.';
     const enBruto = has(s, / (neto|neta|netos|netas) /) ? ' Es en bruto: el neto depende de tu IRPF y tu Seguridad Social.' : '';
     if (extraH) {
       const cat = tabla.quinquenios.find((x) => x.categoria === p.categoria);
@@ -163,9 +165,9 @@ export function nomina(q, ctx) {
     if (conceptos.length > 1) {
       // puede preguntar por los dos por separado o por una jornada que reúne ambos: se dan las dos cosas
       const total = conceptos.reduce((v, x) => v + esc[x.campo], 0);
-      return { texto: `En tu escalón ${p.escalon}, por hora: nocturnidad ${X.euros(esc.nocturno_hora)} y sábado, domingo o festivo ${X.euros(esc.plus_sdf_hora)} (por jornada de ${jornada} h: ${X.euros(esc.nocturno_hora * jornada)} y ${X.euros(esc.plus_sdf_hora * jornada)}). Si la jornada es a la vez de noche y en sábado, domingo o festivo se suman los dos: ${X.euros(total)} la hora, ${X.euros(total * jornada)} la jornada (arts. 17 y 18, tabla ${tabla.id}).${enBruto}` };
+      return { texto: `En tu escalón ${p.escalon}, por hora: nocturnidad ${X.euros(esc.nocturno_hora)} y sábado, domingo o festivo ${X.euros(esc.plus_sdf_hora)} (por jornada de ${jornada} h: ${X.euros(esc.nocturno_hora * jornada)} y ${X.euros(esc.plus_sdf_hora * jornada)}). Si la jornada es a la vez de noche y en sábado, domingo o festivo se suman los dos: ${X.euros(total)} la hora, ${X.euros(total * jornada)} la jornada (arts. 17 y 18, tabla ${tabla.id}).${umbral}${enBruto}` };
     }
-    return { texto: `${concepto.nombre} en tu escalón ${p.escalon} es de ${X.euros(esc[concepto.campo])}: ${X.euros(esc[concepto.campo] * jornada)} por una jornada de ${jornada} h (art. ${concepto.art}, tabla ${tabla.id}).${enBruto}` };
+    return { texto: `${concepto.nombre} en tu escalón ${p.escalon} es de ${X.euros(esc[concepto.campo])}: ${X.euros(esc[concepto.campo] * jornada)} por una jornada de ${jornada} h (art. ${concepto.art}, tabla ${tabla.id}).${umbral}${enBruto}` };
   }
 
   // Lo mío
@@ -202,14 +204,14 @@ export function nomina(q, ctx) {
   // Un año sin mes («cuánto cobro en 2026») no se contesta con la previsión de otro periodo
   if (/ 20\d\d /.test(s) && !MESES.some((m) => s.includes(` ${m} `)) && !RELATIVO.test(s)) return { texto: 'Calculo mes a mes: dime de qué mes, por ejemplo «cuánto cobro en marzo».' };
   // «¿cuánto cobré?» sin decir cuándo: no se responde con una previsión
-  if (meses > 1 || (!meses && !RELATIVO.test(s) && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /))) return pideMes;
+  if (meses > 1 || (!meses && !nombraMes(s) && has(s, / (cobre|gane|ingrese|cobrado|pagaron) /))) return pideMes;
   if (!u.params.length) return { texto: SIN_DATOS };
   if (!anios.includes(+ym.slice(0, 4))) return { texto: `Solo puedo calcular los meses con calendario cargado (${anios.join(', ')}).` };
   const r = calcular(ym);
   if (r.faltan === 'calendario') return { texto: 'No se ha podido cargar el calendario de ese año. Conéctate y vuelve a abrir la app.' };
   if (r.faltan) return { texto: r.faltan === 'tabla' ? `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` : `Para ${X.nombreMes(ym)} no tengo tus datos. Revisa Ajustes > Mis datos de nómina.` };
   // Solo la paga; «nómina y paga extra» o «con la paga» piden el mes entero
-  if (has(s, / (paga|extra) /) && !has(s, / (nomina|sueldo|salario) | (y|con|mas) (la |mi )?(paga|extra) /)) {
+  if (has(s, / (paga|extra) /) && !has(s, / (nomina|sueldo|salario) | total | (y|con|mas) (la |mi )?((proxima|siguiente|ultima) )?(paga|extra) /)) {
     if (tipo === 'eventual') return { texto: 'Para eventuales la app no calcula el reparto de las pagas extra: míralo en tu nómina.' };
     const paga = r.lineas.find((x) => x.id === 'paga');
     if (!paga) return { texto: `En ${X.nombreMes(ym)} no hay paga extra: son en marzo, julio, octubre y diciembre.` };
