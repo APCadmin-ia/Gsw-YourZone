@@ -262,5 +262,15 @@ t('«¿cuánto cobré?» sin mes: que diga cuál', /dime de qué mes/.test(nom('
   t('paga de quien entra en abril: media paga', medio && Math.abs(medio.salario - entero.salario * 91 / 181) < 0.02, JSON.stringify(medio));
 }
 
+{
+  const V = await import('../js/vista-nomina.js');
+  localStorage.removeItem('gsw2.bajas');
+  const alta = X.limpiarUsuario({ params: [{ desde: '2026-01', escalon: 18, categoria: 'Oficial 1', antiguedad: '2027-04-16', tpp: 0 }] });
+  const p = { tipo: 'relevos', relevo: 'A', zona: 'Hornos' };
+  const antes = V.calcularConContexto(p, '2027-02', alta, datos), mes = V.calcularConContexto(p, '2027-04', alta, datos), sig = V.calcularConContexto(p, '2027-05', alta, datos);
+  const sal = (r) => r.lineas.find((x) => x.id === 'salario').importe;
+  t('antes del alta no hay nómina y el mes de alta va a medias', antes.faltan === 'alta' && Math.abs(sal(mes) - sal(sig) / 2) < 0.01, JSON.stringify([antes.faltan, sal(mes), sal(sig)]));
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

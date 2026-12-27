@@ -14,7 +14,7 @@ import { VERSION, LIMITES } from './config.js';
 
 const HOJA_COPIA = 'Copia';
 const TROZO = 30000; // una celda de Excel admite hasta 32.767 caracteres
-const K_DATOS = { relevos: ['gsw2.cambios', 'gsw2.bajas'], oficina: ['gsw2.vacaciones', 'gsw2.horasExtra', 'gsw2.bajas'], eventual: ['gsw2.jornadas'] };
+const K_DATOS = { relevos: ['gsw2.cambios', 'gsw2.bajas'], oficina: ['gsw2.vacaciones', 'gsw2.horasExtra', 'gsw2.bajas'], eventual: ['gsw2.jornadas', 'gsw2.bajas'] }; // las bajas son de la persona: van con cualquier tipo
 const K_TODAS = ['gsw2.perfil', 'gsw2.notas', 'gsw2.economico', 'gsw2.contactos', ...new Set(Object.values(K_DATOS).flat())];
 const MAX_BYTES = LIMITES.archivoMB * 1024 * 1024;
 const MAX_JSON = Math.floor(MAX_BYTES / 2); // caracteres de la copia oculta
@@ -54,7 +54,7 @@ export function datosActuales(tipo) {
   const d = { notas: P.notas(), economico: X.usuario(), contactos: CO.propios() };
   if (tipo === 'relevos') { d.cambios = P.cambios(); d.bajas = B.bajas(); }
   if (tipo === 'oficina') { d.vacaciones = O.vacaciones(); d.horasExtra = O.horasExtra(); d.bajas = B.bajas(); }
-  if (tipo === 'eventual') d.jornadas = E.jornadas();
+  if (tipo === 'eventual') { d.jornadas = E.jornadas(); d.bajas = B.bajas(); }
   return d;
 }
 
@@ -133,7 +133,7 @@ export function validarCopia(c) {
   const datos = { notas: limpiarNotas(d.notas), economico: X.limpiarUsuario(d.economico), contactos: CO.limpiarContactos(d.contactos) };
   if (perfil.tipo === 'relevos') { datos.cambios = limpiarCambios(d.cambios); datos.bajas = B.limpiarBajas(d.bajas); }
   if (perfil.tipo === 'oficina') { datos.vacaciones = O.limpiarVacaciones(d.vacaciones); datos.horasExtra = O.limpiarHoras(d.horasExtra); datos.bajas = B.limpiarBajas(d.bajas); }
-  if (perfil.tipo === 'eventual') datos.jornadas = E.limpiarJornadas(d.jornadas);
+  if (perfil.tipo === 'eventual') { datos.jornadas = E.limpiarJornadas(d.jornadas); datos.bajas = B.limpiarBajas(d.bajas); }
   return { perfil, datos, exportado: typeof c.exportado === 'string' ? c.exportado.slice(0, 30) : null };
 }
 

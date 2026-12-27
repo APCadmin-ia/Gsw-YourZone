@@ -192,6 +192,11 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
     if (b.antiguedad > 0 && h > 0 && b.cat.valor_hora) add('antiguedad', 'Antigüedad', b.nq * b.cat.valor_hora * h, `${catTxt}: ${f(h)} h × ${euros(b.cat.valor_hora)} por hora y quinquenio.`, true);
   } else if (b.antiguedad > 0) add('antiguedad', 'Antigüedad', b.antiguedad, `${catTxt}: ${euros(b.cat.fijo_mes)} por quinquenio.`);
 
+  if (opciones.fraccionMes < 1 && uso.tipo !== 'eventual') {
+    // mes de entrada en la empresa: sueldo y antigüedad solo por los días en plantilla
+    for (const x of res.lineas) if (x.id === 'salario' || x.id === 'antiguedad') { x.importe = redondear(x.importe * opciones.fraccionMes); x.estimado = true; }
+    res.avisos.push('Es tu mes de entrada en la empresa (según tu fecha de antigüedad): el sueldo y los pluses son una estimación en proporción a los días.');
+  }
   const salidasPeriodo = opciones.paga?.salidas || 0, diasITPeriodo = opciones.paga?.diasIT || 0;
   const diasDescuento = R.descuento_paga_dias ?? 120;
   if (uso.tipo !== 'eventual') {

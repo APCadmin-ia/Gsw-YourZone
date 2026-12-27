@@ -63,6 +63,15 @@ export function calcularConContexto(p, ym, u, datos) {
   // Sin el calendario de ese año no se calcula: saldría un mes sin noches, festivos ni jornadas
   if (!D.hayCalendario(+ym.slice(0, 4))) return { ym, faltan: 'calendario', lineas: [], avisos: [], bruto: 0, irpf: null, ss: null, neto: null };
   const uso = usoDelMes(p, ym), opciones = {};
+  // Antes de entrar en la empresa no hay nómina; el mes de entrada se calcula en proporción (la fecha es la de antigüedad)
+  const alta = X.vigente(u.params, ym)?.antiguedad || '';
+  if (alta && ym < alta.slice(0, 7)) return { ym, faltan: 'alta', lineas: [], avisos: [], bruto: 0, irpf: null, ss: null, neto: null };
+  if (alta && ym === alta.slice(0, 7) && +alta.slice(8) > 1) {
+    const dim = new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate(), fr = (dim - +alta.slice(8) + 1) / dim;
+    opciones.fraccionMes = fr;
+    // los eventuales ya cuentan solo los días apuntados; al resto se le reparte el mes
+    if (uso.tipo !== 'eventual') for (const k of ['trabajados', 'noches', 'festivos', 'vacaciones', 'diasTpp']) if (uso[k]) uso[k] = Math.round(uso[k] * fr * 2) / 2;
+  }
   const lista = mesesLista();
   if (uso.it && uso.it.d13 + uso.it.d415 > 0) {
     // La base de cada baja es la del mes anterior a su inicio, y no cambia aunque siga en otro mes.
@@ -164,6 +173,7 @@ function cajaPlegable(clave, id, titulo, resumenHtml, cuerpoHtml) {
 function tarjetaResultado(r, u, datos) {
   const nombre = X.nombreMes(r.ym);
   if (r.faltan === 'calendario') return h('<div class="tarjeta"><p class="ayuda">No se ha podido cargar el calendario de ese año. Conéctate y vuelve a abrir la app.</p></div>');
+  if (r.faltan === 'alta') return h(`<div class="tarjeta" data-id="nom-total"><p class="ayuda">Según tu fecha de antigüedad, en ${esc(nombre)} aún no estabas en la empresa. Si no es así, corrige la fecha en Ajustes.</p></div>`);
   if (r.faltan === 'tabla') return h(`<div class="tarjeta"><p class="ayuda">Todavía no tengo las tablas de sueldos de ${esc(nombre)}.</p></div>`);
   if (r.faltan === 'datos') return h(`<div class="tarjeta" data-id="nom-total"><p class="ayuda">Para ${esc(nombre)} no tengo tus datos: los que has guardado empiezan en un mes posterior. Añade tus datos «desde» un mes anterior.</p><button class="boton secundario" data-a="datos">Cambiar mis datos</button></div>`);
   const frag = document.createDocumentFragment();
@@ -232,7 +242,8 @@ function tarjetaSubir(sinDatos = false) {
 /** Añade a la comprobación las noches y festivos que dice tu calendario (solo si hay calendario de ese año) */
 function compararConCalendario(a, c) {
   const p = perfil();
-  if (!p || p.tipo !== 'relevos' || !a.ym || !D.hayCalendario(+a.ym.slice(0, 4))) return;
+  // una paga extra no lleva el sueldo del mes: no se compara con las jornadas
+  if (!p || p.tipo !== 'relevos' || !a.sueldo || !a.ym || !D.hayCalendario(+a.ym.slice(0, 4))) return;
   const uso = usoDelMes(p, a.ym), horas = X.datosEconomicos().reglas.horas_jornada;
   const fila = (id, concepto, trio, segun, palabra) => {
     const pagadas = (trio?.unidades || 0) / horas;
