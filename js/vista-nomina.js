@@ -39,8 +39,8 @@ export function usoDelMes(p, ym) {
   }
   if (p.tipo === 'oficina') {
     const r = O.resumenMesOficina(a, m, O.vacaciones(), O.horasExtra(), bajas);
-    // Horas extra en sábado, domingo o festivo: llevan además el plus SDF (art. 18); más de 4 h = jornada entera
-    const horasSdfExtra = O.horasPeriodo(a, m).dias.filter((x) => D.diaPlus(x.fecha)).reduce((s, x) => s + (x.horas > 4 ? 8 : x.horas), 0);
+    // Horas extra en sábado, domingo o festivo: llevan además el plus SDF (art. 18); más de 4 h = jornada entera y 1 h o menos no lo genera
+    const horasSdfExtra = O.horasPeriodo(a, m).dias.filter((x) => D.diaPlus(x.fecha)).reduce((s, x) => s + (x.horas > 4 ? 8 : x.horas > 1 ? x.horas : 0), 0);
     return { tipo: 'oficina', trabajados: r.trabajo, diasTpp: r.trabajo + r.vacaciones, noches: 0, festivos: 0, salidas: 0, bajas: r.baja, it: B.diasITMes(a, m, bajas), accidente, horasExtra: r.horas, horasSdfExtra, futuro };
   }
   const c = E.contador(a, m);

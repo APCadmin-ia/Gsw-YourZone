@@ -43,28 +43,28 @@ export function mesPreguntado(s, ref, anios) {
   const porDefecto = anios.includes(ref.getFullYear()) ? X.ymDe(ref.getFullYear(), ref.getMonth()) : X.ymDe(anios[0], 0);
   // Referencias relativas: siempre respecto a hoy (si ese año no tiene calendario, se dirá)
   const relativo = (n) => { const d = new Date(ref.getFullYear(), ref.getMonth() + n, 1); return X.ymDe(d.getFullYear(), d.getMonth()); };
-  if (has(s, / (mes pasado|mes anterior|ultimo mes) /)) return relativo(-1);
+  if (has(s, / (mes pasado|pasado mes|mes anterior|ultimo mes) /)) return relativo(-1);
   if (has(s, / este mes /)) return relativo(0); // «este mes» es el mes real, aunque no tenga calendario
   const anio = (s.match(/ (20\d\d) /) || [])[1];
   const m = MESES.findIndex((x) => s.includes(` ${x} `));
   if (m >= 0) return X.ymDe(anio ? +anio : (anios.includes(ref.getFullYear()) ? ref.getFullYear() : anios[0]), m);
-  if (has(s, / (mes que viene|proximo mes|siguiente mes) /)) return relativo(1);
+  if (has(s, / (mes que viene|proximo mes|mes proximo|siguiente mes|mes siguiente) /)) return relativo(1);
   return porDefecto;
 }
 
 /** Si la pregunta nombra un mes (por su nombre o «el que viene», «el anterior»…) */
-const RELATIVO = / (este mes|mes pasado|mes anterior|ultimo mes|mes que viene|proximo mes|siguiente mes) /;
+const RELATIVO = / (este mes|mes pasado|pasado mes|mes anterior|ultimo mes|mes que viene|proximo mes|mes proximo|siguiente mes|mes siguiente) /;
 const nombraMes = (s) => MESES.some((m) => s.includes(` ${m} `)) || RELATIVO.test(s) || / 20\d\d /.test(s);
 
 const PRECIOS = [
   { re: / (nocturn\w*|noche|noches) /, campo: 'nocturno_hora', nombre: 'La hora de nocturnidad', art: 17 },
-  { re: / (festivo|festivos|sabado|sabados|domingo|domingos|sdf|finde) /, campo: 'plus_sdf_hora', nombre: 'El plus de sábado, domingo y festivo, por hora,', art: 18 },
+  { re: / (festivo|festivos|sabado|sabados|domingo|domingos|sdf|finde|fin de semana|fines de semana) /, campo: 'plus_sdf_hora', nombre: 'El plus de sábado, domingo y festivo, por hora,', art: 18 },
 ];
 
 // Palabras que puede llevar una pregunta sobre «cuánto cobro un mes». Si hay alguna más, se pregunta otra cosa
 // (un permiso, las vacaciones, un supuesto…) y es mejor no contestar con el sueldo del mes.
 const DE_UN_MES = new Set((`cuanto cuanta que voy vas a cobrar cobro cobrare cobre cobraria gano ganare ganar ingreso ingresare me toca corresponde
-  mi mis la el de del en para este ese mes que viene pasado anterior proximo siguiente ultimo nomina sueldo neto bruto salario paga extra
+  mi mis la el de del en para este ese mes que viene pasado anterior proximo siguiente ultimo nomina sueldo neto bruto salario paga extra con
   es sera seria va y aproximadamente mas o menos tengo limpio sale saldra queda quedara dinero total ${MESES.join(' ')}`).split(/\s+/));
 const esDeUnMes = (s) => s.trim().split(' ').every((w) => DE_UN_MES.has(w) || /^20\d\d$/.test(w));
 
@@ -107,7 +107,7 @@ export function nomina(q, ctx) {
       const cat = tabla.quinquenios.find((x) => x.categoria === p.categoria);
       const nq = cat ? X.quinquenios(p.antiguedad, ym, datos.reglas.años_por_quinquenio) : 0;
       const valor = (esc.calculo_horas_extra_mes + nq * (cat?.fijo_mes || 0)) * datos.reglas.pagas_al_año / datos.reglas.horas_año * (1 + datos.reglas.recargo_hora_extra);
-      const finde = has(s, PRECIOS[1].re) ? ` En sábado, domingo o festivo se suma además el plus de ${X.euros(esc.plus_sdf_hora)} la hora: unos ${X.euros(valor + esc.plus_sdf_hora)} en total (con más de 4 h, el plus se cobra por la jornada entera).` : '';
+      const finde = has(s, PRECIOS[1].re) ? ` Si en sábado, domingo o festivo haces más de 1 hora, se suma el plus de ${X.euros(esc.plus_sdf_hora)} la hora: unos ${X.euros(valor + esc.plus_sdf_hora)} en total (con más de 4 h, el plus se cobra por la jornada entera).` : '';
       const noche = has(s, PRECIOS[0].re) ? ' Si es de noche, la app no calcula ningún recargo de nocturnidad sobre las horas extra: confírmalo en tu nómina.' : '';
       return { texto: `Tu hora extra (escalón ${p.escalon}${nq ? `, con ${plural(nq, 'quinquenio', 'quinquenios')}` : ''}) sale a unos ${X.euros(valor)}, con el recargo del 75 % (art. 23).${finde}${noche} También puedes compensarla: 1 hora extra da 2 horas de descanso.` };
     }
@@ -147,12 +147,15 @@ export function nomina(q, ctx) {
   const cuanto = has(s, / (cuanto|cuanta|que) .*(cobro|cobrare|cobrar|cobre|gano|ganare|ingreso|ingresare) /) || has(s, / (mi|la) nomina (de|del) /) ||
     has(s, / (cuanto|cuanta) .*(neto|bruto|sueldo|paga extra|de paga) /) || has(s, / (mi) (sueldo|neto|bruto|salario|paga extra) /);
   if (!cuanto || !esDeUnMes(s)) return null;
+  // Un año sin mes («cuánto cobro en 2026») no se contesta con la previsión de otro periodo
+  if (/ 20\d\d /.test(s) && !MESES.some((m) => s.includes(` ${m} `)) && !RELATIVO.test(s)) return { texto: 'Calculo mes a mes: dime de qué mes, por ejemplo «cuánto cobro en marzo».' };
   if (!u.params.length) return { texto: SIN_DATOS };
   if (!anios.includes(+ym.slice(0, 4))) return { texto: `Solo puedo calcular los meses con calendario cargado (${anios.join(', ')}).` };
   const r = calcular(ym);
   if (r.faltan === 'calendario') return { texto: 'No se ha podido cargar el calendario de ese año. Conéctate y vuelve a abrir la app.' };
   if (r.faltan) return { texto: r.faltan === 'tabla' ? `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ym)}.` : `Para ${X.nombreMes(ym)} no tengo tus datos. Revisa Ajustes > Mis datos de nómina.` };
-  if (has(s, / paga /)) {
+  // Solo la paga; «nómina y paga extra» o «con la paga» piden el mes entero
+  if (has(s, / paga /) && !has(s, / (nomina|sueldo|salario) | (y|con|mas) (la |mi )?paga /)) {
     if (tipo === 'eventual') return { texto: 'Para eventuales la app no calcula el reparto de las pagas extra: míralo en tu nómina.' };
     const paga = r.lineas.find((x) => x.id === 'paga');
     if (!paga) return { texto: `En ${X.nombreMes(ym)} no hay paga extra: son en marzo, julio, octubre y diciembre.` };

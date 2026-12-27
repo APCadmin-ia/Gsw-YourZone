@@ -200,7 +200,7 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   }
   if (uso.noches > 0) add('nocturno', 'Nocturnidad', uso.noches * horas * b.esc.nocturno_hora, `${f(uso.noches)} ${uso.noches === 1 ? 'noche' : 'noches'} × ${horas} h × ${euros(b.esc.nocturno_hora)} la hora (art. 17).`, true);
   if (uso.festivos > 0) add('festivo', 'Plus sábado, domingo y festivo', uso.festivos * horas * b.esc.plus_sdf_hora, `${f(uso.festivos)} ${uso.festivos === 1 ? 'día' : 'días'} × ${horas} h × ${euros(b.esc.plus_sdf_hora)} la hora (art. 18).`, true);
-  if (uso.horasSdfExtra > 0) add('festivo', 'Plus sábado, domingo y festivo', uso.horasSdfExtra * b.esc.plus_sdf_hora, `${f(uso.horasSdfExtra)} h extra hechas en sábado, domingo o festivo × ${euros(b.esc.plus_sdf_hora)} la hora (art. 18; con más de 4 h se cobra la jornada entera).`, true);
+  if (uso.horasSdfExtra > 0) add('festivo', 'Plus sábado, domingo y festivo', uso.horasSdfExtra * b.esc.plus_sdf_hora, `${f(uso.horasSdfExtra)} h extra hechas en sábado, domingo o festivo × ${euros(b.esc.plus_sdf_hora)} la hora (art. 18; más de 1 h, y con más de 4 h la jornada entera).`, true);
   const tpp = (b.t.tpp || []).find((x) => x.puntos === b.p.tpp);
   const diasTpp = uso.diasTpp ?? (uso.trabajados || 0); // con vacaciones incluidas: en ellas se mantienen los complementos del puesto (art. 26)
   if (b.p.tpp > 0 && tpp && diasTpp > 0) add('tpp', 'Plus tóxico, penoso y peligroso', diasTpp * horas * tpp.euros_hora, `${f(diasTpp)} ${diasTpp === 1 ? 'día' : 'días'}${uso.diasTpp > uso.trabajados ? ' (vacaciones incluidas, art. 26)' : ''} × ${horas} h × ${euros(tpp.euros_hora)} la hora (${f(tpp.puntos)} ${tpp.puntos === 1 ? 'punto' : 'puntos'}, art. 19).`, true);

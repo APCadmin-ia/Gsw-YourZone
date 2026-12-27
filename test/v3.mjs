@@ -199,5 +199,10 @@ t('hora extra en sábado suma el plus', /en total/.test(nom('cuánto cobro por u
   t('febrero entero de baja: sin prorrata ni base', r.baseCot === 0, JSON.stringify([r.baseCot, r.bruto, r.neto]));
 }
 
+t('fin de semana = sábado', nom('cuánto cobro por una hora extra el fin de semana') === nom('cuánto cobro por una hora extra el sábado'));
+t('nómina y paga: el mes entero', /brutos/.test(nom('cuánto cobro de nómina y paga extra en marzo')) && /Salario/.test(nom('cuánto cobro de nómina y paga extra en marzo')), nom('cuánto cobro de nómina y paga extra en marzo'));
+t('mes próximo y mes siguiente', AG.mesPreguntado(' cuanto cobro el mes proximo ', new Date(2027, 1, 10), [2027]) === '2027-03' && AG.mesPreguntado(' el mes siguiente ', new Date(2027, 1, 10), [2027]) === '2027-03');
+t('un año sin mes no da otro periodo', /dime de qué mes/.test(nom('cuánto cobro en 2026')), nom('cuánto cobro en 2026'));
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

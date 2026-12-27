@@ -101,7 +101,11 @@ export function analizarTexto(texto) {
   out.tpp = trio('plus ppt');
   out.noct = trio('plus nocturno');
   out.sdf = trio('plus sdf');
-  const ss = ['trab.cont', 'trab.desempleo', 'trab.formac'].map(f);
+  // Si un concepto de Seguridad Social sale en varias líneas, se suman bases e importes (el porcentaje es el mismo)
+  const ss = ['trab.cont', 'trab.desempleo', 'trab.formac'].map((k) => {
+    const l = (filasDe(k) || []).filter((v) => v.length >= 3);
+    return l.length ? [l[0][0], r2(l.reduce((s, v) => s + v[1], 0)), r2(l.reduce((s, v) => s + v[2], 0))] : null;
+  });
   if (ss.every((v) => v && v.length >= 3)) { out.ssPct = r2(ss.reduce((s, v) => s + v[0], 0)); out.baseCot = ss[0][1]; out.ssImporte = r2(ss.reduce((s, v) => s + v[2], 0)); out.ssBases = ss.map((v) => v[1]); }
   const ir = f('retencion a cta. irpf'); if (ir) out.irpfImporte = ir[ir.length - 1];
   const rem = f('remun. total'); if (rem) out.remuneracion = rem[0];
