@@ -63,6 +63,11 @@ export function calcularConContexto(p, ym, u, datos) {
   // Sin el calendario de ese año no se calcula: saldría un mes sin noches, festivos ni jornadas
   if (!D.hayCalendario(+ym.slice(0, 4))) return { ym, faltan: 'calendario', lineas: [], avisos: [], bruto: 0, irpf: null, ss: null, neto: null };
   const uso = usoDelMes(p, ym), opciones = {};
+  // Art. 26: horas de festivo por día de vacaciones = 8 × (2/7 + festivos de lunes a viernes del año ÷ días del año)
+  const anio = +ym.slice(0, 4);
+  const entreSemana = D.listaFestivos().filter((f) => f.fecha.getFullYear() === anio && f.fecha.getDay() > 0 && f.fecha.getDay() < 6).length;
+  const diasAnio = (Date.UTC(anio + 1, 0, 1) - Date.UTC(anio, 0, 1)) / 864e5;
+  if (entreSemana) uso.horasSdfVacaciones = Math.round(datos.reglas.horas_jornada * (2 / 7 + entreSemana / diasAnio) * 100) / 100;
   const lista = mesesLista();
   if (uso.it && uso.it.d13 + uso.it.d415 > 0) {
     // La base de cada baja es la del mes anterior a su inicio, y no cambia aunque siga en otro mes.

@@ -284,5 +284,14 @@ t('«paga extra que viene» en abril es julio', AG.mesPreguntado(' cuanto cobro 
   t('la nota del contacto no se pierde al restaurar', CO.propios().length === 1 && CO.propios()[0].nota === 'turno de noche', JSON.stringify(CO.propios()));
 }
 
+{
+  const V = await import('../js/vista-nomina.js');
+  localStorage.removeItem('gsw2.bajas');
+  localStorage.removeItem('gsw2.cambios');
+  const v = [...Array(12).keys()].map((i) => V.calcularConContexto({ tipo: 'relevos', relevo: 'A', zona: 'Hornos' }, `2027-${String(i + 1).padStart(2, '0')}`, u, datos).lineas.find((x) => x.id === 'vacaciones')).find(Boolean);
+  t('plus de vacaciones 2027 según el art. 26 (12 festivos entre semana)', !v || /2,55 h de festivo/.test(v.texto), v?.texto);
+  t('hay día de vacaciones en la prueba', !!v);
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

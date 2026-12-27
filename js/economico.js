@@ -219,7 +219,7 @@ export function calcularMes(ym, uso, u, datos = DATOS, opciones = {}) {
   // ---- Vacaciones: se paga el día normal (ya incluido en el sueldo) más una media de nocturnidad y festivo ----
   const nVac = uso.tipo === 'relevos' ? uso.vacaciones || 0 : 0;
   if (nVac > 0) {
-    const hn = R.vacaciones_horas_noche_dia ?? 2.67, hs = R.vacaciones_horas_sdf_dia ?? 2.57;
+    const hn = R.vacaciones_horas_noche_dia ?? 2.67, hs = uso.horasSdfVacaciones ?? R.vacaciones_horas_sdf_dia ?? 2.57; // del calendario del año si lo hay (art. 26)
     add('vacaciones', 'Plus medio de las vacaciones', nVac * (hn * b.esc.nocturno_hora + hs * b.esc.plus_sdf_hora),
       `${f(nVac)} ${nVac === 1 ? 'día' : 'días'} de vacaciones × (${f(hn)} h de nocturnidad y ${f(hs)} h de festivo por día, a precio de tabla).`, true);
   }
