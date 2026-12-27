@@ -501,7 +501,7 @@ function burbujaBot(r, animar = true) {
   if (r.paraMejorar) {
     const e = h('<div class="sugerencias"><button class="sugerencia">Enviar mi pregunta para mejorar el agente</button></div>');
     // solo el botón envía (no el hueco de al lado), y una sola vez
-    $('button', e).onclick = (ev) => { ev.currentTarget.disabled = true; enviar('pregunta_no_entendida', perfil(), { texto: r.paraMejorar }); e.replaceChildren(document.createTextNode('Enviada. ¡Gracias!')); };
+    $('button', e).onclick = (ev) => { ev.currentTarget.disabled = true; enviar('pregunta_no_entendida', perfil(), { texto: r.paraMejorar, pedida: true }); e.replaceChildren(document.createTextNode('Enviada. ¡Gracias!')); };
     chat.append(e);
   }
   if (r.sugerencias) {
@@ -852,6 +852,7 @@ function pantallaRegistro() {
     try { guardarPerfil({ nombre: nombre.value, tipo, zona: zona.value, relevo: tipo === 'relevos' ? relevo : null, puesto: lec.puestoNombre }); } catch { toast('Revisa los datos'); return; }
     C.borrarDatosTipo(); // un registro nuevo nunca tiene datos de trabajo
     let eco0 = lec.entrada ? X.ponerDato(null, 'params', lec.entrada) : null; // datos de nómina nuevos (o vacíos)
+    if (lec.delMes) eco0 = X.ponerDato(eco0, 'params', lec.delMes);
     if (lec.irpf) eco0 = X.ponerDato(eco0, 'irpf', lec.irpf);
     X.guardarUsuario(eco0);
     v.style.transition = 'opacity .3s'; v.style.opacity = 0;

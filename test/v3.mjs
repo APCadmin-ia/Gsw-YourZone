@@ -250,5 +250,9 @@ t('noche o festivo: los dos por separado', /35,68/.test(nom('cuánto cobro de no
   t('eventual: antigüedad por horas trabajadas', !cero.lineas.some((x) => x.id === 'antiguedad') && Math.abs(diez.lineas.find((x) => x.id === 'antiguedad').importe - 0.39 * 80) < 0.01);
 }
 
+t('«cobraré en enero» en diciembre es el siguiente', AG.mesPreguntado(' cuanto cobrare en enero ', new Date(2027, 11, 5), [2027]) === '2028-01' && AG.mesPreguntado(' cuanto voy a cobrar en marzo ', new Date(2026, 11, 26), [2027]) === '2027-03');
+t('«las extras»: pide aclarar', /horas extra o a las pagas/.test(nom('cuánto me pagan las extras')), nom('cuánto me pagan las extras'));
+t('dos meses: que elija uno', /dime de qué mes/.test(nom('cuánto cobro en marzo y abril')), nom('cuánto cobro en marzo y abril'));
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

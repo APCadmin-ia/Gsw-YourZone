@@ -49,6 +49,8 @@ export function mesPreguntado(s, ref, anios) {
   const m = MESES.findIndex((x) => s.includes(` ${x} `));
   // En pasado («cuánto cobré en diciembre») es el último diciembre, no el que viene
   if (m >= 0 && !anio && has(s, / (cobre|gane|ingrese|cobrado|pagaron|pasado) /)) return X.ymDe(ref.getFullYear() - (m > ref.getMonth() ? 1 : 0), m);
+  // en futuro («cobraré en enero») es el siguiente que llegue
+  if (m >= 0 && !anio && m < ref.getMonth() && has(s, / (cobrare|ganare|ingresare|voy a cobrar|voy a ganar|vas a cobrar|cobraria) /)) return X.ymDe(ref.getFullYear() + 1, m);
   // «el próximo enero» o «enero que viene»: el siguiente que llegue
   if (m >= 0 && !anio && has(s, / (proximo|proxima|siguiente|que viene) /)) return X.ymDe(ref.getFullYear() + (m > ref.getMonth() ? 0 : 1), m);
   if (m >= 0) return X.ymDe(anio ? +anio : (anios.includes(ref.getFullYear()) ? ref.getFullYear() : anios[0]), m);
@@ -106,8 +108,13 @@ export function nomina(q, ctx) {
   const sinTabla = { texto: `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ymDatos)}.` };
 
   // Un año sin mes («en 2026») no se contesta con el dato de otro periodo
-  const sinMes = / 20\d\d /.test(s) && !MESES.some((m) => s.includes(` ${m} `)) && !RELATIVO.test(s);
+  const meses = MESES.filter((m) => s.includes(` ${m} `)).length;
+  const sinMes = (/ 20\d\d /.test(s) && !meses && !RELATIVO.test(s)) || meses > 1; // y con dos meses, que elija uno
   const pideMes = { texto: 'Lo miro mes a mes: dime de qué mes, por ejemplo «en marzo de 2027».' };
+
+  // «las extras» sin decir horas ni paga: puede ser cualquiera de las dos
+  if (has(s, / extras /) && !has(s, / (hora|horas|paga|pagas|nomina) /) && has(s, / (cuanto|precio|valor|vale|valen|pagan|cobro|cobrare) /) && soloCon(DE_PRECIO, s))
+    return { texto: '¿Te refieres a las horas extra o a las pagas extra? Pregúntame, por ejemplo, «cuánto vale una hora extra» o «cuánto cobro de paga extra en julio».' };
 
   // Precio de una hora o de un plus (no de un mes entero)
   // «se paga la hora» es el verbo: solo «la paga», «mi paga»… hablan de la paga
@@ -176,6 +183,7 @@ export function nomina(q, ctx) {
   if (!cuanto || !esDeUnMes(s)) return null;
   // Un año sin mes («cuánto cobro en 2026») no se contesta con la previsión de otro periodo
   if (/ 20\d\d /.test(s) && !MESES.some((m) => s.includes(` ${m} `)) && !RELATIVO.test(s)) return { texto: 'Calculo mes a mes: dime de qué mes, por ejemplo «cuánto cobro en marzo».' };
+  if (meses > 1) return pideMes;
   if (!u.params.length) return { texto: SIN_DATOS };
   if (!anios.includes(+ym.slice(0, 4))) return { texto: `Solo puedo calcular los meses con calendario cargado (${anios.join(', ')}).` };
   const r = calcular(ym);

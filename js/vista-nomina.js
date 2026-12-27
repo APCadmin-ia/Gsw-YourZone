@@ -357,6 +357,7 @@ export function hojaDatos() {
     const lec = eco.leer();
     if (!lec.entrada) { $('#d-aviso', v).textContent = 'Elige tu escalón (o tu puesto) para poder calcular.'; return; }
     let nuevo = X.ponerDato(X.usuario(), 'params', lec.entrada);
+    if (lec.delMes) nuevo = X.ponerDato(nuevo, 'params', lec.delMes);
     if (lec.irpf) nuevo = X.ponerDato(nuevo, 'irpf', lec.irpf);
     X.guardarUsuario(nuevo);
     if (lec.puestoNombre && lec.puestoNombre !== p.puesto) guardarPerfil({ ...perfil(), puesto: lec.puestoNombre });

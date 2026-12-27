@@ -83,7 +83,7 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
   nota();
 
   // Rellenar los campos con una nómina en PDF (nada se guarda hasta que la persona pulse «Guardar»)
-  let irpfLeido = null, antLeida = '';
+  let irpfLeido = null, antLeida = '', ymNomina = '';
   const poner = (c, v) => { const sel = q(c); if (!sel || v === null || v === undefined || v === '') return; const antes = sel.value; sel.value = String(v); if (sel.tagName === 'SELECT' && sel.value !== String(v)) sel.value = antes; };
   q('pdf').onchange = async () => {
     const archivo = q('pdf').files && q('pdf').files[0];
@@ -96,6 +96,7 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
       const p = NP.comprobar(a, datos).propuesta;
       poner('esc', p.escalon); poner('cat', p.categoria); poner('ant', p.antiguedad); poner('tpp', p.tpp);
       escAuto = false; catAuto = false;
+      ymNomina = a.ym;
       antLeida = p.antiguedad || ''; // aunque el campo no se vea en esta pantalla
       const inicio = datos.tablas[0].desde;
       if (mostrarDesde) poner('desde', sinDatos ? inicio : a.ym); // sin datos previos valen desde que empiezan las tablas, aunque la nómina sea anterior
@@ -135,7 +136,9 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
       } : null;
       const avisos = [];
       if (entrada && entrada.categoria && !entrada.antiguedad) avisos.push('Pon la fecha de antigüedad para contar los quinquenios.');
-      return { puestoNombre, entrada, irpf: irpfLeido, avisos };
+      // lo leído de una nómina queda además anotado en su mes: subir después una anterior no lo cambia
+      const delMes = entrada && ymNomina && ymNomina > entrada.desde ? { ...entrada, desde: ymNomina } : null;
+      return { puestoNombre, entrada, delMes, irpf: irpfLeido, avisos };
     },
   };
 }
