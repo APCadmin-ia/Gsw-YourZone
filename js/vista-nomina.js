@@ -68,7 +68,7 @@ export function calcularConContexto(p, ym, u, datos) {
     // La base de cada baja es la del mes anterior a su inicio, y no cambia aunque siga en otro mes.
     // Con varias bajas en el mes se usa la media de sus bases según los días pagados de cada una (todas cobran el mismo %).
     const a = +ym.slice(0, 4), m = +ym.slice(5) - 1;
-    let suma = 0, dias = 0, estimada = null, sinBase = false;
+    const bases = []; // { br (null = sin base: se estima), n días pagados }
     for (const baja of bajasQueDescuentan()) {
       const i = B.diasITMes(a, m, [baja]), n = i.d13 + i.d415;
       if (!n) continue;
@@ -78,13 +78,11 @@ export function calcularConContexto(p, ym, u, datos) {
       const prev = lista.includes(anterior) ? calcularConContexto(p, anterior, u, datos) : {};
       let br = prev.baseCot ? Math.round((prev.baseCot / (datos.reglas.dias_mes_it ?? 30) + Number.EPSILON) * 100) / 100 : null;
       // sin él, se usa la misma estimación que en el mes en que empezó la baja
-      if (!br && inicio < ym && lista.includes(inicio)) { br = calcularConContexto(p, inicio, u, datos).baseRegDia; estimada = br; }
-      if (br) { suma += br * n; dias += n; } else sinBase = true;
+      let estimada = false;
+      if (!br && inicio < ym && lista.includes(inicio)) { br = calcularConContexto(p, inicio, u, datos).baseRegDia; estimada = true; }
+      bases.push({ br, n, estimada });
     }
-    if (dias) {
-      const media = Math.round((suma / dias + Number.EPSILON) * 100) / 100;
-      if (estimada || sinBase) opciones.baseEstimada = media; else opciones.baseRegDia = media;
-    }
+    if (bases.length) opciones.bases = bases;
   }
   const pe = p.tipo === 'eventual' ? undefined : X.pagaExtra(ym, u, datos, 1);
   if (pe) {
@@ -291,12 +289,11 @@ function hojaNomina(a, c, { guardada = false } = {}) {
     if (p.escalon) {
       const previo = X.vigente(nuevo.params, a.ym);
       const entrada = { desde: a.ym, escalon: p.escalon, categoria: p.categoria || previo?.categoria || '', puestoId: previo?.puestoId || '', antiguedad: p.antiguedad || previo?.antiguedad || '', tpp: p.tpp ?? previo?.tpp ?? 0 };
-      const igual = previo && ['escalon', 'categoria', 'antiguedad', 'tpp'].every((k) => previo[k] === entrada[k]);
-      if (!igual) {
-        const inicio = datos?.tablas?.[0]?.desde;
-        if (!nuevo.params.length && inicio && a.ym >= inicio) entrada.desde = inicio; // sin datos previos: valen desde que empiezan las tablas
-        nuevo = X.ponerDato(nuevo, 'params', entrada);
-      }
+      const inicio = datos?.tablas?.[0]?.desde;
+      // sin datos previos valen además desde que empiezan las tablas
+      if (!nuevo.params.length && inicio && a.ym > inicio) nuevo = X.ponerDato(nuevo, 'params', { ...entrada, desde: inicio });
+      // siempre queda anotado en el mes de la nómina: así subir después una anterior no lo cambia
+      nuevo = X.ponerDato(nuevo, 'params', entrada);
     }
     if (p.irpfPct !== null) nuevo = X.ponerDato(nuevo, 'irpf', { desde: a.ym, pct: p.irpfPct, origen: 'nomina' });
     X.guardarUsuario(nuevo); cerrarHoja(); vibrar(); toast('Datos guardados'); refrescarTodo(true);

@@ -241,5 +241,14 @@ t('sin decir mes, el precio es el de hoy', nom('cuánto vale mi hora extra') ===
 t('domingo de noche: los dos pluses', /se suman/.test(nom('cuánto cobro un domingo de noche')) && /9,76/.test(nom('cuánto cobro un domingo de noche')) && /4,46/.test(nom('cuánto cobro un domingo de noche')), nom('cuánto cobro un domingo de noche'));
 t('«mi extra» es la paga', AG.nomina('cuánto cobro de mi extra en julio', ctx()).texto === AG.nomina('cuánto cobro de paga extra en julio', ctx()).texto, nom('cuánto cobro de mi extra en julio'));
 
+t('año sin mes en un precio: pide el mes', /dime de qué mes/.test(nom('cuánto vale mi hora extra en 2026')), nom('cuánto vale mi hora extra en 2026'));
+t('noche o festivo: los dos por separado', /35,68/.test(nom('cuánto cobro de noche o en festivo')) && /78,08/.test(nom('cuánto cobro de noche o en festivo')), nom('cuánto cobro de noche o en festivo'));
+{
+  const conAnt = X.limpiarUsuario({ params: [{ desde: '2026-01', escalon: 18, categoria: 'Oficial 1', antiguedad: '2017-07-05', tpp: 0 }] });
+  const cero = X.calcularMes('2027-02', { tipo: 'eventual', trabajados: 0, noches: 0, festivos: 0 }, conAnt, datos);
+  const diez = X.calcularMes('2027-02', { tipo: 'eventual', trabajados: 10, noches: 0, festivos: 0 }, conAnt, datos);
+  t('eventual: antigüedad por horas trabajadas', !cero.lineas.some((x) => x.id === 'antiguedad') && Math.abs(diez.lineas.find((x) => x.id === 'antiguedad').importe - 0.39 * 80) < 0.01);
+}
+
 console.log(`${ok} correctas, ${ko} fallos`);
 process.exit(ko ? 1 : 0);

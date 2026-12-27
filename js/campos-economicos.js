@@ -83,7 +83,7 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
   nota();
 
   // Rellenar los campos con una nómina en PDF (nada se guarda hasta que la persona pulse «Guardar»)
-  let irpfLeido = null;
+  let irpfLeido = null, antLeida = '';
   const poner = (c, v) => { const sel = q(c); if (!sel || v === null || v === undefined || v === '') return; const antes = sel.value; sel.value = String(v); if (sel.tagName === 'SELECT' && sel.value !== String(v)) sel.value = antes; };
   q('pdf').onchange = async () => {
     const archivo = q('pdf').files && q('pdf').files[0];
@@ -96,6 +96,7 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
       const p = NP.comprobar(a, datos).propuesta;
       poner('esc', p.escalon); poner('cat', p.categoria); poner('ant', p.antiguedad); poner('tpp', p.tpp);
       escAuto = false; catAuto = false;
+      antLeida = p.antiguedad || ''; // aunque el campo no se vea en esta pantalla
       const inicio = datos.tablas[0].desde;
       if (mostrarDesde) poner('desde', sinDatos ? inicio : a.ym); // sin datos previos valen desde que empiezan las tablas, aunque la nómina sea anterior
       irpfLeido = p.irpfPct !== null ? { desde: a.ym, pct: p.irpfPct, origen: 'nomina' } : null;
@@ -129,7 +130,7 @@ export function camposEconomicos({ tipo, zona, base = {}, mostrarAnt = true, mos
       const escalon = +q('esc').value || null;
       const entrada = escalon ? {
         desde: mostrarDesde ? q('desde').value : desde,
-        escalon, categoria: q('cat').value, antiguedad: mostrarAnt ? q('ant').value : (base.antiguedad || ''),
+        escalon, categoria: q('cat').value, antiguedad: mostrarAnt ? q('ant').value : (base.antiguedad || antLeida),
         tpp: +q('tpp').value || 0, puestoId: p ? p.id : '',
       } : null;
       const avisos = [];

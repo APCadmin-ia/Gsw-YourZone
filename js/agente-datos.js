@@ -105,6 +105,10 @@ export function nomina(q, ctx) {
   const sinDatos = u.params.length ? `Para ${X.nombreMes(ymDatos)} no tengo tus datos: los que has guardado empiezan después.` : SIN_DATOS;
   const sinTabla = { texto: `Todavía no tengo las tablas de sueldos de ${X.nombreMes(ymDatos)}.` };
 
+  // Un año sin mes («en 2026») no se contesta con el dato de otro periodo
+  const sinMes = / 20\d\d /.test(s) && !MESES.some((m) => s.includes(` ${m} `)) && !RELATIVO.test(s);
+  const pideMes = { texto: 'Lo miro mes a mes: dime de qué mes, por ejemplo «en marzo de 2027».' };
+
   // Precio de una hora o de un plus (no de un mes entero)
   // «se paga la hora» es el verbo: solo «la paga», «mi paga»… hablan de la paga
   const pagaMes = has(s, / (pagas|nomina|sueldo|neto|bruto|salario) | (la|mi|mis|de|una) paga /);
@@ -114,6 +118,7 @@ export function nomina(q, ctx) {
   const conceptos = PRECIOS.filter((x) => x.re.test(s));
   const concepto = conceptos[0];
   if ((concepto || extraH || tox) && has(s, / (cuanto|precio|valor|vale|pagan|paga|cobro|cobra) /) && soloCon(DE_PRECIO, s)) {
+    if (sinMes) return pideMes;
     if (!tabla) return sinTabla;
     if (!esc) return { texto: sinDatos };
     const jornada = datos.reglas.horas_jornada;
@@ -131,9 +136,9 @@ export function nomina(q, ctx) {
       return { texto: t ? `Tu plus tóxico, penoso y peligroso (${num(p.tpp)} ${p.tpp === 1 ? 'punto' : 'puntos'}) es de ${X.euros(t.euros_hora)} por hora: ${X.euros(t.euros_hora * jornada)} por jornada (art. 19).${enBruto}` : 'No tienes puntos TPP guardados. Si los cobras, ponlos en Ajustes > Mis datos de nómina.' };
     }
     if (conceptos.length > 1) {
-      // noche y festivo a la vez: los dos pluses se suman
+      // puede preguntar por los dos por separado o por una jornada que reúne ambos: se dan las dos cosas
       const total = conceptos.reduce((v, x) => v + esc[x.campo], 0);
-      return { texto: `En tu escalón ${p.escalon} se suman los dos pluses: nocturnidad ${X.euros(esc.nocturno_hora)} y sábado, domingo o festivo ${X.euros(esc.plus_sdf_hora)} la hora, en total ${X.euros(total)}: ${X.euros(total * jornada)} por una jornada de ${jornada} h (arts. 17 y 18, tabla ${tabla.id}).${enBruto}` };
+      return { texto: `En tu escalón ${p.escalon}, por hora: nocturnidad ${X.euros(esc.nocturno_hora)} y sábado, domingo o festivo ${X.euros(esc.plus_sdf_hora)} (por jornada de ${jornada} h: ${X.euros(esc.nocturno_hora * jornada)} y ${X.euros(esc.plus_sdf_hora * jornada)}). Si la jornada es a la vez de noche y en sábado, domingo o festivo se suman los dos: ${X.euros(total)} la hora, ${X.euros(total * jornada)} la jornada (arts. 17 y 18, tabla ${tabla.id}).${enBruto}` };
     }
     return { texto: `${concepto.nombre} en tu escalón ${p.escalon} es de ${X.euros(esc[concepto.campo])}: ${X.euros(esc[concepto.campo] * jornada)} por una jornada de ${jornada} h (art. ${concepto.art}, tabla ${tabla.id}).${enBruto}` };
   }
@@ -142,6 +147,7 @@ export function nomina(q, ctx) {
   if (has(s, / (mi|que|tengo|estoy) /) && has(s, / escalon /) && !has(s, / (convenio|tabla|consolid\w*|cambi\w*|sube|subir) /))
     return { texto: p ? `Tienes guardado el escalón ${p.escalon}${p.categoria ? ` (${p.categoria})` : ''}. Se cambia en Ajustes > Mis datos de nómina.` : SIN_DATOS };
   if (has(s, / (cuantos|cuando|mis|mi) /) && has(s, / (quinquenio|quinquenios) /)) {
+    if (sinMes) return pideMes;
     if (!p?.antiguedad) return { texto: 'No tengo tu fecha de antigüedad. Ponla en Ajustes > Mis datos de nómina, o sube tu nómina.' };
     // Si se nombra un mes, se cuenta a esa fecha; si no, a día de hoy
     const conMes = nombraMes(s);
@@ -152,6 +158,7 @@ export function nomina(q, ctx) {
     return { texto: `Con antigüedad del ${p.antiguedad.split('-').reverse().join('/')}, ${conMes ? `en ${X.nombreMes(cuando)} tienes` : 'ahora tienes'} ${plural(n, 'quinquenio', 'quinquenios')}. El siguiente empieza en ${X.nombreMes(sig)} (art. 20).` };
   }
   if (has(s, / (irpf|retencion|seguridad social|cotizacion) /) && has(s, / (mi|tengo|me|cuanto|que) /)) {
+    if (sinMes) return pideMes;
     const irpf = X.vigente(u.irpf, ymDatos);
     const ss = tabla?.ss_trabajador ? Object.values(tabla.ss_trabajador).reduce((a, v) => a + v, 0) : null;
     const t = [];
