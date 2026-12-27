@@ -244,5 +244,7 @@ export function nomina(q, ctx) {
   const lineas = r.lineas.filter((x) => x.importe !== null).map((x) => `• ${x.concepto}: ${X.euros(x.importe)}`).join('\n');
   const delMes = X.tablaEn(ym, datos);
   const tablaDe = delMes && delMes.desde.slice(0, 4) < ym.slice(0, 4) ? ` Con las tablas de ${delMes.desde.slice(0, 4)}, hasta que haya convenio nuevo.` : '';
-  return { texto: `${tipo === 'eventual' ? 'Con los días apuntados, en' : 'Previsión de'} ${X.nombreMes(ym)}, en total: ${X.euros(r.bruto)} brutos${r.neto !== null ? ` y unos ${X.euros(r.neto)} netos` : ''}${r.incompleto ? ` (falta ${r.incompleto})` : ''}.${aparte}\n\n${lineas}\n\nEs una estimación según tu calendario y tus datos.${r.neto === null ? ' Para ver el neto falta tu IRPF.' : ''}${tablaDe}` };
+  // los mismos avisos que en «Mi nómina» (entrada a mitad de periodo, complementos no incluidos…)
+  const avisos = r.avisos.length ? `\n\nA tener en cuenta:\n${r.avisos.map((x) => `• ${x}`).join('\n')}` : '';
+  return { texto: `${tipo === 'eventual' ? 'Con los días apuntados, en' : 'Previsión de'} ${X.nombreMes(ym)}, en total: ${X.euros(r.bruto)} brutos${r.neto !== null ? ` y unos ${X.euros(r.neto)} netos` : ''}${r.incompleto ? ` (falta ${r.incompleto})` : ''}.${aparte}\n\n${lineas}${avisos}\n\nEs una estimación según tu calendario y tus datos.${r.neto === null ? ' Para ver el neto falta tu IRPF.' : ''}${tablaDe}` };
 }

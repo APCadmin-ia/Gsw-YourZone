@@ -57,6 +57,8 @@ export function validarDatos(d) {
     if (sig && (!t.hasta || t.hasta >= sig.desde)) e.push(`tablas ${t.id} y ${sig.id} se solapan`);
     if (!Array.isArray(t.escalones) || !t.escalones.length) e.push(`tabla ${t.id}: sin escalones`);
     for (const x of Array.isArray(t.escalones) ? t.escalones : []) for (const c of ['escalon', 'salario_base_dia', 'salario_hora', 'nocturno_hora', 'mes_y_pagas', 'plus_sdf_hora', 'calculo_horas_extra_mes']) if (!pos(x?.[c])) e.push(`tabla ${t.id}: escalón ${x?.escalon} sin ${c}`);
+    const nums = (Array.isArray(t.escalones) ? t.escalones : []).map((x) => x?.escalon);
+    if (new Set(nums).size !== nums.length) e.push(`tabla ${t.id}: hay escalones repetidos`);
     if (!Array.isArray(t.quinquenios) || !t.quinquenios.length) e.push(`tabla ${t.id}: sin quinquenios`);
     for (const x of Array.isArray(t.quinquenios) ? t.quinquenios : []) if (typeof x?.categoria !== 'string' || !x.categoria || !pos(x.fijo_mes) || !opc(x.valor_hora)) e.push(`tabla ${t.id}: quinquenio ${x?.categoria} incompleto`);
     if (!Array.isArray(t.tpp) || ![1, 1.5, 2, 2.5, 3].every((n) => t.tpp.some((x) => x?.puntos === n))) e.push(`tabla ${t.id}: faltan puntos TPP (1, 1,5, 2, 2,5 y 3)`);

@@ -11,7 +11,7 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Publicar un paquete del administrador: `node tools/aplicar_paquete.mjs <paquete.json>`, revisar el diff, subir VERSION y abrir PR.
 
 ## Estado actual
-- Versión 3.0.0 (26-dic, en PR; publicar solo si Codex la aprueba, autorizado por el propietario para esta actualización):
+- Versión 3.0.0 PUBLICADA el 27-dic (PR #20). El propietario autorizó publicar sin el visto bueno final de Codex (sin cupo); quedan sin revisar por Codex los últimos cambios:
   - Ajustes en apartados plegados; fuera el cuadro de Calendario y el de Ayuda.
   - Sección Contactos: propios en el móvil (`gsw2.contactos`, van en la copia Excel) y lista oficial `data/contactos.json` VACÍA. **Pendiente: recordar al propietario que consiga la lista de números internos.**
   - Las nóminas se suben en Documentación y se leen solas; Mi nómina ya no tiene tarjeta de subida.

@@ -20,6 +20,7 @@ export function validar(c, anio) {
   if (!c || typeof c !== 'object') return ['el archivo está vacío'];
   if (c.formato !== 'calendario-relevos') errores.push('formato desconocido');
   if (c.festivos !== undefined && !(Array.isArray(c.festivos) && c.festivos.every((f) => f && /^\d{4}-\d{2}-\d{2}$/.test(f.fecha) && typeof f.tipo === 'string' && f.fecha.startsWith(`${anio}-`) && iso(deIso(f.fecha)) === f.fecha))) errores.push('la lista de festivos no es válida (cada fecha tiene que existir y ser de ese año)');
+  else if (c.festivos && new Set(c.festivos.map((f) => f.fecha)).size !== c.festivos.length) errores.push('hay festivos repetidos');
   const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
   if (c.dias_libres !== undefined && !(c.dias_libres && typeof c.dias_libres === 'object' && Object.values(c.dias_libres).every((n) => typeof n === 'number' && n >= 0 && n <= 60))) errores.push('los días libres no son válidos');
   if (c.horarios !== undefined && !['M', 'T', 'N'].every((t) => Array.isArray(c.horarios?.[t]) && c.horarios[t].length === 2 && c.horarios[t].every((x) => typeof x === 'string' && HORA.test(x)))) errores.push('los horarios no son válidos (hacen falta M, T y N con horas HH:MM)');
