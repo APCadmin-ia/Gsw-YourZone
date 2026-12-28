@@ -252,9 +252,9 @@ function pintarMeses() {
   for (const { a, m } of meses) {
     const bloque = h(`<section class="mes" data-k="${a}-${m}"><div class="mes-cab"><h3>${cap1(D.MESES[m])} <span>${a}</span></h3></div></section>`);
     const ultimo = new Date(a, m + 1, 0).getDate();
+    // si cambiaste de relevo, cada día se marca en el que estabas entonces
+    const suyo = (r, f) => !!mio && r === relevoEn(p, D.iso(f));
     if (estadoCal.vista === 'mes') {
-      // si cambiaste de relevo, cada día se marca en el que estabas entonces
-      const suyo = (r, f) => !!mio && r === relevoEn(p, D.iso(f));
       for (const r of rels) {
         const esMio = suyo(r, new Date(a, m, ultimo));
         let celdas = '';
