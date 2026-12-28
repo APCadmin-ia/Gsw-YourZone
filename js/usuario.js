@@ -33,6 +33,7 @@ export function normalizarPerfil(p) {
     horario: p.tipo === 'oficina' && (p.horario === 'fabrica' || p.horario === 'generales') ? p.horario : null,
     alta: typeof p.alta === 'string' ? p.alta.slice(0, 30) : null,
     inicioTipo: typeof p.inicioTipo === 'string' ? p.inicioTipo.slice(0, 30) : null,
+    historialRelevos: relevo && Array.isArray(p.historialRelevos) ? p.historialRelevos.filter((x) => x && RELEVOS.includes(x.relevo) && /^\d{4}-\d{2}-\d{2}$/.test(x.desde)).sort((a, b) => a.desde.localeCompare(b.desde)).slice(-50) : [],
     historialZonas: hz,
   };
 }
@@ -129,3 +130,22 @@ export function pingDiario() {
 }
 
 if (typeof window !== 'undefined') window.addEventListener('online', vaciarCola);
+
+/** Relevo en el que se estaba en una fecha (AAAA-MM-DD). Sin historial, el actual. */
+export function relevoEn(p, fecha) {
+  const h = p?.historialRelevos || [];
+  if (!h.length) return p?.relevo || null;
+  let r = h[0].relevo;
+  for (const x of h) if (x.desde <= fecha) r = x.relevo;
+  return r;
+}
+
+/**
+ * Cambio de relevo desde una fecha. Con `desde` vacío es una corrección («siempre he estado en este»)
+ * y se borra el historial. Devuelve el historial nuevo.
+ */
+export function historialTrasCambio(p, nuevo, desde) {
+  if (!desde) return [];
+  const antes = (p.historialRelevos?.length ? p.historialRelevos : [{ desde: '2000-01-01', relevo: p.relevo }]).filter((x) => x.desde < desde);
+  return [...(antes.length ? antes : [{ desde: '2000-01-01', relevo: p.relevo }]), { desde, relevo: nuevo }];
+}

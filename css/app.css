@@ -991,3 +991,25 @@ label.subir:focus-within { outline: .18rem solid var(--acento); outline-offset: 
 .ev-contrato { display: grid; grid-template-columns: 1fr 1fr auto; gap: .5rem; align-items: end; }
 .ev-contrato .campo { padding: .7rem .5rem; font-size: 1rem; min-width: 0; width: 100%; }
 .ev-contrato label { min-width: 0; }
+
+/* ================= v3.3: detalles de movimiento y relieve ================= */
+/* Los cuadros de una hoja entran en cascada */
+.form-hoja > * { animation: aparecer .38s var(--ease) both; }
+.form-hoja > *:nth-child(3) { animation-delay: .04s; } .form-hoja > *:nth-child(4) { animation-delay: .07s; } .form-hoja > *:nth-child(5) { animation-delay: .1s; } .form-hoja > *:nth-child(n+6) { animation-delay: .12s; }
+/* Desplegables de Mi nómina y avisos: el contenido baja suave */
+.nom-caja-cuerpo, .nom-det > p, .nom-avisos > p { animation: despliega .35s var(--ease) both; }
+.nom-caja summary:active, .nom-det summary:active { opacity: .7; }
+.nom-caja-total { font-variant-numeric: tabular-nums; }
+/* Mosaicos del calendario: se hunden un poco al tocarlos */
+.stat:active { transform: scale(.96); }
+.doc, .cambio-item { transition: transform .2s var(--ease), box-shadow .2s; }
+.sug-fila { transition: transform .2s var(--ease); }
+.sug-fila:active { transform: scale(.985); }
+/* Aviso corto: entra con un pequeño rebote */
+.toast.visible { animation: toastEntra .45s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes toastEntra { from { opacity: 0; scale: .9; } }
+/* Qué hay de nuevo */
+.novedades ul { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .6rem; }
+.novedades li { background: var(--grad-sup); border: 1px solid var(--borde-luz); border-radius: .9rem; padding: .75rem .9rem; box-shadow: var(--luz), var(--sombra-1); line-height: 1.4; animation: tabEntra .45s var(--ease) both; animation-delay: calc(var(--i) * 70ms + 120ms); }
+/* Día anulado del eventual */
+.dia.anulado .letra { color: var(--texto-2); font-size: .8rem; }

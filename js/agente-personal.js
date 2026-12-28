@@ -89,7 +89,9 @@ function oficina(s, p, datos, ref, original) {
   // Horario
   if (has(s, / (a que hora|que hora|horario|entro|salgo|hora de entrada|hora de salida) /)) {
     const d0 = unDia(s, ref) || ref, hd = O.horarioDia(d0, p), cuando = unDia(s, ref) ? `El ${D.fechaLarga(d0)}` : 'Hoy';
-    const hoy = O.laborable(d0) ? `${cuando} tu horario es de ${hd.texto}.` : `${cuando} no trabajas (fin de semana o festivo).`;
+    const bj0 = O.laborable(d0) && B.enBaja(d0, datos.bajas || [], ref);
+    const hoy = bj0 ? `${cuando} estás de baja (${B.periodoTexto(bj0)}).` : O.laborable(d0) && vac.includes(D.iso(d0)) ? `${cuando} estás de vacaciones.`
+      : O.laborable(d0) ? `${cuando} tu horario es de ${hd.texto}.` : `${cuando} no trabajas (fin de semana o festivo).`;
     return { texto: `${hoy}\n\nHorario ${O.HORARIOS_NOMBRE[hd.grupo].toLowerCase()}: de lunes a viernes, de ${O.horarioResumen(p)}; en verano jornada continua (se aplica solo según la fecha). ${hd.nota}\n\nPuedes cambiarlo en Ajustes > Mi perfil > Horario de oficina.` };
   }
   // ¿Trabajo / libro tal día?

@@ -56,7 +56,10 @@ export function datosActuales(tipo) {
   const d = { notas: P.notas(), economico: X.usuario(), contactos: CO.propios() };
   if (tipo === 'relevos') { d.cambios = P.cambios(); d.bajas = B.bajas(); }
   if (tipo === 'oficina') { d.vacaciones = O.vacaciones(); d.horasExtra = O.horasExtra(); d.bajas = B.bajas(); }
-  if (tipo === 'eventual') { d.jornadas = E.jornadas(); d.bajas = B.bajas(); if (ER.hayConfig()) d.eventual = ER.config(); }
+  if (tipo === 'eventual') { d.jornadas = E.jornadas(); d.bajas = B.bajas(); }
+  // la trayectoria de eventual acompaña a la persona aunque ya sea fija
+  else if (E.jornadas().length) d.jornadas = E.jornadas();
+  if (ER.hayConfig()) d.eventual = ER.config();
   return d;
 }
 
@@ -74,7 +77,7 @@ export function nombreArchivo(p) {
 export function crearCopia(p, datos = datosActuales(p.tipo)) {
   const hoy = D.hoy();
   const copia = { app: 'gsw-yourzone', formato: 'copia-perfil', version: 1, appVersion: VERSION, exportado: new Date().toISOString(),
-    perfil: { nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, horario: p.horario || null, historialZonas: p.historialZonas || [] }, datos };
+    perfil: { nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, horario: p.horario || null, historialZonas: p.historialZonas || [], historialRelevos: p.historialRelevos || [] }, datos };
   const hojas = [{ nombre: 'Perfil', anchos: [26, 44], filas: [
     ['Dato', 'Valor'], ['Nombre', p.nombre], ['Tipo de trabajador', TIPOS[p.tipo].nombre], ['Zona', p.zona],
     ...(p.relevo ? [['Relevo', p.relevo]] : []), ['Puesto', p.puesto || ''],
@@ -99,7 +102,7 @@ export function crearCopia(p, datos = datosActuales(p.tipo)) {
   if (p.tipo === 'eventual') {
     const js = conEscalon((datos.jornadas || []).map((j) => E.detalle(j, hoy)), datos.eventual || ER.config());
     hojas.push({ nombre: 'Días trabajados', anchos: [12, 11, 10, 8, 7, 8, 12, 22, 18, 9, 7, 7, 9], filas: [['Fecha', 'Día', 'Turno', 'Relevo', 'Noche', 'Festivo', 'Estado', 'Puesto', 'Zona', 'Escalón', 'TPP', 'Horas', 'Extra'],
-      ...js.map((x) => [fechaEs(x.fecha), diaSem(x.fecha), D.NOMBRE_TURNO[x.turno], x.relevos.join(', '), siNo(x.noche), siNo(x.festivo), x.estado === 'trabajado' ? 'Trabajado' : 'Pendiente', x.puesto, x.zona, x.escalonCalc ?? '', x.tpp ?? '', x.horas, x.extra])] });
+      ...js.map((x) => [fechaEs(x.fecha), diaSem(x.fecha), D.NOMBRE_TURNO[x.turno], x.relevos.join(', '), siNo(x.noche), siNo(x.festivo), { trabajado: 'Trabajado', pendiente: 'Pendiente', anulado: 'Anulado' }[x.estado], x.puesto, x.zona, x.escalonCalc ?? '', x.tpp ?? '', x.horas, x.extra])] });
     const meses = [...new Set(js.map((x) => x.fecha.slice(0, 7)))].sort();
     hojas.push({ nombre: 'Resumen por mes', anchos: [16, 7, 11, 11, 9, 8, 8, 9], filas: [['Mes', 'Días', 'Trabajados', 'Pendientes', 'Mañanas', 'Tardes', 'Noches', 'Festivos'],
       ...meses.map((k) => { const [a, m] = k.split('-').map(Number); const c = E.contador(a, m - 1, datos.jornadas, hoy); return [`${D.MESES[m - 1]} ${a}`, c.total, c.trabajados, c.pendientes, c.M, c.T, c.N, c.festivos]; })] });
@@ -135,7 +138,9 @@ export function validarCopia(c) {
   const datos = { notas: limpiarNotas(d.notas), economico: X.limpiarUsuario(d.economico), contactos: CO.limpiarContactos(d.contactos) };
   if (perfil.tipo === 'relevos') { datos.cambios = limpiarCambios(d.cambios); datos.bajas = B.limpiarBajas(d.bajas); }
   if (perfil.tipo === 'oficina') { datos.vacaciones = O.limpiarVacaciones(d.vacaciones); datos.horasExtra = O.limpiarHoras(d.horasExtra); datos.bajas = B.limpiarBajas(d.bajas); }
-  if (perfil.tipo === 'eventual') { datos.jornadas = E.limpiarJornadas(d.jornadas); datos.bajas = B.limpiarBajas(d.bajas); if (d.eventual !== undefined) datos.eventual = ER.limpiarConfig(d.eventual); }
+  if (perfil.tipo === 'eventual') { datos.jornadas = E.limpiarJornadas(d.jornadas); datos.bajas = B.limpiarBajas(d.bajas); }
+  else if (d.jornadas !== undefined) datos.jornadas = E.limpiarJornadas(d.jornadas);
+  if (d.eventual !== undefined) datos.eventual = ER.limpiarConfig(d.eventual);
   if (d.economico === undefined) delete datos.economico; // copia sin datos de nómina: los actuales se conservan
   if (d.bajas === undefined) delete datos.bajas; // copia antigua sin bajas: las actuales no se tocan
   return { perfil, datos, exportado: typeof c.exportado === 'string' ? c.exportado.slice(0, 30) : null };
@@ -202,7 +207,7 @@ export function aplicarCopia(copia) {
   if (actuales.length + nuevas.length > LIMITES.notas) {
     throw new ErrorCopia(`Con esta copia tendrías ${actuales.length + nuevas.length} notas y el máximo es ${LIMITES.notas}: borra algunas antes de cargarla`);
   }
-  borrarDatosTipo([...(d.bajas === undefined ? ['gsw2.bajas'] : []), ...(d.jornadas && d.eventual === undefined ? ['gsw2.eventual'] : [])]); // copia antigua sin contratos: los actuales no se tocan
+  borrarDatosTipo([...(d.bajas === undefined ? ['gsw2.bajas'] : []), ...(d.jornadas === undefined ? ['gsw2.jornadas'] : []), ...(d.eventual === undefined ? ['gsw2.eventual'] : [])]); // lo que la copia no trae no se toca
   // si la copia trae datos de nómina (aunque estén vacíos), sustituyen a los actuales: no se mezclan con datos ajenos
   if (d.economico) X.guardarUsuario(d.economico);
   if (d.cambios) P.escribir('gsw2.cambios', d.cambios);

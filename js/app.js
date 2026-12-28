@@ -1,6 +1,6 @@
 import * as D from './datos.js';
 import { responder, SUGERENCIAS } from './agente.js';
-import { perfil, guardarPerfil, pingDiario, enviar, limpiarV1 } from './usuario.js';
+import { perfil, guardarPerfil, historialTrasCambio, pingDiario, enviar, limpiarV1 } from './usuario.js';
 import { VERSION, LIMITES } from './config.js';
 import { TIPOS, ZONAS } from './zonas.js';
 import * as C from './copia.js';
@@ -521,7 +521,7 @@ const sugerencias = () => AP.SUGERENCIAS_PERFIL[perfil()?.tipo] || SUGERENCIAS;
 function usuarioDe(p) {
   const u = X.usuario();
   if (p?.tipo !== 'eventual') return u;
-  const cfg = ER.config(), js = E.jornadas(), ult = js.filter((j) => j.fecha <= D.iso(D.hoy())).pop();
+  const cfg = ER.config(), js = E.jornadas().filter((j) => !j.anulado), ult = js.filter((j) => j.fecha <= D.iso(D.hoy())).pop();
   const t = ER.tramoEn(D.iso(D.hoy()), cfg, js.map((j) => j.fecha));
   const escalon = ult?.escalon || (t ? ER.escalonDe(ult?.nivel ?? null, t.tramo) : null);
   const params = escalon ? [{ desde: '2026-01', escalon, categoria: cfg.categoria, antiguedad: ER.fechaAntiguedad(cfg), tpp: ult?.tpp || 0, puestoId: ult?.puestoId || '' }] : [];
@@ -529,7 +529,7 @@ function usuarioDe(p) {
 }
 const contextoNomina = (p) => ({ datos: X.datosEconomicos(), usuario: usuarioDe(p), anios: D.ANIOS, ref: D.hoy(), tipo: p?.tipo, calcular: (ym) => calcularConContexto(p, ym, X.usuario(), X.datosEconomicos()) });
 /** Datos del móvil que el agente necesita para responder sobre la persona */
-const datosAgente = () => ({ cambios: P.cambios(), vacaciones: O.vacaciones(), horas: O.horasExtra(), jornadas: E.jornadas(), bajas: B.bajas() });
+const datosAgente = () => ({ cambios: P.cambios(), vacaciones: O.vacaciones(), horas: O.horasExtra(), jornadas: E.jornadas().filter((j) => !j.anulado), bajas: B.bajas() });
 
 /** Palabras que indican que se pregunta por lo que dice el convenio y no por los datos personales */
 const NORMATIVA = / (convenio|pagan|paga|pago|recargo|cobr\w*|compens\w*|derecho|corresponden|da el|dan) /;
@@ -940,7 +940,7 @@ function tarjetaDatos(p) {
 
 function descargarCopia() {
   const p = perfil(); if (!p) return;
-  try { C.descargar(C.crearCopia(p), C.nombreArchivo(p)); vibrar(); toast('Copia descargada'); return true; } catch (err) { console.error(err); toast(err.message || 'No se ha podido crear el Excel'); return false; }
+  try { C.descargar(C.crearCopia(p), C.nombreArchivo(p)); localStorage.setItem('gsw2.ultimaCopia', String(Date.now())); vibrar(); toast('Copia descargada'); return true; } catch (err) { console.error(err); toast(err.message || 'No se ha podido crear el Excel'); return false; }
 }
 
 function hojaNombre() {
@@ -969,10 +969,15 @@ function hojaHorario() {
 
 function hojaRelevo() {
   const p = perfil();
-  const v = h(`<div class="form-hoja"><h3>Cambiar de relevo</h3><div class="sub">Tus cambios de días ya guardados se mantienen.</div>${selectorRelevo(p.relevo)}</div>`);
+  const v = h(`<div class="form-hoja"><h3>Cambiar de relevo</h3><div class="sub">Tus cambios de días ya guardados se mantienen. Los meses anteriores a la fecha se siguen calculando con tu relevo de antes.</div>
+    <label><span class="etiqueta-mini">Desde qué día</span><input type="date" class="campo" id="r-desde" value="${D.iso(D.hoy())}"></label>
+    <label class="check-fila"><input type="checkbox" id="r-error"> Me equivoqué al elegirlo: siempre he estado en el nuevo</label>
+    <span class="etiqueta-mini">Tu relevo nuevo</span>${selectorRelevo(p.relevo)}</div>`);
   $('.selector-relevo', v).onclick = (e) => {
     const b = e.target.closest('button'); if (!b || b.dataset.r === p.relevo) return;
-    guardarPerfil({ ...perfil(), relevo: b.dataset.r });
+    const desde = $('#r-error', v).checked ? '' : $('#r-desde', v).value;
+    if (!desde && !$('#r-error', v).checked) { toast('Pon desde qué día'); return; }
+    guardarPerfil({ ...perfil(), relevo: b.dataset.r, historialRelevos: historialTrasCambio(perfil(), b.dataset.r, desde) });
     estadoCal.relevo = null; cerrarHoja(); vibrar(); pintarCalendario(); pintarAjustes();
     toast(`Ahora estás en el relevo ${b.dataset.r}`);
   };
@@ -1013,7 +1018,7 @@ function hojaTipo() {
   const p = perfil();
   let tipo = null, relevo = null, descargada = false;
   const v = h(`<div class="form-hoja"><h3>Cambiar tipo de trabajador</h3>
-    <div class="aviso-suave">${IC.descargar}<span>Ahora eres <b>${TIPOS[p.tipo].nombre}</b>. Al cambiar empezarás de cero: se borrarán ${p.tipo === 'relevos' ? 'tus días libres, salidas y cambios de turno' : p.tipo === 'oficina' ? 'tus vacaciones y horas extra' : 'tus días trabajados y asignados y tus contratos'}. Tus notas y tus bajas se conservan. Descarga antes una copia por si la necesitas.</span></div>
+    <div class="aviso-suave">${IC.descargar}<span>Ahora eres <b>${TIPOS[p.tipo].nombre}</b>. Al cambiar empezarás de cero: ${p.tipo === 'eventual' ? 'no se borra lo que has apuntado' : `se borrarán ${p.tipo === 'relevos' ? 'tus días libres, salidas y cambios de turno' : 'tus vacaciones y horas extra'}`}. Tus notas, tus bajas y tus días y contratos de eventual se conservan. Descarga antes una copia por si la necesitas.</span></div>
     <button class="boton secundario pequeno" id="t-descargar">${IC.descargar} Descargar mis datos (Excel)</button>
     <span class="etiqueta-mini">Nuevo tipo</span>
     <div class="tipos">${opcionesTipo(null, p.tipo)}</div>
@@ -1036,7 +1041,7 @@ function hojaTipo() {
   ok.onclick = () => {
     if (!descargada && ok.dataset.confirmar !== 'si') { ok.dataset.confirmar = 'si'; ok.textContent = 'No has descargado la copia. Pulsa otra vez para seguir'; return; }
     // Primero se guarda el perfil nuevo; solo si sale bien se borran los datos (si algo falla, todo vuelve como estaba)
-    try { C.transaccion(() => { guardarPerfil({ ...perfil(), tipo, relevo: tipo === 'relevos' ? relevo : null }); C.borrarDatosTipo(['gsw2.bajas']); }); } // las bajas son de la persona, no del tipo de turno
+    try { C.transaccion(() => { guardarPerfil({ ...perfil(), tipo, relevo: tipo === 'relevos' ? relevo : null }); C.borrarDatosTipo(['gsw2.bajas', 'gsw2.jornadas', 'gsw2.eventual']); }); } // las bajas y la trayectoria de eventual son de la persona
     catch (err) { console.error(err); toast(err instanceof C.ErrorRecuperacion ? 'No se ha podido cambiar y faltan datos por recuperar: carga tu copia de Excel' : 'No se ha podido cambiar: no se ha borrado nada'); return; }
     cerrarHoja();
     empezarDeCero();
@@ -1056,7 +1061,7 @@ function hojaCargar(copia) {
   $('#c-no', v).onclick = cerrarHoja;
   $('#c-ok', v).onclick = () => {
     const cp = copia.perfil;
-    try { C.transaccion(() => { guardarPerfil({ nombre: perfil().nombre, tipo: cp.tipo, zona: cp.zona, relevo: cp.relevo, puesto: cp.puesto, horario: cp.horario || null, historialZonas: cp.historialZonas }); C.aplicarCopia(copia); }); }
+    try { C.transaccion(() => { guardarPerfil({ nombre: perfil().nombre, tipo: cp.tipo, zona: cp.zona, relevo: cp.relevo, puesto: cp.puesto, horario: cp.horario || null, historialZonas: cp.historialZonas, historialRelevos: cp.historialRelevos }); C.aplicarCopia(copia); }); }
     catch (err) {
       console.error(err);
       if (err instanceof C.ErrorCopia) toast(err.message);
@@ -1075,8 +1080,10 @@ function hojaCargar(copia) {
 function confirmarReinicio() {
   const v = h(`<div class="form-hoja"><h3>Reiniciar la app</h3>
     <div class="aviso-suave">${IC.reiniciar}<span>Se borrará <b>todo</b> lo guardado en este móvil: perfil, días, vacaciones, notas, nóminas y ajustes. Tendrás que registrarte de nuevo. No se puede deshacer.</span></div>
+    ${perfil() ? `<button class="boton secundario" id="re-copia">${IC.descargar} Descargar antes mis datos (Excel)</button>` : ''}
     <button class="boton peligro" id="re-ok">Reiniciar ahora</button><button class="boton secundario" id="re-no">Cancelar</button></div>`);
   $('#re-no', v).onclick = cerrarHoja;
+  $('#re-copia', v)?.addEventListener('click', (e) => { if (descargarCopia()) e.currentTarget.innerHTML = `${IC.check} Copia descargada`; });
   $('#re-ok', v).onclick = async (ev) => {
     ev.currentTarget.disabled = true; $('#re-no', v).disabled = true;
     // primero los archivos (nóminas y documentos): si no se pueden borrar, no se toca nada y se avisa
@@ -1087,6 +1094,37 @@ function confirmarReinicio() {
     location.reload();
   };
   abrirHoja(v);
+}
+
+// ================= Novedades y recordatorio de copia =================
+const NOVEDADES = [
+  'Informe del mes en PDF, en «Mi nómina», para enseñarlo o reclamar.',
+  'Si apuntaste noches, festivos u horas y tu nómina no los trae, ahora te avisa.',
+  'Eventuales: «Al final no fui» anula un día sin borrarlo.',
+  'Al cambiar de relevo puedes decir desde qué día, y los meses anteriores no cambian.',
+  'La app te recuerda de vez en cuando guardar una copia de tus datos.',
+];
+function mostrarNovedades() {
+  const vista = localStorage.getItem('gsw2.versionVista');
+  if (vista === VERSION) return false;
+  // Si hay otra cosa abierta, no se marca como visto: saldrá la próxima vez.
+  if (!$('#hoja').hidden || document.querySelector('.recorrido')) return false;
+  localStorage.setItem('gsw2.versionVista', VERSION);
+  const v = h(`<div class="form-hoja novedades"><h3>Qué hay de nuevo</h3><ul>${NOVEDADES.map((n, i) => `<li style="--i:${i}">${esc(n)}</li>`).join('')}</ul><button class="boton" id="nv-ok">Entendido</button></div>`);
+  $('#nv-ok', v).onclick = cerrarHoja;
+  abrirHoja(v);
+  return true;
+}
+const DIA = 864e5;
+/** Una vez por semana como mucho, si hace más de un mes de la última copia y ya hay cosas apuntadas */
+function recordarCopia() {
+  const p = perfil(), ahora = Date.now();
+  if (!p || !(ahora - Date.parse(p.alta || '') > 14 * DIA)) return;
+  if (ahora - +(localStorage.getItem('gsw2.ultimaCopia') || 0) < 30 * DIA || ahora - +(localStorage.getItem('gsw2.avisoCopia') || 0) < 7 * DIA) return;
+  const hayDatos = E.jornadas().length || P.notas().length || Object.keys(P.cambios()).length || O.vacaciones().length || Object.keys(O.horasExtra()).length || B.bajas().length || X.usuario().params.length;
+  if (!hayDatos) return;
+  localStorage.setItem('gsw2.avisoCopia', String(ahora));
+  toast('Guarda una copia de tus datos', { texto: 'Guardar', fn: () => { $('#toast').classList.remove('visible'); descargarCopia(); } });
 }
 
 // ================= Instalación =================
@@ -1178,7 +1216,8 @@ async function iniciar() {
   pintarTodo();
   activarMenu();
   irA(Math.max(0, PANELES.indexOf(localStorage.getItem('gsw.sec') || 'calendario')), false);
-  if (!perfil()) pantallaRegistro(); else { pingDiario(); setTimeout(mostrarAvisos, 700); }
+  if (!perfil()) { localStorage.setItem('gsw2.versionVista', VERSION); pantallaRegistro(); }
+  else { pingDiario(); setTimeout(mostrarAvisos, 700); setTimeout(() => { if (!mostrarNovedades()) recordarCopia(); }, 1600); }
   registrarSW();
 }
 iniciar();

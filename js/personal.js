@@ -48,11 +48,13 @@ function factor(relevo, d) {
 }
 
 /** Resumen de un mes para un relevo: noches, festivos trabajados (sáb, dom y festivos), días trabajados y salidas */
-export function resumenMes(relevo, a, m, conCambios = true, bajas = [], sinSalida = null) {
+export function resumenMes(quien, a, m, conCambios = true, bajas = [], sinSalida = null) {
   let noches = 0, festivos = 0, trabajados = 0, salidas = 0, vacaciones = 0, baja = 0, vacBaja = 0;
   const ultimo = new Date(a, m + 1, 0).getDate();
   for (let i = 1; i <= ultimo; i++) {
     const d = new Date(a, m, i);
+    // `quien` puede ser un relevo o una función fecha → relevo (si se ha cambiado de relevo)
+    const relevo = typeof quien === 'function' ? quien(d) : quien;
     const t = conCambios ? turnoReal(relevo, d) : D.turno(relevo, d);
     const anulada = !!sinSalida && cambio(relevo, d)?.tipo === 'salida' && sinSalida(d);
     const f = conCambios && !anulada ? factor(relevo, d) : 1;

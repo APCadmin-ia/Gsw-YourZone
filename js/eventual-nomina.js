@@ -13,7 +13,7 @@ const horasConPlus = (h) => (h > 1 ? h : 0);
 
 /** Completa cada jornada con su tramo y su escalón (el que se haya puesto a mano manda) */
 export function conEscalon(jornadas, cfg) {
-  const tramo = R.calculadorTramos(cfg, jornadas.map((j) => j.fecha));
+  const tramo = R.calculadorTramos(cfg, jornadas.filter((j) => !j.anulado).map((j) => j.fecha));
   return jornadas.map((j) => {
     const t = tramo(j.fecha);
     const auto = t ? R.escalonDe(j.nivel, t.tramo) : null;
@@ -33,7 +33,7 @@ export function calcularEventual(ym, jornadas, cfg, u, datos) {
   const reglas = datos.reglas, f = X.euros;
   const delMes = conEscalon(jornadas, cfg).filter((j) => j.fecha.startsWith(ym));
   const dias = delMes.filter((j) => j.estado === 'trabajado');
-  const pendientes = delMes.length - dias.length;
+  const pendientes = delMes.filter((j) => j.estado === 'pendiente').length;
 
   const cat = t.quinquenios.find((x) => x.categoria === cfg.categoria) || null;
   const antig = R.fechaAntiguedad(cfg, `${ym}-31`);

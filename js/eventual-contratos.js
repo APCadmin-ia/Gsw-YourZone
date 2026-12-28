@@ -10,7 +10,7 @@ const num = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 
 /** Tramo de hoy (o null si faltan datos) */
 export function tramoHoy(cfg = R.config()) {
-  return R.tramoEn(D.iso(D.hoy()), cfg, E.jornadas().map((j) => j.fecha));
+  return R.tramoEn(D.iso(D.hoy()), cfg, E.jornadas().filter((j) => !j.anulado).map((j) => j.fecha));
 }
 
 export function resumenEventual(cfg = R.config()) {
