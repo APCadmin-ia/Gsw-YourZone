@@ -275,7 +275,9 @@ function pintarMeses() {
           <div class="rejilla">${celdas}</div></div>`));
       }
     } else {
-      if (rels.length === 1) bloque.append(h(`<div class="relevo-mes solo-stats${rels[0] === mio ? ' mio' : ''}">${stats(rels[0], a, m, rels[0] === mio)}</div>`));
+      // misma regla que en la vista de mes: el relevo es «tuyo» si lo era al acabar el mes
+      const mias = suyo(rels[0], new Date(a, m, ultimo));
+      if (rels.length === 1) bloque.append(h(`<div class="relevo-mes solo-stats${mias ? ' mio' : ''}">${stats(rels[0], a, m, mias)}</div>`));
       const caja = h('<div class="tarjeta lista"></div>');
       for (let d = 1; d <= ultimo; d++) {
         const f = new Date(a, m, d), fest = D.festivo(f), finde = f.getDay() === 0 || f.getDay() === 6, k = D.iso(f);
