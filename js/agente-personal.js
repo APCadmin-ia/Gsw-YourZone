@@ -8,6 +8,7 @@ import { normalizar, extraerFechas, extraerRelevos, extraerTurno } from './agent
 import * as B from './bajas.js';
 import { VACACIONES_OFICINA } from './config.js';
 import { TIPOS, ZONAS } from './zonas.js';
+import { relevoEn } from './usuario.js';
 
 const has = (s, re) => re.test(s);
 const num = (n) => String(n).replace('.', ',');
@@ -38,7 +39,7 @@ function bajas(s, p, datos, ref) {
   if (has(s, / (cobro|cobrar|pagan|pago|complemento|dinero|sueldo|salario|descuentan|descuento) /)) return null; // lo contesta el convenio
   if (has(s, / (preaviso|voluntaria|dimision|dimitir|despido|permiso) /)) return null;
   const per = periodo(s + ' en el ano ', ref);
-  const lab = p.tipo === 'relevos' ? (d) => D.trabaja(D.turno(p.relevo, d)) : (d) => O.laborable(d);
+  const lab = p.tipo === 'relevos' ? (d) => D.trabaja(D.turno(relevoEn(p, D.iso(d)), d)) : (d) => O.laborable(d);
   const r = B.resumenBajas(per.anio, lab, lista, ref);
   if (!r.dias) return { texto: `No tienes bajas apuntadas en ${per.anio}. Puedes añadirlas en Calendario > Mis bajas.` };
   const nombres = r.bajas.map((b) => `• ${B.periodoTexto(b)} · ${B.TIPOS_BAJA[b.tipo].corto}`).join('\n');
@@ -50,8 +51,8 @@ function relevos(s, p, datos, ref) {
   const anio = anioDe(ref);
   const cambios = datos.cambios || {};
   if (/ (quedan|queda|exceso|me faltan|cuantos dias libres tengo|dias de exceso) /.test(s) && !/ (salida|salidas) /.test(s)) {
-    const total = D.diasLibres(p.relevo, anio) ?? 0;
-    const lista = Object.entries(cambios).filter(([k, c]) => c.relevo === p.relevo && (c.tipo === 'libre' || c.tipo === 'medio') && k.startsWith(String(anio))).sort(([a], [b]) => a.localeCompare(b));
+    const total = D.diasLibres(relevoEn(p, `${anio}-12-31`), anio) ?? 0;
+    const lista = Object.entries(cambios).filter(([k, c]) => c.relevo === relevoEn(p, k) && (c.tipo === 'libre' || c.tipo === 'medio') && k.startsWith(String(anio))).sort(([a], [b]) => a.localeCompare(b));
     const usados = lista.reduce((t, [, c]) => t + (c.tipo === 'libre' ? 1 : 0.5), 0);
     return { texto: `Te quedan ${num(Math.max(0, total - usados))} de ${num(total)} días libres por exceso de jornada en ${anio} (relevo ${p.relevo}).` + (lista.length ? '\n\nYa marcados:\n' + lista.map(([k, c]) => `• ${D.fechaLarga(D.deIso(k))}${c.tipo === 'medio' ? ' (medio día)' : ''}`).join('\n') : '\n\nMárcalos tocando el día en el calendario.') };
   }
@@ -59,7 +60,7 @@ function relevos(s, p, datos, ref) {
     const per = periodo(s, ref);
     const m = per.mes ?? (D.ANIOS.includes(ref.getFullYear()) ? ref.getMonth() : 0);
     const pref = `${per.anio}-${String(m + 1).padStart(2, '0')}`;
-    const n = Object.entries(cambios).filter(([k, c]) => c.relevo === p.relevo && c.tipo === 'salida' && k.startsWith(pref)).length;
+    const n = Object.entries(cambios).filter(([k, c]) => c.relevo === relevoEn(p, k) && c.tipo === 'salida' && k.startsWith(pref)).length;
     return { texto: `En ${D.MESES[m]} llevas ${n} de 2 salidas.` };
   }
   return null;
@@ -89,7 +90,9 @@ function oficina(s, p, datos, ref, original) {
   // Horario
   if (has(s, / (a que hora|que hora|horario|entro|salgo|hora de entrada|hora de salida) /)) {
     const d0 = unDia(s, ref) || ref, hd = O.horarioDia(d0, p), cuando = unDia(s, ref) ? `El ${D.fechaLarga(d0)}` : 'Hoy';
-    const hoy = O.laborable(d0) ? `${cuando} tu horario es de ${hd.texto}.` : `${cuando} no trabajas (fin de semana o festivo).`;
+    const bj0 = O.laborable(d0) && B.enBaja(d0, datos.bajas || [], ref);
+    const hoy = bj0 ? `${cuando} estás de baja (${B.periodoTexto(bj0)}).` : O.laborable(d0) && vac.includes(D.iso(d0)) ? `${cuando} estás de vacaciones.`
+      : O.laborable(d0) ? `${cuando} tu horario es de ${hd.texto}.` : `${cuando} no trabajas (fin de semana o festivo).`;
     return { texto: `${hoy}\n\nHorario ${O.HORARIOS_NOMBRE[hd.grupo].toLowerCase()}: de lunes a viernes, de ${O.horarioResumen(p)}; en verano jornada continua (se aplica solo según la fecha). ${hd.nota}\n\nPuedes cambiarlo en Ajustes > Mi perfil > Horario de oficina.` };
   }
   // ¿Trabajo / libro tal día?

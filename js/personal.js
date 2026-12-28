@@ -48,11 +48,13 @@ function factor(relevo, d) {
 }
 
 /** Resumen de un mes para un relevo: noches, festivos trabajados (sáb, dom y festivos), días trabajados y salidas */
-export function resumenMes(relevo, a, m, conCambios = true, bajas = [], sinSalida = null) {
+export function resumenMes(quien, a, m, conCambios = true, bajas = [], sinSalida = null) {
   let noches = 0, festivos = 0, trabajados = 0, salidas = 0, vacaciones = 0, baja = 0, vacBaja = 0;
   const ultimo = new Date(a, m + 1, 0).getDate();
   for (let i = 1; i <= ultimo; i++) {
     const d = new Date(a, m, i);
+    // `quien` puede ser un relevo o una función fecha → relevo (si se ha cambiado de relevo)
+    const relevo = typeof quien === 'function' ? quien(d) : quien;
     const t = conCambios ? turnoReal(relevo, d) : D.turno(relevo, d);
     const anulada = !!sinSalida && cambio(relevo, d)?.tipo === 'salida' && sinSalida(d);
     const f = conCambios && !anulada ? factor(relevo, d) : 1;
@@ -66,15 +68,19 @@ export function resumenMes(relevo, a, m, conCambios = true, bajas = [], sinSalid
   }
   return { noches, festivos, trabajados, salidas, vacaciones, baja, vacBaja };
 }
-export function salidasMes(relevo, a, m) {
-  return Object.entries(cambios()).filter(([k, c]) => c.relevo === relevo && c.tipo === 'salida' && k.startsWith(`${a}-${String(m + 1).padStart(2, '0')}`)).length;
+// `quien` puede ser un relevo o una función fecha → relevo: así, tras cambiar de relevo, lo ya gastado sigue contando
+const esDe = (quien) => (k, c) => c.relevo === (typeof quien === 'function' ? quien(k) : quien);
+export function salidasMes(quien, a, m) {
+  const suyo = esDe(quien);
+  return Object.entries(cambios()).filter(([k, c]) => suyo(k, c) && c.tipo === 'salida' && k.startsWith(`${a}-${String(m + 1).padStart(2, '0')}`)).length;
 }
 
 /** Días libres por exceso de jornada: total del año, usados y la lista */
-export function diasLibresAnio(relevo, anio) {
-  const total = D.diasLibres(relevo, anio) ?? 0;
+export function diasLibresAnio(relevo, anio, quien = relevo) {
+  // el cupo es el del relevo en el que acabas ese año
+  const total = D.diasLibres(typeof quien === 'function' ? quien(`${anio}-12-31`) : relevo, anio) ?? 0, suyo = esDe(quien);
   const lista = Object.entries(cambios())
-    .filter(([k, c]) => c.relevo === relevo && (c.tipo === 'libre' || c.tipo === 'medio') && k.startsWith(String(anio)))
+    .filter(([k, c]) => suyo(k, c) && (c.tipo === 'libre' || c.tipo === 'medio') && k.startsWith(String(anio)))
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, c]) => ({ fecha: D.deIso(k), valor: c.tipo === 'libre' ? 1 : 0.5, tipo: c.tipo }));
   const usados = lista.reduce((s, x) => s + x.valor, 0);

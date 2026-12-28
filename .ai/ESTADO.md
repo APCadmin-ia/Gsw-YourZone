@@ -7,11 +7,14 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Entorno de Codex Cloud (necesario para encargarle programación): PENDIENTE. Pedírselo al propietario en el mensaje inicial si se va a delegar programación.
 
 ## Comandos
-- Pruebas: `npm test` (batería, perfiles, convenio, económico, nómina en PDF, v3, sugerencias y eventuales; todas en verde).
+- Pruebas: `npm test` (batería, perfiles, convenio, económico, nómina en PDF, v3, sugerencias, eventuales e informe; todas en verde).
 - Publicar un paquete del administrador: `node tools/aplicar_paquete.mjs <paquete.json>`, revisar el diff, subir VERSION y abrir PR.
 
 ## Estado actual
-- Versión 3.2.0 (27-dic): app adaptada a EVENTUALES. Sin puesto ni escalón fijos: se apuntan en cada día (zona, puesto, TPP, horas, extra); el escalón sale del puesto y del tramo (`js/eventual-reglas.js`, art. 24; meses naturales o 120 días, lo que llegue antes); antigüedad por contratos (`gsw2.eventual`, art. 20). Mi nómina por horas (`js/eventual-nomina.js`, salario-hora art. 14); pagas extra y vacaciones aparte, sin sumar.
+- Versión 3.3.0 PUBLICADA (28-dic, PR #23), con el OK del propietario. Codex sin P0/P1 en f457b51; 609 pruebas en verde.
+  - Informe del mes en PDF (`js/pdf.js`, `js/informe.js`), aviso de lo que la nómina no trae, anular día (eventual) y tope de 16 h, historial de relevos por fecha (`relevoEn`), novedades y recordatorio de copia, retoques visuales.
+  - No hecho: calendario 2026 (la app arranca en 2027; el propietario debe pasar PDF o imagen y hay que leerlo sin errores), prorrateo por fecha de entrada y horas extra de oficina frente a nómina (faltan nóminas de ejemplo). Los PDF de nóminas no van en la copia Excel.
+- Versión 3.2.0 PUBLICADA (27-dic, PR #22): app adaptada a EVENTUALES. Sin puesto ni escalón fijos: se apuntan en cada día (zona, puesto, TPP, horas, extra); el escalón sale del puesto y del tramo (`js/eventual-reglas.js`, art. 24; meses naturales o 120 días, lo que llegue antes); antigüedad por contratos (`gsw2.eventual`, art. 20). Mi nómina por horas (`js/eventual-nomina.js`, salario-hora art. 14); pagas extra y vacaciones aparte, sin sumar.
   - **SIN COMPROBAR con ninguna nómina real de eventual** (pedir una al propietario): pago por hora, pagas, vacaciones y lectura del PDF. Dudas de convenio: la disposición novena clasifica a «eventuales y apoyo» en nivel 9; la app sigue la escala de nuevo ingreso del art. 24. No está claro cómo se combinan meses y 120 días.
   - Los puntos TPP por puesto no están en el convenio: se recuerdan los que ponga la persona. El calendario solo tiene 2027: no se pueden apuntar días anteriores.
 - Versión 3.1.0 PUBLICADA (27-dic, PR #21): sección «Sugerencias de mejora» (fábrica) SIN ENVÍO (`URL_SUGERENCIAS` vacía: Enviar guarda un borrador) y corrección de antigüedad en mes parcial.
@@ -26,7 +29,7 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
   - Económico (auditoría de Codex): líneas repetidas del PDF, mes incompleto, importe de Seguridad Social, accidente de trabajo al 100 %, TPP en vacaciones, plus SDF en horas extra de fin de semana (oficina), base de baja sin mes anterior, total marcado como incompleto si falta la paga.
   - Agente: responde sobre contactos y sobre la nómina propia (`js/agente-datos.js`).
   - Límites conocidos (avisados o a propósito): no se reparte sueldo ni pagas por fecha de entrada (sale un aviso); el agente solo da importes a preguntas claras; vacaciones con 2,67 h de nocturnidad por día (nóminas reales) y festivo según el art. 26 con el calendario del año.
-  - Pendiente tras las revisiones de Codex (siguiente versión): guardar historial de relevos con fecha (hoy un cambio de relevo recalcula los meses anteriores; ya pasaba en 2.9.0); puntos TPP de vacaciones que cruzan de mes según el inicio (art. 26).
+  - Pendiente tras las revisiones de Codex (siguiente versión): puntos TPP de vacaciones que cruzan de mes según el inicio (art. 26).
   - Fuera a propósito: paga de beneficios (decisión del propietario) y complemento de baja del art. 86 (se avisa).
 - Versiones 2.4.0 a 2.9.0 PUBLICADAS (25 y 26-dic).
 - Versión 2.3.0 PUBLICADA (22 dic): los datos de nómina se piden UNA vez en el registro (puesto de una lista por zona, antigüedad, puntos TPP) y se cambian en Ajustes → «Mis datos de nómina» (y en «Cambiar de puesto o zona»). Al elegir el puesto se rellenan solos el escalón y la categoría de quinquenios (`data/puestos.json` sale de la disposición novena del convenio: nivel + categoría; las marcadas `revisar` son propuestas). Los quinquenios se cuentan solos por la antigüedad. TPP solo con el número. PDF del convenio en Documentación (`docs/convenio_colectivo_gsw_2024_2026.pdf`). Mi nómina ya no pide datos: avisa si faltan.

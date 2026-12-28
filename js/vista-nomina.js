@@ -10,7 +10,9 @@ import * as ER from './eventual-reglas.js';
 import { calcularEventual, conEscalon } from './eventual-nomina.js';
 import { tarjetaContratos, resumenEventual, hojaContratos } from './eventual-contratos.js';
 import * as NP from './nomina-pdf.js';
-import { perfil } from './usuario.js';
+import { perfil, relevoEn } from './usuario.js';
+import { crearPdf } from './pdf.js';
+import { bloquesInforme, guardarComparacion, comparacionDe } from './informe.js';
 import * as PU from './puestos.js';
 import { camposEconomicos } from './campos-economicos.js';
 import { guardarPerfil } from './usuario.js';
@@ -37,7 +39,8 @@ export function usoDelMes(p, ym, { sinBajas = false } = {}) {
   if (p.tipo === 'relevos') {
     // una salida apuntada en un día de baja por accidente no descuenta: ese día se cobra entero
     const deAccidente = B.bajas().filter((x) => x.tipo === 'accidente');
-    const r = P.resumenMes(p.relevo, a, m, true, bajas, (d) => !!B.enBaja(d, deAccidente));
+    const de = (d) => relevoEn(p, D.iso(d));
+    const r = P.resumenMes(de, a, m, true, bajas, (d) => !!B.enBaja(d, deAccidente));
     // El calendario marca más días «V» que jornadas de vacaciones se pagan (200 h al año, art. 33): se reparten.
     // Si una baja cae sobre días de vacaciones, esas jornadas se descuentan como cualquier otra de baja.
     // Se reparte con redondeo acumulado: así los doce meses suman justo las 25 jornadas
@@ -45,7 +48,7 @@ export function usoDelMes(p, ym, { sinBajas = false } = {}) {
     // La cuota de cada mes no depende de las bajas; de ella se descuentan solo los días de baja de ese mismo mes
     let totalV = 0, antes = 0, hasta = 0, enBajaMes = 0;
     for (let d = new Date(a, 0, 1); d.getFullYear() === a; d = D.sumarDias(d, 1)) {
-      if (P.turnoReal(p.relevo, d) !== 'V') continue;
+      if (P.turnoReal(de(d), d) !== 'V') continue;
       totalV++;
       if (d.getMonth() < m) antes++;
       if (d.getMonth() <= m) hasta++;
@@ -76,9 +79,9 @@ export function usoDelMes(p, ym, { sinBajas = false } = {}) {
 const eur = X.euros;
 
 /** Salidas del mes que no coinciden con una baja (las que sí coinciden no se cuentan, igual que en el resumen mensual) */
-function salidasEfectivas(relevo, a, m) {
+function salidasEfectivas(p, a, m) {
   const lista = B.bajas(), pref = `${a}-${String(m + 1).padStart(2, '0')}`;
-  return Object.entries(P.cambios()).filter(([k, c]) => c.relevo === relevo && c.tipo === 'salida' && k.startsWith(pref) && !B.enBaja(D.deIso(k), lista)).length;
+  return Object.entries(P.cambios()).filter(([k, c]) => c.relevo === relevoEn(p, k) && c.tipo === 'salida' && k.startsWith(pref) && !B.enBaja(D.deIso(k), lista)).length;
 }
 
 /** Calcula un mes con el contexto que necesita: la cotización del mes anterior (base de las bajas) y las ausencias del período de la paga */
@@ -125,7 +128,7 @@ export function calcularConContexto(p, ym, u, datos) {
     for (let y = +pe.desde.slice(0, 4), m = +pe.desde.slice(5) - 1; X.ymDe(y, m) <= pe.hasta; m++) {
       if (m > 11) { m = 0; y++; }
       diasIT += B.diasITMes(y, m, bajasQueDescuentan()).naturales;
-      if (p.tipo === 'relevos') salidas += salidasEfectivas(p.relevo, y, m);
+      if (p.tipo === 'relevos') salidas += salidasEfectivas(p, y, m);
     }
     opciones.paga = { salidas, diasIT };
   }
@@ -172,6 +175,7 @@ export function pintarNomina() {
       panel.append(tarjetaResultado(r, u, datos));
       panel.append(h(`<div class="tarjeta" data-id="nom-datos"><div class="fila"><span class="fila-texto"><b>Tu escalón de eventual</b><small>${esc(resumenEventual())}</small></span><button class="chip" data-a="contratos">Mis contratos</button></div></div>`));
     }
+    if (r.faltan !== 'contratos') panel.append(tarjetaInforme(p, r));
     panel.append(tarjetaSubir(false));
   } else if (!u.params.length) {
     panel.append(tarjetaSubir(true));
@@ -182,6 +186,7 @@ export function pintarNomina() {
     const r = calcularConContexto(p, mesSel, u, datos);
     panel.append(tarjetaResultado(r, u, datos));
     panel.append(tarjetaResumen(u));
+    panel.append(tarjetaInforme(p, r));
     panel.append(tarjetaSubir());
   }
   panel.onclick = (e) => {
@@ -192,6 +197,42 @@ export function pintarNomina() {
 
 /** Si ya había puesto su fecha de antigüedad, sirve de punto de partida para el primer contrato */
 const previaContrato = () => X.usuario().params.map((x) => x.antiguedad).filter(Boolean)[0] || '';
+
+/** Lo apuntado en el mes, según el tipo de trabajador, para el informe */
+function diasDelInforme(p, ym) {
+  const a = +ym.slice(0, 4), m = +ym.slice(5) - 1;
+  if (p.tipo === 'eventual') return conEscalon(E.jornadas().map((j) => E.detalle(j, D.hoy())), ER.config()).filter((j) => j.fecha.startsWith(ym));
+  if (p.tipo === 'oficina') return Object.entries(O.horasExtra()).filter(([k]) => k.startsWith(ym)).sort(([x], [y]) => x.localeCompare(y)).map(([k, v]) => ({ fecha: k, horas: v.horas, nota: v.nota }));
+  if (!D.hayCalendario(a)) return [];
+  const out = [];
+  for (let d = new Date(a, m, 1); d.getMonth() === m; d = D.sumarDias(d, 1)) {
+    const r = relevoEn(p, D.iso(d)), t = P.turnoReal(r, d), c = P.cambio(r, d), baja = B.enBaja(d, B.bajas());
+    if (D.trabaja(t) || t === 'V' || c) out.push({ fecha: D.iso(d), turno: t, nota: [baja && D.trabaja(t) ? 'de baja' : '', c ? P.TIPOS_CAMBIO[c.tipo].nombre : '', c?.nota || ''].filter(Boolean).join(', ') });
+  }
+  return out;
+}
+
+async function sacarInforme(p, r) {
+  try {
+    const bloques = bloquesInforme({ nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: relevoEn(p, `${r.ym}-28`), mes: X.nombreMes(r.ym), r, euros: X.euros,
+      dias: diasDelInforme(p, r.ym), comparacion: comparacionDe(r.ym, p.tipo), hoy: D.iso(D.hoy()) });
+    const nombre = `Informe_${r.ym}.pdf`, archivo = new File([crearPdf(bloques)], nombre, { type: 'application/pdf' });
+    // En el móvil se abre el menú de compartir; si no se puede, se descarga
+    if (navigator.canShare?.({ files: [archivo] }) && matchMedia('(pointer: coarse)').matches) {
+      try { await navigator.share({ files: [archivo], title: nombre }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(archivo), a = document.createElement('a');
+    a.href = url; a.download = nombre; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('Informe descargado');
+  } catch (e) { console.error(e); toast('No se ha podido crear el informe'); }
+}
+
+function tarjetaInforme(p, r) {
+  const c = h(`<div class="tarjeta" data-id="nom-informe"><div class="fila"><span class="fila-texto"><b>Informe del mes</b><small>Un PDF con lo apuntado, el cálculo y las diferencias con tu nómina.</small></span><button class="boton secundario pequeno">Crear PDF</button></div></div>`);
+  c.querySelector('button').onclick = () => { vibrar(); sacarInforme(p, r); };
+  return c;
+}
 
 /** Qué cuadros están abiertos (se recuerda al cambiar de mes; por defecto, cerrados) */
 const abierto = { bruto: false, neto: false };
@@ -317,9 +358,19 @@ function compararConApuntes(a, c) {
   const horasPlus = (lista) => lista.filter((j) => j.horas > 1).reduce((s, j) => s + j.horas, 0);
   const porFecha = new Map();
   for (const j of dias.filter((x) => x.festivo && x.horas > 1)) porFecha.set(j.fecha, Math.max(porFecha.get(j.fecha) || 0, j.horas));
-  if (a.noct) fila('ev-noches', 'Horas de noche', a.noct.unidades, horasPlus(dias.filter((j) => j.noche)), 'horas');
-  if (a.sdf) fila('ev-sdf', 'Horas de sábado, domingo y festivo', a.sdf.unidades, [...porFecha.values()].reduce((s, x) => s + x, 0), 'horas');
-  if (a.tpp) fila('ev-tpp', 'Horas con plus tóxico', a.tpp.unidades, dias.filter((j) => j.tpp > 0).reduce((s, j) => s + j.horas + j.extra, 0), 'horas');
+  // las extras de más de 1 h en sábado, domingo o festivo también llevan el plus
+  const extrasFestivas = dias.filter((j) => j.festivo && j.extra > 1).reduce((s, j) => s + j.extra, 0);
+  // Se compara también lo que la nómina NO trae: si apuntaste noches y no aparecen, hay que verlo.
+  // Una nómina que solo es de paga extra no lleva estos conceptos y no se compara.
+  if (a.sueldo || a.noct || a.sdf || a.tpp) {
+    const horas = dias.reduce((s, j) => s + j.horas, 0), u = a.sueldo?.unidades;
+    // por hora si el precio es el de una hora (un día de sueldo pasa de sobra de 40 €)
+    if (u > 0 && a.sueldo.precio > 0 && a.sueldo.precio < 40) fila('ev-horas', 'Horas normales', u, horas, 'horas');
+    else if (u > 0) fila('ev-dias', 'Días pagados', u, new Set(dias.map((j) => j.fecha)).size, 'días');
+    fila('ev-noches', 'Horas de noche', a.noct?.unidades || 0, horasPlus(dias.filter((j) => j.noche)), 'horas');
+    fila('ev-sdf', 'Horas de sábado, domingo y festivo', a.sdf?.unidades || 0, [...porFecha.values()].reduce((s, x) => s + x, 0) + extrasFestivas, 'horas');
+    fila('ev-tpp', 'Horas con plus tóxico', a.tpp?.unidades || 0, dias.filter((j) => j.tpp > 0).reduce((s, j) => s + j.horas + j.extra, 0), 'horas');
+  }
   const escalones = [...new Set(dias.map((j) => j.escalonCalc).filter(Boolean))].sort((x, y) => x - y);
   if (a.escalon && escalones.length) {
     const igual = escalones.length === 1 && escalones[0] === a.escalon;
@@ -342,7 +393,11 @@ export function revisarNomina(a, opciones) {
   const datos = X.datosEconomicos();
   if (!datos) { toast('Los datos económicos no están disponibles ahora mismo.'); return; }
   const c = NP.comprobar(a, datos, { eventual: perfil()?.tipo === 'eventual' });
-  if (c.tablaOk) compararConCalendario(a, c);
+  if (c.tablaOk) {
+    compararConCalendario(a, c);
+    // se guarda para el informe del mes (una paga extra suelta no pisa la comparación de la nómina)
+    if (a.ym && (a.sueldo || a.noct || a.sdf || a.tpp)) guardarComparacion(a.ym, perfil()?.tipo, c.filas);
+  }
   hojaNomina(a, c, opciones);
 }
 

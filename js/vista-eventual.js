@@ -14,7 +14,7 @@ const minFecha = () => `${D.ANIOS[0]}-01-01`;
 const maxFecha = () => `${D.ANIOS[D.ANIOS.length - 1]}-12-31`;
 const TURNO = { M: 'Mañana', T: 'Tarde', N: 'Noche' };
 const relevoTxt = (x) => (x.relevos.length ? `Relevo ${x.relevos.join(' y ')}` : 'Sin relevo ese turno');
-const estadoTxt = (x) => (x.estado === 'trabajado' ? 'Trabajado' : 'Pendiente');
+const estadoTxt = (x) => ({ trabajado: 'Trabajado', pendiente: 'Pendiente', anulado: 'Anulado (no fuiste)' }[x.estado]);
 const num = (n) => String(n).replace('.', ',');
 /** Todas las jornadas con el calendario y el escalón que corresponde a cada una */
 const todasConEscalon = (lista = E.jornadas(), hoy = D.hoy()) => conEscalon(lista.map((j) => E.detalle(j, hoy)), ER.config());
@@ -43,11 +43,11 @@ export function pintarMisDias(cont, meses, vista, marcarFest, conNota) {
       for (let i = 0; i < primero; i++) celdas += '<div class="dia vacio"></div>';
       for (let d = 1; d <= ultimo; d++) {
         const f = new Date(a, m, d), k = D.iso(f), js = porDia[k] || [];
-        const x = js[0];
-        const clase = x ? `turno ${x.turno} ev ${x.estado === 'pendiente' ? 'pendiente' : 'trabajado'}${js.length > 1 ? ' doble' : ''}` : 'turno L';
-        const letra = js.map((j) => j.turno).join('·');
+        const x = js.find((j) => j.estado !== 'anulado') || js[0];
+        const clase = x ? (x.estado === 'anulado' ? 'turno L anulado' : `turno ${x.turno} ev ${x.estado === 'pendiente' ? 'pendiente' : 'trabajado'}${js.filter((j) => j.estado !== 'anulado').length > 1 ? ' doble' : ''}`) : 'turno L';
+        const letra = js.map((j) => (j.estado === 'anulado' ? '✕' : j.turno)).join('·');
         const marca = x && x.relevos.length === 1 ? `<span class="marca m-relevo">${x.relevos[0]}</span>` : '';
-        celdas += `<button class="dia ${clase}${marcarFest && D.festivo(f) ? ' festivo' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}${conNota.has(k) ? ' con-nota' : ''}" style="--i:${d}" data-f="${k}"><span class="num">${d}</span><span class="letra">${letra}</span>${x?.escalonCalc ? `<span class="ev-esc" aria-label="escalón ${x.escalonCalc}">E${x.escalonCalc}</span>` : ''}${marca}</button>`;
+        celdas += `<button class="dia ${clase}${marcarFest && D.festivo(f) ? ' festivo' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}${conNota.has(k) ? ' con-nota' : ''}" style="--i:${d}" data-f="${k}"><span class="num">${d}</span><span class="letra">${letra}</span>${x?.escalonCalc && x.estado !== 'anulado' ? `<span class="ev-esc" aria-label="escalón ${x.escalonCalc}">E${x.escalonCalc}</span>` : ''}${marca}</button>`;
       }
       bloque.append(h(`<div class="relevo-mes mio" data-id="ev-mes"><div class="rm-cab"><span class="badge-relevo">${IC.usuario}</span><span class="rm-nombre">Mis días<small>Eventual</small></span></div>
         ${statsEventual(a, m)}
@@ -61,7 +61,7 @@ export function pintarMisDias(cont, meses, vista, marcarFest, conNota) {
         const finde = f.getDay() === 0 || f.getDay() === 6;
         caja.append(h(`<div class="lista-dia${finde ? ' finde' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}" data-f="${k}">
           <div class="fecha"><b>${d}</b><small>${D.DIAS[f.getDay()].slice(0, 3)}</small></div>
-          <div><div class="pildoras">${js.length ? js.map((x) => `<span class="pildora turno ${x.turno} ev ${x.estado}">${TURNO[x.turno]}${x.relevo ? ' · ' + x.relevo : ''}${x.escalonCalc ? ' · E' + x.escalonCalc : ''}${x.estado === 'pendiente' ? ' · pendiente' : ''}</span>`).join('') : '<span class="pildora turno L">—</span>'}</div>
+          <div><div class="pildoras">${js.length ? js.map((x) => `<span class="pildora turno ${x.turno} ev ${x.estado}">${TURNO[x.turno]}${x.relevo ? ' · ' + x.relevo : ''}${x.escalonCalc ? ' · E' + x.escalonCalc : ''}${x.estado === 'pendiente' ? ' · pendiente' : x.estado === 'anulado' ? ' · anulado' : ''}</span>`).join('') : '<span class="pildora turno L">—</span>'}</div>
           ${D.festivo(f) && marcarFest ? `<span class="tag-festivo">${D.TIPO_FESTIVO[D.festivo(f)]}</span>` : ''}</div></div>`));
       }
       bloque.append(caja);
@@ -150,7 +150,8 @@ export function hojaJornada(datos, refrescar, perfil) {
     </div>
     <div class="previo" id="j-previo"></div>
     <button class="boton" id="j-ok">${editando ? 'Guardar cambios' : 'Guardar'}</button>
-    ${editando ? `<button class="boton secundario" id="j-borrar">${IC.basura} Borrar este día</button>` : ''}</div>`);
+    ${editando ? `<button class="boton secundario" id="j-anular">${editando.anulado ? 'Sí que fui: recuperar el día' : 'Al final no fui'}</button>
+    <button class="boton secundario" id="j-borrar">${IC.basura} Borrar este día</button>` : ''}</div>`);
   const cajaF = $('.fechas', v), previo = $('#j-previo', v);
   const selZona = $('#j-zona', v), selPuesto = $('#j-puesto', v), selTpp = $('#j-tpp', v);
   const OTRO = '__otro';
@@ -186,7 +187,7 @@ export function hojaJornada(datos, refrescar, perfil) {
   /** Escalón que saldrá en cada fecha elegida */
   const escalonesDe = () => {
     const d = leerDia(), otras = lista.filter((j) => j.id !== editando?.id);
-    const nuevas = fechas.map((k) => ({ ...d, fecha: k, turno, horas: 8 }));
+    const nuevas = fechas.map((k) => ({ ...d, fecha: k, turno, horas: 8, anulado: false }));
     return conEscalon([...otras, ...nuevas], ER.config()).slice(otras.length);
   };
   const pintar = () => {
@@ -235,7 +236,7 @@ export function hojaJornada(datos, refrescar, perfil) {
     let l = E.jornadas(), n = 0, repetidos = 0;
     for (const k of fechas) {
       const r = E.guardarJornada({ ...dia, id: editando?.id, fecha: k, turno }, l);
-      if (r.ok) { l = r.lista; n++; } else if (!editando && /Ya tienes/.test(r.msg)) repetidos++; else { toast(r.msg); return; }
+      if (r.ok) { l = r.lista; n++; } else if (!editando && /Ya tienes/.test(r.msg)) repetidos++; else { toast(r.imposible && fechas.length > 1 ? `${D.fechaCorta(D.deIso(k))}: ${r.msg}` : r.msg); return; }
     }
     if (!n) { toast('Ese turno ya estaba apuntado'); return; }
     E.guardarTodas(l);
@@ -243,6 +244,12 @@ export function hojaJornada(datos, refrescar, perfil) {
     toast(editando ? 'Día actualizado' : `${n} ${n === 1 ? 'día guardado' : 'días guardados'}${repetidos ? ` (${repetidos} ya estaban)` : ''}`);
     refrescar();
   };
+  $('#j-anular', v)?.addEventListener('click', () => {
+    const nueva = E.anularJornada(editando.id, !editando.anulado);
+    if (!nueva) { toast('No se puede recuperar: ese día saldrían demasiadas horas'); return; }
+    E.guardarTodas(nueva);
+    cerrarHoja(); vibrar(); toast(editando.anulado ? 'Día recuperado' : 'Anulado: ya no cuenta'); refrescar();
+  });
   $('#j-borrar', v)?.addEventListener('click', (e) => {
     const b = e.currentTarget;
     if (b.dataset.confirmar !== 'si') { b.dataset.confirmar = 'si'; b.classList.add('peligro'); b.innerHTML = `${IC.basura} Pulsa otra vez para borrar`; return; }

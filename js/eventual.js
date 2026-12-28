@@ -9,6 +9,7 @@ import { leer, escribir } from './personal.js';
 import { LIMITES } from './config.js';
 
 const K = 'gsw2.jornadas';
+export const HORAS_MAX_DIA = 16; // como mucho, dos turnos
 export const TURNOS_EVENTUAL = ['M', 'T', 'N'];
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const fechaValida = (k) => typeof k === 'string' && FECHA.test(k) && D.iso(D.deIso(k)) === k;
@@ -26,6 +27,7 @@ export function datosDia(j) {
     horas: medias(j.horas, 0.5, 12, 8),
     extra: medias(j.extra, 0, 16, 0),
     escalon: entero(j.escalon, 6, 21),
+    ...(j.anulado === true ? { anulado: true } : {}),
   };
 }
 
@@ -63,7 +65,7 @@ export const estado = (d, hoy = D.hoy()) => (d < hoy ? 'trabajado' : 'pendiente'
 export function detalle(j, hoy = D.hoy()) {
   const d = D.deIso(j.fecha);
   const relevos = D.hayDatos(d) ? relevosDe(d, j.turno) : [];
-  return { ...j, d, relevos, relevo: relevos.length === 1 ? relevos[0] : null, noche: j.turno === 'N', festivo: D.diaPlus(d), festivoOficial: D.festivo(d), estado: estado(d, hoy) };
+  return { ...j, d, relevos, relevo: relevos.length === 1 ? relevos[0] : null, noche: j.turno === 'N', festivo: D.diaPlus(d), festivoOficial: D.festivo(d), estado: j.anulado ? 'anulado' : estado(d, hoy) };
 }
 
 /**
@@ -73,6 +75,9 @@ export function detalle(j, hoy = D.hoy()) {
 export function guardarJornada(datos, lista = jornadas()) {
   if (!fechaValida(datos.fecha) || !TURNOS_EVENTUAL.includes(datos.turno)) return { ok: false, msg: 'Elige fecha y turno' };
   if (lista.some((j) => j.fecha === datos.fecha && j.turno === datos.turno && j.id !== datos.id)) return { ok: false, msg: 'Ya tienes ese turno apuntado ese día' };
+  const suma = (j) => (j.anulado ? 0 : datosDia(j).horas + datosDia(j).extra);
+  const delDia = lista.filter((j) => j.fecha === datos.fecha && j.id !== datos.id).reduce((s, j) => s + suma(j), 0);
+  if (delDia + suma(datos) > HORAS_MAX_DIA) return { ok: false, msg: `Ese día saldrían más de ${HORAS_MAX_DIA} horas: revisa las horas y las extra`, imposible: true };
   if (!datos.id && lista.length >= LIMITES.registros) return { ok: false, msg: 'Has llegado al máximo de días guardados' };
   const ahora = new Date().toISOString();
   const i = datos.id ? lista.findIndex((j) => j.id === datos.id) : -1;
@@ -92,7 +97,7 @@ export function contador(anio, mes = null, lista = jornadas(), hoy = D.hoy()) {
   const pref = mes === null ? `${anio}-` : `${anio}-${String(mes + 1).padStart(2, '0')}-`;
   const c = { total: 0, trabajados: 0, pendientes: 0, M: 0, T: 0, N: 0, festivos: 0, festivosTrabajados: 0, nochesTrabajadas: 0, dias: [] };
   for (const j of lista) {
-    if (!j.fecha.startsWith(pref)) continue;
+    if (!j.fecha.startsWith(pref) || j.anulado) continue;
     const x = detalle(j, hoy);
     c.total++; c[j.turno]++;
     if (x.estado === 'trabajado') c.trabajados++; else c.pendientes++;
@@ -113,4 +118,12 @@ export function porPuesto(anio, mes = null, lista = jornadas()) {
   const out = {};
   for (const x of contador(anio, mes, lista).dias) { const k = x.puesto || 'Sin puesto'; out[k] = (out[k] || 0) + 1; }
   return out;
+}
+
+/** «Al final no fui»: el día se conserva apuntado pero no cuenta (ni para el dinero ni para el tramo) */
+export function anularJornada(id, anulado, lista = jornadas()) {
+  // recuperar un día tampoco puede pasarse del máximo de horas
+  const j0 = lista.find((j) => j.id === id);
+  if (!anulado && j0 && !guardarJornada({ ...j0, anulado: false }, lista).ok) return null;
+  return lista.map((j) => (j.id === id ? { ...j, anulado: anulado === true, editado: new Date().toISOString() } : j));
 }

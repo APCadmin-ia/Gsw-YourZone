@@ -7,6 +7,7 @@ App web instalable (PWA) con el calendario de relevos de Global Steel Wire: cale
 - `js/economico.js`, `js/vista-nomina.js`, `data/economico.json`: sección «Mi nómina» (tablas con fecha de vigencia; pruebas en `test/economico.mjs`). `data/puestos.json` + `js/puestos.js` + `js/campos-economicos.js`: puestos por zona con su escalón y categoría de quinquenios..
 - Perfiles (v2): Relevos, H. oficina y Eventual. `js/zonas.js` (lista interna de zonas y tipos), `js/usuario.js` (perfil y registro de uso).
 - `js/personal.js` (relevos: cambios, notas, nóminas), `js/oficina.js` + `js/vista-oficina.js` (vacaciones y horas extra), `js/bajas.js` + `js/vista-bajas.js` (bajas), `js/convenio.js` + `data/convenio.json` (agente y convenio; se regenera con `tools/extraer_convenio.py`), `js/eventual.js` + `js/vista-eventual.js` (días trabajados o asignados), `js/eventual-reglas.js` (escalón y antigüedad), `js/eventual-nomina.js` (cálculo) y `js/eventual-contratos.js`.
+- `js/informe.js` + `js/pdf.js` (informe del mes en PDF).
 - `js/sugerencias.js` (modelo y base de datos), `js/sugerencias-envio.js` (único que conoce el destino), `js/vista-sugerencias.js`: sección «Sugerencias de mejora» de la fábrica. El buzón está en `apps-script/Code.gs` (tras pegarlo: ejecutar `prepararSugerencias` y publicar versión nueva de la implementación).
 - `js/copia.js` + `js/excel.js`: descargar y cargar los datos del perfil en Excel.
 - `js/agente.js` (calendario) y `js/agente-personal.js` (datos de la persona y dudas de la app): agente por reglas, sin IA.
