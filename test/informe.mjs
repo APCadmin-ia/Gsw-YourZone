@@ -55,4 +55,10 @@ t('un día anulado no se recupera si el día pasaría de 16 horas', () => {
   l = E.guardarJornada({ fecha: '2027-01-05', turno: 'N', horas: 12, extra: 0 }, l).lista;
   assert.equal(E.anularJornada(id, false, l), null);
 });
+const P = await import('../js/personal.js');
+t('tras cambiar de relevo, las salidas ya gastadas siguen contando', () => {
+  localStorage.setItem('gsw2.cambios', JSON.stringify({ '2027-03-02': { relevo: 'A', tipo: 'salida' }, '2027-03-12': { relevo: 'C', tipo: 'salida' }, '2027-03-03': { relevo: 'C', tipo: 'salida' } }));
+  const p = { relevo: 'C', historialRelevos: [{ desde: '2000-01-01', relevo: 'A' }, { desde: '2027-03-10', relevo: 'C' }] };
+  assert.equal(P.salidasMes((k) => U.relevoEn(p, k), 2027, 2), 2);
+});
 console.log(`Informe y varios: ${n} pruebas correctas`);

@@ -2,6 +2,7 @@
 // 1) Normaliza el texto y corrige faltas leves.  2) Extrae fechas, relevos y tipo de turno.
 // 3) Detecta la intención.  4) Responde SIEMPRE consultando el calendario (nunca inventa).
 import * as D from './datos.js';
+import { relevoEn } from './usuario.js';
 
 const VOCAB = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo', ...D.MESES, 'manana', 'mananas', 'tarde', 'tardes',
   'noche', 'noches', 'libre', 'libres', 'libro', 'libramos', 'librar', 'vacaciones', 'festivo', 'festivos', 'cuando', 'cuantos', 'cuantas',
@@ -337,7 +338,8 @@ export function responder(textoOriginal, perfil, ref = D.hoy()) {
   const f = extraerFechas(s, ref);
   let rels = extraerRelevos(textoOriginal, s);
   const t = extraerTurno(s);
-  const mio = perfil?.relevo;
+  // si cambiaste de relevo, «mi turno» es el del relevo en el que estabas ese día
+  const mio = perfil?.relevo ? relevoEn(perfil, D.iso(f ? f.desde : ref)) : undefined;
   const yoMencionado = has(s, / (mi relevo|yo|tengo|me toca|trabajo|trabajado|libro|mis|mi|hago|estoy|libramos|coincido|coincidimos|nosotros) /);
   const coincidir = has(s, / (coincid\w*|juntos|a la vez|en comun|mismo dia|mismos dias|libramos) /);
   if (coincidir && mio && (yoMencionado || rels.length < 2) && !rels.includes(mio)) rels = [mio, ...rels].sort();

@@ -313,9 +313,10 @@ function pintarExtrasCal() {
 
 function panelDiasLibres(r) {
   const anio = D.ANIOS.includes(D.hoy().getFullYear()) ? D.hoy().getFullYear() : D.ANIOS[0];
-  const x = P.diasLibresAnio(r, anio);
+  const suyo = (k) => relevoEn(perfil(), k);
+  const x = P.diasLibresAnio(r, anio, suyo);
   const pct = x.total ? Math.min(100, (x.usados / x.total) * 100) : 0;
-  const todos = Object.entries(P.cambios()).filter(([k, c]) => c.relevo === r && k.startsWith(String(anio))).sort(([a], [b]) => a.localeCompare(b));
+  const todos = Object.entries(P.cambios()).filter(([k, c]) => c.relevo === suyo(k) && k.startsWith(String(anio))).sort(([a], [b]) => a.localeCompare(b));
   const det = h(`<details class="grupo" id="g-libres" data-id="rel-libres">
     <summary><span class="ico">${IC.libre}</span><span><b>Mis días libres</b><small>Te quedan <strong>${P.fmtNum(x.quedan)}</strong> de ${P.fmtNum(x.total)} · ${anio}</small></span>${ICO.flecha}</summary>
     <div class="grupo-cuerpo">
@@ -441,11 +442,11 @@ function detalleDia(f) {
       if (tipo === 'cambio') { $('.form-cambio', caja).hidden = false; const fc = $('.form-cambio', caja), hj = $('#hoja'); setTimeout(() => hj.scrollTo({ top: hj.scrollHeight, behavior: comportamiento() }), 50); return; }
       if (!D.trabaja(oficial)) { toast('Ese día no tienes turno'); return; }
       const anio = f.getFullYear();
-      const lib = P.diasLibresAnio(mio, anio);
+      const lib = P.diasLibresAnio(p.relevo, anio, (k) => relevoEn(p, k));
       const yaUsado = c?.tipo === 'libre' ? 1 : c?.tipo === 'medio' ? 0.5 : 0;
       const coste = tipo === 'libre' ? 1 : tipo === 'medio' ? 0.5 : 0;
       if (coste && lib.quedan + yaUsado < coste) { toast(lib.quedan + yaUsado > 0 ? `Solo te queda ${P.fmtNum(lib.quedan + yaUsado)} día` : 'No te quedan días libres este año'); return; }
-      if (tipo === 'salida' && c?.tipo !== 'salida' && P.salidasMes(mio, anio, f.getMonth()) >= P.MAX_SALIDAS) { toast('Ya tienes 2 salidas este mes'); return; }
+      if (tipo === 'salida' && c?.tipo !== 'salida' && P.salidasMes((k) => relevoEn(p, k), anio, f.getMonth()) >= P.MAX_SALIDAS) { toast('Ya tienes 2 salidas este mes'); return; }
       P.guardarCambio(mio, f, { tipo });
       rehacer(`${P.TIPOS_CAMBIO[tipo].nombre} guardado`);
     };
