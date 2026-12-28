@@ -17,7 +17,7 @@ import { VERSION, LIMITES } from './config.js';
 const HOJA_COPIA = 'Copia';
 const TROZO = 30000; // una celda de Excel admite hasta 32.767 caracteres
 const K_DATOS = { relevos: ['gsw2.cambios', 'gsw2.bajas'], oficina: ['gsw2.vacaciones', 'gsw2.horasExtra', 'gsw2.bajas'], eventual: ['gsw2.jornadas', 'gsw2.eventual', 'gsw2.bajas'] }; // las bajas son de la persona: van con cualquier tipo
-const K_TODAS = ['gsw2.perfil', 'gsw2.notas', 'gsw2.economico', 'gsw2.contactos', ...new Set(Object.values(K_DATOS).flat())];
+const K_TODAS = ['gsw2.perfil', 'gsw2.notas', 'gsw2.economico', 'gsw2.contactos', 'gsw2.comparaciones', ...new Set(Object.values(K_DATOS).flat())];
 const MAX_BYTES = LIMITES.archivoMB * 1024 * 1024;
 const MAX_JSON = Math.floor(MAX_BYTES / 2); // caracteres de la copia oculta
 
@@ -207,7 +207,10 @@ export function aplicarCopia(copia) {
   if (actuales.length + nuevas.length > LIMITES.notas) {
     throw new ErrorCopia(`Con esta copia tendrías ${actuales.length + nuevas.length} notas y el máximo es ${LIMITES.notas}: borra algunas antes de cargarla`);
   }
-  borrarDatosTipo([...(d.bajas === undefined ? ['gsw2.bajas'] : []), ...(d.jornadas === undefined ? ['gsw2.jornadas'] : []), ...(d.eventual === undefined ? ['gsw2.eventual'] : [])]); // lo que la copia no trae no se toca
+  borrarDatosTipo([...(d.bajas === undefined ? ['gsw2.bajas'] : []), ...(d.jornadas === undefined ? ['gsw2.jornadas'] : []), ...(d.eventual === undefined && d.jornadas === undefined ? ['gsw2.eventual'] : [])]); // lo que la copia no trae no se toca
+  // contratos y días van juntos: una copia con días y sin contratos no se mezcla con los de este móvil.
+  // La comparación con la nómina era de los datos de antes.
+  localStorage.removeItem('gsw2.comparaciones');
   // si la copia trae datos de nómina (aunque estén vacíos), sustituyen a los actuales: no se mezclan con datos ajenos
   if (d.economico) X.guardarUsuario(d.economico);
   if (d.cambios) P.escribir('gsw2.cambios', d.cambios);

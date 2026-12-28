@@ -1,6 +1,6 @@
 import * as D from './datos.js';
 import { responder, SUGERENCIAS } from './agente.js';
-import { perfil, guardarPerfil, historialTrasCambio, pingDiario, enviar, limpiarV1 } from './usuario.js';
+import { perfil, guardarPerfil, historialTrasCambio, relevoEn, pingDiario, enviar, limpiarV1 } from './usuario.js';
 import { VERSION, LIMITES } from './config.js';
 import { TIPOS, ZONAS } from './zonas.js';
 import * as C from './copia.js';
@@ -252,16 +252,19 @@ function pintarMeses() {
     const bloque = h(`<section class="mes" data-k="${a}-${m}"><div class="mes-cab"><h3>${cap1(D.MESES[m])} <span>${a}</span></h3></div></section>`);
     const ultimo = new Date(a, m + 1, 0).getDate();
     if (estadoCal.vista === 'mes') {
+      // si cambiaste de relevo, cada día se marca en el que estabas entonces
+      const suyo = (r, f) => !!mio && r === relevoEn(p, D.iso(f));
       for (const r of rels) {
-        const esMio = r === mio;
+        const esMio = suyo(r, new Date(a, m, ultimo));
         let celdas = '';
         const primero = (new Date(a, m, 1).getDay() + 6) % 7;
         for (let i = 0; i < primero; i++) celdas += '<div class="dia vacio"></div>';
         for (let d = 1; d <= ultimo; d++) {
           const f = new Date(a, m, d), k = D.iso(f);
-          const c = esMio ? P.cambio(r, f) : null;
-          const t = esMio ? P.turnoReal(r, f) : D.turno(r, f);
-          const baja = esMio && D.trabaja(D.turno(r, f)) && B.enBaja(f);
+          const miDia = suyo(r, f);
+          const c = miDia ? P.cambio(r, f) : null;
+          const t = miDia ? P.turnoReal(r, f) : D.turno(r, f);
+          const baja = miDia && D.trabaja(D.turno(r, f)) && B.enBaja(f);
           const marca = baja ? '<span class="marca m-baja">B</span>' : c ? `<span class="marca m-${c.tipo}">${c.tipo === 'libre' ? 'DL' : c.tipo === 'cambio' ? '⇄' : '½'}</span>` : '';
           celdas += `<button class="dia turno ${t}${marcarFest && D.festivo(f) ? ' festivo' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}${conNota.has(k) ? ' con-nota' : ''}${c ? ' cambiado' : ''}${baja ? ' en-baja' : ''}" style="--i:${d}" data-f="${k}" data-r="${r}"><span class="num">${d}</span><span class="letra">${t === 'L' ? '' : t}</span>${marca}</button>`;
         }
@@ -278,9 +281,10 @@ function pintarMeses() {
         caja.append(h(`<div class="lista-dia${finde ? ' finde' : ''}${D.mismoDia(f, hoyD) ? ' hoy' : ''}" data-f="${k}">
           <div class="fecha"><b>${d}</b><small>${D.DIAS[f.getDay()].slice(0, 3)}</small></div>
           <div><div class="pildoras">${rels.map((r) => {
-            const c = r === mio ? P.cambio(r, f) : null;
-            const t = r === mio ? P.turnoReal(r, f) : D.turno(r, f);
-            return `<span class="pildora turno ${t}">${rels.length > 1 ? r + ' · ' : ''}${D.NOMBRE_TURNO[t]}${c ? ' · ' + P.TIPOS_CAMBIO[c.tipo].corto : ''}${r === mio && D.trabaja(D.turno(r, f)) && B.enBaja(f) ? ' · De baja' : ''}</span>`;
+            const miDia = !!mio && r === relevoEn(p, k);
+            const c = miDia ? P.cambio(r, f) : null;
+            const t = miDia ? P.turnoReal(r, f) : D.turno(r, f);
+            return `<span class="pildora turno ${t}">${rels.length > 1 ? r + ' · ' : ''}${D.NOMBRE_TURNO[t]}${c ? ' · ' + P.TIPOS_CAMBIO[c.tipo].corto : ''}${miDia && D.trabaja(D.turno(r, f)) && B.enBaja(f) ? ' · De baja' : ''}</span>`;
           }).join('')}</div>
           ${fest && marcarFest ? `<span class="tag-festivo">${D.TIPO_FESTIVO[fest]}</span>` : ''}
           ${P.notasDia(f).map((n) => `<span class="tag-nota">${esc(n.texto.split('\n')[0])}</span>`).join('')}</div></div>`));
@@ -400,7 +404,7 @@ function mostrarAvisos() {
 function detalleDia(f) {
   const fest = D.festivo(f);
   const p = perfil();
-  const mio = p?.tipo === 'relevos' ? p.relevo : null;
+  const mio = p?.tipo === 'relevos' ? relevoEn(p, D.iso(f)) : null;
   const oficial = mio ? D.turno(mio, f) : null;
   const c = mio ? P.cambio(mio, f) : null;
   const plus = D.diaPlus(f);

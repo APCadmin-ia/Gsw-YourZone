@@ -48,4 +48,11 @@ t('cambio de relevo: los días anteriores siguen con el de antes', () => {
   assert.deepEqual(U.historialTrasCambio(p2, 'B', ''), []);
   assert.equal(U.relevoEn({ relevo: 'B', historialRelevos: [] }, '2027-01-01'), 'B');
 });
+t('un día anulado no se recupera si el día pasaría de 16 horas', () => {
+  let l = E.guardarJornada({ fecha: '2027-01-05', turno: 'M', horas: 12, extra: 0 }, []).lista;
+  const id = l[0].id;
+  l = E.anularJornada(id, true, l);
+  l = E.guardarJornada({ fecha: '2027-01-05', turno: 'N', horas: 12, extra: 0 }, l).lista;
+  assert.equal(E.anularJornada(id, false, l), null);
+});
 console.log(`Informe y varios: ${n} pruebas correctas`);

@@ -8,6 +8,7 @@ import { normalizar, extraerFechas, extraerRelevos, extraerTurno } from './agent
 import * as B from './bajas.js';
 import { VACACIONES_OFICINA } from './config.js';
 import { TIPOS, ZONAS } from './zonas.js';
+import { relevoEn } from './usuario.js';
 
 const has = (s, re) => re.test(s);
 const num = (n) => String(n).replace('.', ',');
@@ -38,7 +39,7 @@ function bajas(s, p, datos, ref) {
   if (has(s, / (cobro|cobrar|pagan|pago|complemento|dinero|sueldo|salario|descuentan|descuento) /)) return null; // lo contesta el convenio
   if (has(s, / (preaviso|voluntaria|dimision|dimitir|despido|permiso) /)) return null;
   const per = periodo(s + ' en el ano ', ref);
-  const lab = p.tipo === 'relevos' ? (d) => D.trabaja(D.turno(p.relevo, d)) : (d) => O.laborable(d);
+  const lab = p.tipo === 'relevos' ? (d) => D.trabaja(D.turno(relevoEn(p, D.iso(d)), d)) : (d) => O.laborable(d);
   const r = B.resumenBajas(per.anio, lab, lista, ref);
   if (!r.dias) return { texto: `No tienes bajas apuntadas en ${per.anio}. Puedes añadirlas en Calendario > Mis bajas.` };
   const nombres = r.bajas.map((b) => `• ${B.periodoTexto(b)} · ${B.TIPOS_BAJA[b.tipo].corto}`).join('\n');

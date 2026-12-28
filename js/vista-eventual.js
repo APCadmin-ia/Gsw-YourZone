@@ -245,7 +245,9 @@ export function hojaJornada(datos, refrescar, perfil) {
     refrescar();
   };
   $('#j-anular', v)?.addEventListener('click', () => {
-    E.guardarTodas(E.anularJornada(editando.id, !editando.anulado));
+    const nueva = E.anularJornada(editando.id, !editando.anulado);
+    if (!nueva) { toast('No se puede recuperar: ese día saldrían demasiadas horas'); return; }
+    E.guardarTodas(nueva);
     cerrarHoja(); vibrar(); toast(editando.anulado ? 'Día recuperado' : 'Anulado: ya no cuenta'); refrescar();
   });
   $('#j-borrar', v)?.addEventListener('click', (e) => {

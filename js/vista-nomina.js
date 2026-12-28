@@ -364,7 +364,8 @@ function compararConApuntes(a, c) {
   // Una nómina que solo es de paga extra no lleva estos conceptos y no se compara.
   if (a.sueldo || a.noct || a.sdf || a.tpp) {
     const horas = dias.reduce((s, j) => s + j.horas, 0), u = a.sueldo?.unidades;
-    if (u > 31) fila('ev-horas', 'Horas normales', u, horas, 'horas');
+    // por hora si el precio es el de una hora (un día de sueldo pasa de sobra de 40 €)
+    if (u > 0 && a.sueldo.precio > 0 && a.sueldo.precio < 40) fila('ev-horas', 'Horas normales', u, horas, 'horas');
     else if (u > 0) fila('ev-dias', 'Días pagados', u, new Set(dias.map((j) => j.fecha)).size, 'días');
     fila('ev-noches', 'Horas de noche', a.noct?.unidades || 0, horasPlus(dias.filter((j) => j.noche)), 'horas');
     fila('ev-sdf', 'Horas de sábado, domingo y festivo', a.sdf?.unidades || 0, [...porFecha.values()].reduce((s, x) => s + x, 0) + extrasFestivas, 'horas');

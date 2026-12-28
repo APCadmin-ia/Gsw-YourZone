@@ -4,6 +4,7 @@ import * as D from './datos.js';
 import * as B from './bajas.js';
 import * as O from './oficina.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1 } from './ui.js';
+import { relevoEn } from './usuario.js';
 
 const anioActual = () => (D.ANIOS.includes(D.hoy().getFullYear()) ? D.hoy().getFullYear() : D.ANIOS[0]);
 // desde octubre anterior: la paga de marzo descuenta las bajas de esos meses aunque no haya calendario
@@ -11,7 +12,7 @@ const minFecha = () => `${D.ANIOS[0] - 1}-10-01`;
 const maxFecha = () => `${D.ANIOS[D.ANIOS.length - 1]}-12-31`;
 
 /** Dice si ese día tocaba trabajar según el perfil */
-export const laborableDe = (p) => (p?.tipo === 'relevos' ? (d) => D.trabaja(D.turno(p.relevo, d)) : (d) => O.laborable(d));
+export const laborableDe = (p) => (p?.tipo === 'relevos' ? (d) => D.trabaja(D.turno(relevoEn(p, D.iso(d)), d)) : (d) => O.laborable(d));
 
 const horasTxt = (n) => `${String(n).replace('.', ',')} h`;
 

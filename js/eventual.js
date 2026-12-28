@@ -122,5 +122,8 @@ export function porPuesto(anio, mes = null, lista = jornadas()) {
 
 /** «Al final no fui»: el día se conserva apuntado pero no cuenta (ni para el dinero ni para el tramo) */
 export function anularJornada(id, anulado, lista = jornadas()) {
+  // recuperar un día tampoco puede pasarse del máximo de horas
+  const j0 = lista.find((j) => j.id === id);
+  if (!anulado && j0 && !guardarJornada({ ...j0, anulado: false }, lista).ok) return null;
   return lista.map((j) => (j.id === id ? { ...j, anulado: anulado === true, editado: new Date().toISOString() } : j));
 }
