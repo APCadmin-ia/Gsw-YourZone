@@ -77,7 +77,7 @@ export function nombreArchivo(p) {
 export function crearCopia(p, datos = datosActuales(p.tipo)) {
   const hoy = D.hoy();
   const copia = { app: 'gsw-yourzone', formato: 'copia-perfil', version: 1, appVersion: VERSION, exportado: new Date().toISOString(),
-    perfil: { nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, horario: p.horario || null, historialZonas: p.historialZonas || [], historialRelevos: p.historialRelevos || [] }, datos };
+    perfil: { nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, horario: p.horario || null, historialZonas: p.historialZonas || [], historialRelevos: p.historialRelevos || [], mando: p.mando || null }, datos };
   const hojas = [{ nombre: 'Perfil', anchos: [26, 44], filas: [
     ['Dato', 'Valor'], ['Nombre', p.nombre], ['Tipo de trabajador', TIPOS[p.tipo].nombre], ['Zona', p.zona],
     ...(p.relevo ? [['Relevo', p.relevo]] : []), ['Puesto', p.puesto || ''],

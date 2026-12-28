@@ -1,11 +1,11 @@
 // Service worker: funciona sin conexión y se actualiza solo.
 // IMPORTANTE: subir VERSION en cada publicación para que los móviles descarguen la nueva versión.
-const VERSION = 'v3.3.0';
+const VERSION = 'v3.4.0';
 const CACHE = 'gsw-yourzone-' + VERSION;
 const ARCHIVOS = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/app.js', 'js/datos.js', 'js/agente.js', 'js/usuario.js', 'js/config.js', 'js/personal.js', 'js/tema.js',
-  'js/ui.js', 'js/zonas.js', 'js/oficina.js', 'js/eventual.js', 'js/pdf.js', 'js/informe.js', 'js/eventual-reglas.js', 'js/eventual-nomina.js', 'js/eventual-contratos.js', 'js/vista-oficina.js', 'js/vista-eventual.js', 'js/vista-bajas.js', 'js/bajas.js', 'js/convenio.js',
+  'js/ui.js', 'js/zonas.js', 'js/oficina.js', 'js/eventual.js', 'js/pdf.js', 'js/equipo.js', 'js/vista-equipo.js', 'js/informe.js', 'js/eventual-reglas.js', 'js/eventual-nomina.js', 'js/eventual-contratos.js', 'js/vista-oficina.js', 'js/vista-eventual.js', 'js/vista-bajas.js', 'js/bajas.js', 'js/convenio.js',
   'js/copia.js', 'js/excel.js', 'js/recorrido.js', 'js/ayuda.js', 'js/agente-personal.js', 'js/economico.js', 'js/nomina-pdf.js', 'js/vista-nomina.js', 'js/puestos.js', 'js/campos-economicos.js',
   'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs',
   'js/almacen.js', 'js/agente-datos.js', 'js/contactos.js', 'js/vista-contactos.js', 'js/admin.js', 'js/admin-datos.js', 'js/sugerencias.js', 'js/sugerencias-envio.js', 'js/vista-sugerencias.js',

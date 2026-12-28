@@ -1013,3 +1013,24 @@ label.subir:focus-within { outline: .18rem solid var(--acento); outline-offset: 
 .novedades li { background: var(--grad-sup); border: 1px solid var(--borde-luz); border-radius: .9rem; padding: .75rem .9rem; box-shadow: var(--luz), var(--sombra-1); line-height: 1.4; animation: tabEntra .45s var(--ease) both; animation-delay: calc(var(--i) * 70ms + 120ms); }
 /* Día anulado del eventual */
 .dia.anulado .letra { color: var(--texto-2); font-size: .8rem; }
+
+/* ---------- v3.4: Mi equipo (mandos) ---------- */
+.tab[hidden] { display: none; }
+.tab:nth-of-type(8) { --k: 7; }
+.eq-sub { margin: -.4rem 0 .8rem; color: var(--texto-2); }
+#panel-equipo > .boton { width: 100%; margin-bottom: .8rem; }
+#panel-equipo > .aviso-suave { margin-bottom: .8rem; }
+.eq-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-bottom: .9rem; background: var(--superficie-2); border-radius: .95rem; padding: .3rem; }
+.eq-tabs button { border: 0; border-radius: .75rem; background: none; color: var(--texto); font: inherit; font-weight: 700; padding: .7rem .4rem; }
+.eq-tabs button.on { background: var(--superficie); box-shadow: var(--luz), var(--sombra-1); }
+.eq-chips { display: flex; flex-wrap: wrap; gap: .45rem; margin: .45rem 0 .7rem; }
+.eq-chips[hidden] { display: none; }
+.eq-etq { flex: none; border-radius: 999px; padding: .3rem .65rem; font-size: .75rem; font-weight: 800; color: #fff; background: #4a5470; }
+.eq-etq.verde { background: #0f6e5a; }
+.eq-etq.ambar { background: #8f4700; }
+.eq-etq.rojo { background: #a8322a; }
+.eq-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-bottom: .8rem; }
+.eq-cifras .stat { display: grid; justify-items: center; gap: .15rem; text-align: center; }
+.eq-cifras b { font-size: 1.5rem; }
+.eq-fecha { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .4rem 0 .5rem; flex-wrap: wrap; }
+.eq-dos { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .6rem; }

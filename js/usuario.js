@@ -3,6 +3,7 @@
 // los datos de la versión 1 (pruebas) se borran la primera vez que se abre la v2.
 import { URL_REGISTRO, VERSION, LIMITES } from './config.js';
 import { TIPOS, ZONAS, esTipo, esZona } from './zonas.js';
+import { ZONAS_ADJUNTO } from './equipo.js';
 
 const K = 'gsw2.perfil';
 const K_PING = 'gsw2.ultimoPing';
@@ -35,6 +36,7 @@ export function normalizarPerfil(p) {
     inicioTipo: typeof p.inicioTipo === 'string' ? p.inicioTipo.slice(0, 30) : null,
     historialRelevos: relevo && Array.isArray(p.historialRelevos) ? p.historialRelevos.filter((x) => x && RELEVOS.includes(x.relevo) && /^\d{4}-\d{2}-\d{2}$/.test(x.desde)).sort((a, b) => a.desde.localeCompare(b.desde)).slice(-50) : [],
     historialZonas: hz,
+    mando: relevo && (p.mando?.rol === 'jefe' || (p.mando?.rol === 'adjunto' && ZONAS_ADJUNTO.includes(p.zona))) ? { rol: p.mando.rol } : null,
   };
 }
 
@@ -61,6 +63,7 @@ export function guardarPerfil(datos) {
   if (!hz.length || hz[hz.length - 1].zona !== datos.zona) hz.push({ zona: datos.zona, desde: hoyIso() });
   const p = normalizarPerfil({
     ...datos,
+    mando: 'mando' in datos ? datos.mando : previo?.mando ?? null,
     horario: 'horario' in datos ? datos.horario : (tipoCambia ? null : previo?.horario ?? null),
     id: previo?.id || nuevoId(),
     alta: previo?.alta || new Date().toISOString(),
