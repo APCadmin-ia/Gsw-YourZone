@@ -26,6 +26,8 @@ import * as AD from './admin-datos.js';
 import { camposEconomicos } from './campos-economicos.js';
 import * as X from './economico.js';
 import { cargarPuestos } from './puestos.js';
+import * as Q from './equipo.js';
+import { pintarEquipo } from './vista-equipo.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1, seg, activarSeg, centrarChip, bajarA, comportamiento, rueda } from './ui.js';
 
 
@@ -41,11 +43,17 @@ function aplicarTema(t) {
 // ================= Navegación: menú lateral =================
 // El menú se abre con el botón de 3 rayas o deslizando desde el borde izquierdo (móvil).
 // Ya no se pasa de una sección a otra deslizando por la pantalla.
-const PANELES = ['calendario', 'nomina', 'agente', 'documentacion', 'contactos', 'sugerencias', 'ajustes'];
+const PANELES = ['calendario', 'equipo', 'nomina', 'agente', 'documentacion', 'contactos', 'sugerencias', 'ajustes'];
 let actual = 0;
 const esEscritorio = () => matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px)').matches;
+/** La marca del menú cuenta solo las secciones que se ven */
+function posicionarIndicador() {
+  const tabs = [...document.querySelectorAll('.tab')];
+  $('#tabbar').style.setProperty('--tab-i', tabs.slice(0, actual).filter((t) => !t.hidden).length);
+}
 function irA(i, animar = true) {
   actual = Math.max(0, Math.min(PANELES.length - 1, i));
+  if (PANELES[actual] === 'equipo' && !Q.quienMira(perfil())) actual = 0;
   const track = $('#track');
   $('#viewport').scrollLeft = 0;
   document.querySelectorAll('.panel').forEach((pn, j) => { pn.inert = j !== actual; pn.classList.toggle('entra', false); });
@@ -53,11 +61,12 @@ function irA(i, animar = true) {
   track.classList.toggle('arrastrando', !animar);
   track.style.transform = `translateX(${-actual * 100}%)`;
   document.querySelectorAll('.tab').forEach((t, j) => t.classList.toggle('activo', j === actual));
-  $('#tabbar').style.setProperty('--tab-i', actual);
+  posicionarIndicador();
   const titulo = $('#titulo-seccion');
   titulo.style.opacity = 0;
   setTimeout(() => { titulo.textContent = document.querySelectorAll('.panel')[actual].dataset.titulo; titulo.style.opacity = 1; }, 120);
   localStorage.setItem('gsw.sec', PANELES[actual]);
+  if (PANELES[actual] === 'equipo') pintarEquipo();
   if (PANELES[actual] === 'nomina') pintarNomina();
   if (PANELES[actual] === 'contactos') pintarContactos();
   if (PANELES[actual] === 'sugerencias') pintarSugerencias();
@@ -828,6 +837,25 @@ function pintarAjustes() {
 const opcionesTipo = (sel, excluir = null) => Object.entries(TIPOS).filter(([k]) => k !== excluir)
   .map(([k, t]) => `<button class="opcion-tipo${sel === k ? ' on' : ''}" data-tipo="${k}"><span class="ci-ico">${{ relevos: IC.cambio, oficina: IC.maletin, eventual: IC.mas }[k]}</span><span class="fila-texto"><b>${t.nombre}</b><small>${t.desc}</small></span></button>`).join('');
 const selectorZona = (id, sel) => `<select class="campo" id="${id}"><option value="">Elige tu zona…</option>${ZONAS.map((z) => `<option ${z === sel ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>`;
+// «Soy mando»: un extra para quien trabaja a relevos (no es otro tipo de trabajador)
+const camposMando = (m) => `<label class="check-fila"><input type="checkbox" class="m-si" ${m ? 'checked' : ''}> Soy mando (activa «Mi equipo»)</label>
+  <div class="m-rol eq-chips" ${m ? '' : 'hidden'}>${Object.entries(Q.ROLES_MANDO).map(([k, n]) => `<button type="button" class="chip${m?.rol === k ? ' on' : ''}" data-rol="${k}" aria-pressed="${m?.rol === k}">${n}</button>`).join('')}</div>
+  <p class="ayuda m-aviso" hidden></p>`;
+function activarMando(v, zona, alCambiar, actualM = null) {
+  let rol = actualM?.rol || null;
+  const si = $('.m-si', v), roles = $('.m-rol', v), aviso = $('.m-aviso', v);
+  const sinAdjunto = () => rol === 'adjunto' && !Q.ZONAS_ADJUNTO.includes(zona());
+  const refrescar = () => {
+    roles.hidden = !si.checked;
+    aviso.hidden = !(si.checked && sinAdjunto());
+    aviso.textContent = `En ${zona() || 'esa zona'} no hay adjunto. Hay en: ${Q.ZONAS_ADJUNTO.join(', ')}.`;
+    roles.querySelectorAll('[data-rol]').forEach((x) => { x.classList.toggle('on', x.dataset.rol === rol); x.setAttribute('aria-pressed', x.dataset.rol === rol); });
+  };
+  si.onchange = () => { refrescar(); alCambiar(); };
+  roles.onclick = (e) => { const b = e.target.closest('[data-rol]'); if (!b) return; e.preventDefault(); rol = b.dataset.rol; vibrar(5); refrescar(); alCambiar(); };
+  refrescar();
+  return { refrescar, valido: () => !si.checked || (!!rol && !sinAdjunto()), leer: () => (si.checked && rol && !sinAdjunto() ? { rol } : null), marcado: () => si.checked };
+}
 const selectorRelevo = (sel) => `<div class="selector-relevo">${D.RELEVOS.map((r) => `<button data-r="${r}" class="${r === sel ? 'on' : ''}">${r}</button>`).join('')}</div>`;
 
 function pantallaRegistro() {
@@ -845,6 +873,7 @@ function pantallaRegistro() {
         <div class="r-relevo" hidden><label class="etiqueta">Tu relevo</label>${selectorRelevo(null)}</div>
         <label class="etiqueta" for="r-zona">Zona de trabajo <small class="r-zona-ev" hidden>(donde sueles estar)</small></label>
         ${selectorZona('r-zona', '')}
+        <div class="r-mando" hidden>${camposMando(null)}</div>
         <div class="r-fijo"><label class="etiqueta">Tus datos de nómina <small>(opcional, se piden una sola vez)</small></label>
         <div id="r-eco"></div></div>
         <div class="r-eventual" hidden><label class="etiqueta" for="r-inicio">¿Cuándo empezaste en la fábrica? <small>(opcional)</small></label>
@@ -857,14 +886,16 @@ function pantallaRegistro() {
   const eco = X.datosEconomicos() ? camposEconomicos({ tipo: null, zona: '', mostrarAnt: true }) : null;
   if (eco) $('#r-eco', v).append(eco.el); else $('.r-fijo', v).remove();
   $('#r-inicio', v).max = D.iso(D.hoy());
-  const validar = () => { ok.disabled = !(nombre.value.trim().split(/\s+/).length >= 2 && tipo && zona.value && (tipo !== 'relevos' || relevo)); };
-  nombre.oninput = validar; zona.onchange = () => { eco?.setZona(zona.value); validar(); };
+  const mando = activarMando(v, () => zona.value, () => validar());
+  const validar = () => { ok.disabled = !(nombre.value.trim().split(/\s+/).length >= 2 && tipo && zona.value && (tipo !== 'relevos' || (relevo && mando.valido()))); };
+  nombre.oninput = validar; zona.onchange = () => { eco?.setZona(zona.value); mando.refrescar(); validar(); };
   $('.tipos', v).onclick = (e) => {
     const b = e.target.closest('[data-tipo]'); if (!b) return;
     tipo = b.dataset.tipo; vibrar(5);
     v.querySelectorAll('.opcion-tipo').forEach((x) => x.classList.toggle('on', x === b));
     eco?.setTipo(tipo);
     $('.r-relevo', v).hidden = tipo !== 'relevos';
+    $('.r-mando', v).hidden = tipo !== 'relevos'; // los mandos trabajan en su propio relevo
     // el eventual no tiene puesto ni escalón fijos: solo se le pregunta cuándo empezó
     if ($('.r-fijo', v)) $('.r-fijo', v).hidden = tipo === 'eventual';
     $('.r-eventual', v).hidden = tipo !== 'eventual';
@@ -880,7 +911,7 @@ function pantallaRegistro() {
   ok.onclick = () => {
     const lec = eco && tipo !== 'eventual' ? eco.leer() : { puestoNombre: '', entrada: null };
     const inicio = tipo === 'eventual' ? $('#r-inicio', v).value : '';
-    try { guardarPerfil({ nombre: nombre.value, tipo, zona: zona.value, relevo: tipo === 'relevos' ? relevo : null, puesto: lec.puestoNombre }); } catch { toast('Revisa los datos'); return; }
+    try { guardarPerfil({ nombre: nombre.value, tipo, zona: zona.value, relevo: tipo === 'relevos' ? relevo : null, puesto: lec.puestoNombre, mando: tipo === 'relevos' ? mando.leer() : null }); } catch { toast('Revisa los datos'); return; }
     C.borrarDatosTipo(); // un registro nuevo nunca tiene datos de trabajo
     let eco0 = lec.entrada ? X.ponerDato(null, 'params', lec.entrada) : null; // datos de nómina nuevos (o vacíos)
     if (lec.delMes) eco0 = X.ponerDato(eco0, 'params', lec.delMes);
@@ -914,6 +945,7 @@ function tarjetaPerfil(p) {
       ${fila('Nombre y apellidos', p?.nombre, '<button class="chip" id="editar-nombre">Editar</button>')}
       ${fila('Tipo de trabajador', TIPOS[p?.tipo]?.nombre)}
       ${p?.tipo === 'relevos' ? fila('Relevo', p.relevo ? 'Relevo ' + p.relevo : '') : ''}
+      ${p?.mando ? fila('Mando', Q.nombreMando({ ...p.mando, zona: p.zona })) : ''}
       ${fila('Zona' + (hz.length > 1 ? ` · desde el ${D.fechaCorta(D.deIso(hz[hz.length - 1].desde))}` : ''), p?.zona)}
       ${p?.tipo === 'eventual' ? '' : fila('Puesto', p?.puesto || 'Sin indicar')}
       ${p?.tipo === 'oficina' ? fila('Horario de oficina', (p.horario ? O.HORARIOS_NOMBRE[p.horario] : 'Según tu zona (' + O.HORARIOS_NOMBRE[O.grupoHorario(p)] + ')'), '<button class="chip" id="editar-horario">Cambiar</button>') : ''}
@@ -921,6 +953,7 @@ function tarjetaPerfil(p) {
         <summary><span><b>Cambio de puesto</b><small>Relevo, puesto, zona o tipo de trabajador</small></span>${ICO.flecha}</summary>
         <div class="opciones-lista">
           ${p?.tipo === 'relevos' ? `<button class="fila-boton" data-a="relevo">${IC.cambio}<span class="fila-texto"><b>Cambiar de relevo</b><small>Tus datos se mantienen</small></span></button>` : ''}
+          ${p?.tipo === 'relevos' ? `<button class="fila-boton" data-a="mando">${IC.usuario}<span class="fila-texto"><b>Soy mando</b><small>Jefe de relevo o adjunto: activa «Mi equipo»</small></span></button>` : ''}
           <button class="fila-boton" data-a="zona">${IC.maletin}<span class="fila-texto"><b>${p?.tipo === 'eventual' ? 'Cambiar de zona habitual' : 'Cambiar de puesto o zona'}</b><small>${p?.tipo === 'eventual' ? 'El puesto de cada día se pone al apuntarlo' : 'Tus datos se mantienen'}</small></span></button>
           <button class="fila-boton" data-a="tipo">${IC.usuario}<span class="fila-texto"><b>Cambiar tipo de trabajador</b><small>Relevos, horario de oficina o eventual. Empiezas de cero</small></span></button>
         </div></details></div>`);
@@ -928,7 +961,7 @@ function tarjetaPerfil(p) {
   if ($('#editar-horario', card)) $('#editar-horario', card).onclick = hojaHorario;
   $('.opciones-lista', card).onclick = (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return;
-    ({ relevo: hojaRelevo, zona: hojaZona, tipo: hojaTipo })[b.dataset.a]();
+    ({ relevo: hojaRelevo, mando: hojaMando, zona: hojaZona, tipo: hojaTipo })[b.dataset.a]();
   };
   return card;
 }
@@ -992,6 +1025,20 @@ function hojaRelevo() {
   abrirHoja(v);
 }
 
+function hojaMando() {
+  const p = perfil();
+  const v = h(`<div class="form-hoja"><h3>Soy mando</h3><div class="sub">Añade la sección «Mi equipo». El resto de tu app no cambia.</div>
+    ${camposMando(p.mando)}<button class="boton" id="m-ok">Guardar</button></div>`);
+  const mando = activarMando(v, () => p.zona, () => { $('#m-ok', v).disabled = !mando.valido(); }, p.mando);
+  $('#m-ok', v).disabled = !mando.valido();
+  $('#m-ok', v).onclick = () => {
+    guardarPerfil({ ...perfil(), mando: mando.leer() });
+    cerrarHoja(); vibrar(); mostrarPestanaEquipo(); pintarAjustes(); pintarEquipo();
+    toast(perfil().mando ? 'Ya tienes «Mi equipo» en el menú' : 'Guardado');
+  };
+  abrirHoja(v);
+}
+
 function hojaZona() {
   const p = perfil();
   const hoy = D.hoy(), ahora = X.ymDe(hoy.getFullYear(), hoy.getMonth());
@@ -1016,7 +1063,8 @@ function hojaZona() {
       if (lec.irpf) nuevo = X.ponerDato(nuevo, 'irpf', lec.irpf);
       X.guardarUsuario(nuevo);
     }
-    cerrarHoja(); vibrar(); pintarAjustes(); pintarNomina();
+    cerrarHoja(); vibrar(); mostrarPestanaEquipo(); pintarAjustes(); pintarNomina(); pintarEquipo();
+    if (p.mando && !perfil().mando) { toast('En esa zona no hay adjunto: se ha quitado «Mi equipo»'); return; }
     toast(cambiaZona ? `Zona cambiada a ${zona}` : p.tipo === 'eventual' ? 'Zona guardada' : 'Puesto guardado');
   };
   abrirHoja(v);
@@ -1069,7 +1117,7 @@ function hojaCargar(copia) {
   $('#c-no', v).onclick = cerrarHoja;
   $('#c-ok', v).onclick = () => {
     const cp = copia.perfil;
-    try { C.transaccion(() => { guardarPerfil({ nombre: perfil().nombre, tipo: cp.tipo, zona: cp.zona, relevo: cp.relevo, puesto: cp.puesto, horario: cp.horario || null, historialZonas: cp.historialZonas, historialRelevos: cp.historialRelevos }); C.aplicarCopia(copia); }); }
+    try { C.transaccion(() => { guardarPerfil({ nombre: perfil().nombre, tipo: cp.tipo, zona: cp.zona, relevo: cp.relevo, puesto: cp.puesto, horario: cp.horario || null, historialZonas: cp.historialZonas, historialRelevos: cp.historialRelevos, mando: cp.mando || null }); C.aplicarCopia(copia); }); }
     catch (err) {
       console.error(err);
       if (err instanceof C.ErrorCopia) toast(err.message);
@@ -1106,11 +1154,9 @@ function confirmarReinicio() {
 
 // ================= Novedades y recordatorio de copia =================
 const NOVEDADES = [
-  'Informe del mes en PDF, en «Mi nómina», para enseñarlo o reclamar.',
-  'Si apuntaste noches, festivos u horas y tu nómina no los trae, ahora te avisa.',
-  'Eventuales: «Al final no fui» anula un día sin borrarlo.',
-  'Al cambiar de relevo puedes decir desde qué día, y los meses anteriores no cambian.',
-  'La app te recuerda de vez en cuando guardar una copia de tus datos.',
+  'Si eres jefe de relevo o adjunto, marca «Soy mando» en Ajustes → Mi perfil → Cambio de puesto.',
+  'Tendrás «Mi equipo»: hoy, solicitudes, eventuales y empleados.',
+  'De momento es una prueba con personas inventadas: todavía no se envía nada.',
 ];
 function mostrarNovedades() {
   const vista = localStorage.getItem('gsw2.versionVista');
@@ -1203,13 +1249,29 @@ function aplicarCambiosAdmin() {
 }
 const opcionesAdmin = {
   refrescar: () => pintarTodo(),
+  equipo: () => abrirEquipoPruebas(),
   reiniciar: () => confirmarReinicio(),
   economicoPublicado: () => publicadoEco,
   contactosPublicados: () => publicadosContactos,
 };
 
+// ================= Mi equipo (mandos) =================
+/** La sección solo sale en el menú a los mandos (o con el acceso de pruebas) */
+function mostrarPestanaEquipo() {
+  const si = !!Q.quienMira(perfil());
+  document.querySelector(`.tab[data-i="${PANELES.indexOf('equipo')}"]`).hidden = !si;
+  // si ya no lo eres y estabas en la sección, vuelve al calendario
+  if (!si && PANELES[actual] === 'equipo') irA(0, false); else posicionarIndicador();
+}
+document.addEventListener('gsw-equipo-salir', () => { mostrarPestanaEquipo(); pintarEquipo(); toast('Acceso de pruebas cerrado'); });
+function abrirEquipoPruebas() {
+  if (!perfil()) return;
+  Q.ponerPruebas(Q.pruebas() || { rol: 'jefe' });
+  mostrarPestanaEquipo(); irA(PANELES.indexOf('equipo'));
+}
+
 // ================= Inicio =================
-function pintarTodo() { pintarCalendario(); pintarNomina(); pintarAgente(); pintarDocumentacion(); pintarContactos(); pintarSugerencias(); pintarAjustes(); }
+function pintarTodo() { mostrarPestanaEquipo(); pintarCalendario(); pintarEquipo(); pintarNomina(); pintarAgente(); pintarDocumentacion(); pintarContactos(); pintarSugerencias(); pintarAjustes(); }
 
 async function iniciar() {
   limpiarV1();

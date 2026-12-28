@@ -295,7 +295,11 @@ function secEstado() {
     fila('Calendarios', `${D.ANIOS.join(', ')}${problemas.length ? ' · ' + problemas[0] : ' · correctos'}`)
     + fila('Tablas de sueldos', datos ? datos.tablas.map((t) => `${t.desde}${t.hasta ? ' a ' + t.hasta : ' en adelante'}`).join(' · ') : 'no cargadas')
     + fila('Convenio que conoce el agente', 'IX Convenio (2024-2026, prorrogado)')
-    + `<div class="fila"><span class="fila-texto"><b>Reiniciar la app</b><small>Borra todo lo guardado en este móvil y vuelve al registro</small></span><button class="chip peligro" data-a="reiniciar">Reiniciar</button></div>`);
-  d.addEventListener('click', (e) => { if (e.target.closest('[data-a="reiniciar"]')) { cerrarAdmin(); opciones.reiniciar?.(); } });
+    + `<div class="fila"><span class="fila-texto"><b>Reiniciar la app</b><small>Borra todo lo guardado en este móvil y vuelve al registro</small></span><button class="chip peligro" data-a="reiniciar">Reiniciar</button></div>`
+    + `<div class="fila"><span class="fila-texto"><b>Mi equipo (mandos)</b><small>Abre la sección para probarla, sin reiniciar</small></span><button class="chip on" data-a="equipo">Abrir</button></div>`);
+  d.addEventListener('click', (e) => {
+    if (e.target.closest('[data-a="reiniciar"]')) { cerrarAdmin(); opciones.reiniciar?.(); }
+    if (e.target.closest('[data-a="equipo"]')) { cerrarAdmin(); opciones.equipo?.(); }
+  });
   return d;
 }

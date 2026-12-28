@@ -13,7 +13,7 @@ const notas = { sel: D('cal-notas'), t: 'Mis notas', x: 'Apunta recordatorios. S
 export const RECORRIDOS = {
   inicio: [
     { sel: '', t: 'Bienvenido a GSW YourZone', x: 'Te enseñamos lo básico en unos pocos pasos. Toca la pantalla para seguir.' },
-    { sel: D('menu-btn'), t: 'El menú', x: 'Toca las tres rayas para abrir el menú con las secciones: Calendario, Mi nómina, Agente, Documentación, Contactos, Sugerencias de mejora y Ajustes. También puedes abrirlo deslizando el dedo desde el borde izquierdo de la pantalla.' },
+    { sel: D('menu-btn'), t: 'El menú', x: 'Toca las tres rayas para abrir el menú con las secciones: Calendario, Mi nómina, Agente, Documentación, Contactos, Sugerencias de mejora y Ajustes (los mandos ven además Mi equipo). También puedes abrirlo deslizando el dedo desde el borde izquierdo de la pantalla.' },
     { sel: D('nav'), t: 'Las secciones', x: 'Calendario, Mi nómina, Agente, Documentación, Contactos, Sugerencias de mejora y Ajustes. Toca una para ir a ella.' },
     { sel: D('ayuda-btn'), t: 'Ayuda en cada sección', x: 'Si tienes dudas, toca este botón y te explicamos la sección en la que estés.' },
   ],
