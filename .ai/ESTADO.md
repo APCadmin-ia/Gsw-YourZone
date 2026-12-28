@@ -11,7 +11,7 @@ PWA del calendario de relevos (GitHub Pages, repositorio público). Rama princip
 - Publicar un paquete del administrador: `node tools/aplicar_paquete.mjs <paquete.json>`, revisar el diff, subir VERSION y abrir PR.
 
 ## Estado actual
-- Versión 3.3.0 (28-dic, rama `claude/project-thread-dob155`, pendiente del OK del propietario para publicar). Codex sin P0/P1 en f457b51; 609 pruebas en verde.
+- Versión 3.3.0 PUBLICADA (28-dic, PR #23), con el OK del propietario. Codex sin P0/P1 en f457b51; 609 pruebas en verde.
   - Informe del mes en PDF (`js/pdf.js`, `js/informe.js`), aviso de lo que la nómina no trae, anular día (eventual) y tope de 16 h, historial de relevos por fecha (`relevoEn`), novedades y recordatorio de copia, retoques visuales.
   - No hecho: calendario 2026 (la app arranca en 2027; el propietario debe pasar PDF o imagen y hay que leerlo sin errores), prorrateo por fecha de entrada y horas extra de oficina frente a nómina (faltan nóminas de ejemplo). Los PDF de nóminas no van en la copia Excel.
 - Versión 3.2.0 PUBLICADA (27-dic, PR #22): app adaptada a EVENTUALES. Sin puesto ni escalón fijos: se apuntan en cada día (zona, puesto, TPP, horas, extra); el escalón sale del puesto y del tramo (`js/eventual-reglas.js`, art. 24; meses naturales o 120 días, lo que llegue antes); antigüedad por contratos (`gsw2.eventual`, art. 20). Mi nómina por horas (`js/eventual-nomina.js`, salario-hora art. 14); pagas extra y vacaciones aparte, sin sumar.
