@@ -77,7 +77,8 @@ export function salidasMes(quien, a, m) {
 
 /** Días libres por exceso de jornada: total del año, usados y la lista */
 export function diasLibresAnio(relevo, anio, quien = relevo) {
-  const total = D.diasLibres(relevo, anio) ?? 0, suyo = esDe(quien);
+  // el cupo es el del relevo en el que acabas ese año
+  const total = D.diasLibres(typeof quien === 'function' ? quien(`${anio}-12-31`) : relevo, anio) ?? 0, suyo = esDe(quien);
   const lista = Object.entries(cambios())
     .filter(([k, c]) => suyo(k, c) && (c.tipo === 'libre' || c.tipo === 'medio') && k.startsWith(String(anio)))
     .sort(([a], [b]) => a.localeCompare(b))

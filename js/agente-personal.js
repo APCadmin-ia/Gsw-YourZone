@@ -51,7 +51,7 @@ function relevos(s, p, datos, ref) {
   const anio = anioDe(ref);
   const cambios = datos.cambios || {};
   if (/ (quedan|queda|exceso|me faltan|cuantos dias libres tengo|dias de exceso) /.test(s) && !/ (salida|salidas) /.test(s)) {
-    const total = D.diasLibres(p.relevo, anio) ?? 0;
+    const total = D.diasLibres(relevoEn(p, `${anio}-12-31`), anio) ?? 0;
     const lista = Object.entries(cambios).filter(([k, c]) => c.relevo === relevoEn(p, k) && (c.tipo === 'libre' || c.tipo === 'medio') && k.startsWith(String(anio))).sort(([a], [b]) => a.localeCompare(b));
     const usados = lista.reduce((t, [, c]) => t + (c.tipo === 'libre' ? 1 : 0.5), 0);
     return { texto: `Te quedan ${num(Math.max(0, total - usados))} de ${num(total)} días libres por exceso de jornada en ${anio} (relevo ${p.relevo}).` + (lista.length ? '\n\nYa marcados:\n' + lista.map(([k, c]) => `• ${D.fechaLarga(D.deIso(k))}${c.tipo === 'medio' ? ' (medio día)' : ''}`).join('\n') : '\n\nMárcalos tocando el día en el calendario.') };

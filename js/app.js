@@ -208,7 +208,8 @@ function pintarCalendario() {
 }
 
 function stats(r, a, m, mio) {
-  const s = P.resumenMes(r, a, m, mio, mio ? B.bajas() : []);
+  const p = perfil();
+  const s = P.resumenMes(mio ? (d) => relevoEn(p, D.iso(d)) : r, a, m, mio, mio ? B.bajas() : []);
   const n = P.fmtNum;
   return `<div class="stats">
     <span class="stat"><i>${IC.luna}</i><b>${n(s.noches)}</b> noches</span>

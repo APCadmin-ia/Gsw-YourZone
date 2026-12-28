@@ -61,4 +61,14 @@ t('tras cambiar de relevo, las salidas ya gastadas siguen contando', () => {
   const p = { relevo: 'C', historialRelevos: [{ desde: '2000-01-01', relevo: 'A' }, { desde: '2027-03-10', relevo: 'C' }] };
   assert.equal(P.salidasMes((k) => U.relevoEn(p, k), 2027, 2), 2);
 });
+const D = await import('../js/datos.js');
+const { readFile } = await import('node:fs/promises');
+globalThis.fetch = async (u) => ({ ok: true, json: async () => JSON.parse(await readFile(new URL('../' + u, import.meta.url))) });
+await D.cargar();
+const A = await import('../js/agente.js');
+const hist = { nombre: 'Ana', relevo: 'C', historialRelevos: [{ desde: '2000-01-01', relevo: 'A' }, { desde: '2027-03-10', relevo: 'C' }] };
+t('el asistente cuenta cada día con el relevo de entonces', () => {
+  const noches = [...D.dias(new Date(2027, 2, 1), new Date(2027, 2, 31))].filter((d) => D.turno(U.relevoEn(hist, D.iso(d)), d) === 'N').length;
+  assert.match(A.responder('cuantas noches hago en marzo', hist, new Date(2027, 2, 15)).texto, new RegExp(`\\b${noches}\\b`));
+});
 console.log(`Informe y varios: ${n} pruebas correctas`);
