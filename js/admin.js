@@ -110,8 +110,7 @@ const alElegir = (nodo, sel, fn) => {
 // ---------------- La app como cada tipo de persona
 function secVistas() {
   const d = apartado('vista', 'App por tipo de registro', 'Ver la app completa como otra persona, sin registrarte',
-    `<p class="ayuda">Entras con una persona inventada. Lo que hagas va aparte: no toca tus datos ni se envía. Para volver, toca el botón «Prueba» de abajo o cierra la app.</p>
-     <div class="opciones-lista">${Object.entries(VISTAS).map(([k, n]) => `<button type="button" class="fila-boton" data-v="${k}">${IC.usuario}<span class="fila-texto"><b>${esc(n)}</b></span></button>`).join('')}</div>`);
+    `<div class="opciones-lista">${Object.entries(VISTAS).map(([k, n]) => `<button type="button" class="fila-boton" data-v="${k}">${IC.usuario}<span class="fila-texto"><b>${esc(n)}</b></span></button>`).join('')}</div>`);
   d.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { cerrarAdmin(); opciones.vista?.(b.dataset.v); } });
   return d;
 }

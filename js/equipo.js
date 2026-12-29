@@ -53,26 +53,54 @@ export function estado() {
 }
 const guardar = (e) => localStorage.setItem(K, JSON.stringify(e));
 
-/** Solicitudes de ejemplo, en días en que ese relevo trabaja */
-export function solicitudes(relevo, e = estado()) {
+// Datos de ejemplo de cada persona: días libres ya gastados en el año y salidas gastadas en el mes de los ejemplos
+const GASTADO = {
+  'Pedro Muestra': [2, 0], 'Marta Ejemplo': [2, 1], 'Ana Modelo': [0, 0], 'Sergio Ficticio': [3, 1],
+  'Elena Modelo': [4, 0], 'Raúl Prueba': [1, 2], 'Nuria Ejemplo': [2, 0],
+  'Hugo Ficticio': [1, 0], 'Irene Muestra': [5, 1],
+  'David Ejemplo': [0, 1], 'Sara Prueba': [2, 0],
+  'Mario Modelo': [3, 0], 'Paula Ficticia': [1, 1],
+};
+export const MAX_SALIDAS = 2;
+
+function listaSolicitudes(relevo, e) {
   const trabajo = [];
   for (let i = 3, d = D.sumarDias(D.deIso(e.base), 3); i < 120 && trabajo.length < 8 && D.hayDatos(d); i++, d = D.sumarDias(d, 1)) if (D.trabaja(D.turno(relevo, d))) trabajo.push(D.iso(d));
   const de = (i) => trabajo[Math.min(i, trabajo.length - 1)];
   const lista = [
     // una ya aceptada para el primer día, para que «Faltan» tenga un ejemplo
-    ...(D.trabaja(D.turno(relevo, D.deIso(e.base))) ? [{ id: 's0', nombre: 'Marta Ejemplo', tipo: 'libre', fecha: e.base, dato: 'Le quedan 3 de 6 días libres este año.', previa: { decision: 'aceptada', por: 'Jefe de relevo' } }] : []),
+    ...(D.trabaja(D.turno(relevo, D.deIso(e.base))) ? [{ id: 's0', nombre: 'Marta Ejemplo', tipo: 'libre', fecha: e.base, previa: { decision: 'aceptada', por: 'Jefe de relevo' } }] : []),
     ...(trabajo.length ? [
-      { id: 's1', nombre: 'Pedro Muestra', tipo: 'libre', fecha: de(1), dato: 'Le quedan 4 de 6 días libres este año.' },
-      { id: 's2', nombre: 'Marta Ejemplo', tipo: 'salida', fecha: de(1), dato: 'Lleva 1 de 2 salidas este mes.' },
-      { id: 's3', nombre: 'Elena Modelo', tipo: 'libre', fecha: de(1), dato: 'Le quedan 2 de 6 días libres este año.' },
-      { id: 's4', nombre: 'Hugo Ficticio', tipo: 'salida', fecha: de(3), dato: 'Lleva 0 de 2 salidas este mes.' },
-      { id: 's5', nombre: 'Ana Modelo', tipo: 'libre', fecha: de(5), dato: 'Le quedan 6 de 6 días libres este año.' },
-      { id: 's6', nombre: 'Sergio Ficticio', tipo: 'cambio', fecha: de(4), dato: 'Cambio de turno con Ana Modelo. Solo informa, para que conste.' },
+      { id: 's1', nombre: 'Pedro Muestra', tipo: 'libre', fecha: de(1) },
+      { id: 's2', nombre: 'Marta Ejemplo', tipo: 'salida', fecha: de(1) },
+      { id: 's3', nombre: 'Elena Modelo', tipo: 'libre', fecha: de(1) },
+      { id: 's4', nombre: 'Hugo Ficticio', tipo: 'salida', fecha: de(3) },
+      { id: 's5', nombre: 'Ana Modelo', tipo: 'libre', fecha: de(5) },
+      { id: 's6', nombre: 'Sergio Ficticio', tipo: 'cambio', fecha: de(4), dato: 'Cambio de turno con Ana Modelo, para que conste.' },
     ] : []),
   ];
   return lista.map(({ previa, ...s }) => {
     const r = e.respuestas[s.id] || previa;
     return { ...s, zona: EMPLEADOS.find((x) => x.nombre === s.nombre).zona, respuesta: r?.decision ? r : null };
+  });
+}
+
+/** Días libres y salidas que le quedan a una persona, contando lo aceptado. `mes` es 'AAAA-MM' */
+export function saldo(nombre, relevo, mes, e = estado()) {
+  const [libres, salidas] = GASTADO[nombre] || [0, 0];
+  const total = D.diasLibres(relevo, +mes.slice(0, 4)) ?? 0;
+  const aceptadas = listaSolicitudes(relevo, e).filter((s) => s.nombre === nombre && s.respuesta?.decision === 'aceptada');
+  const gastados = (mes.slice(0, 4) === e.base.slice(0, 4) ? libres : 0) + aceptadas.filter((s) => s.tipo === 'libre' && s.fecha.startsWith(mes.slice(0, 4))).length;
+  const usadas = (mes === e.base.slice(0, 7) ? salidas : 0) + aceptadas.filter((s) => s.tipo === 'salida' && s.fecha.startsWith(mes)).length;
+  return { total, libres: Math.max(0, total - gastados), salidas: Math.max(0, MAX_SALIDAS - usadas) };
+}
+
+/** Solicitudes de ejemplo, en días en que ese relevo trabaja, con lo que le queda a cada persona */
+export function solicitudes(relevo, e = estado()) {
+  return listaSolicitudes(relevo, e).map((s) => {
+    if (s.dato) return s;
+    const q = saldo(s.nombre, relevo, s.fecha.slice(0, 7), e);
+    return { ...s, dato: s.tipo === 'libre' ? `Le quedan ${String(q.libres).replace('.', ',')} de ${String(q.total).replace('.', ',')} días libres.` : `Lleva ${MAX_SALIDAS - q.salidas} de ${MAX_SALIDAS} salidas ese mes.` };
   });
 }
 
@@ -110,6 +138,12 @@ export function quitarAsignacion(evId, fecha) {
   const e = estado();
   e.asignaciones = e.asignaciones.filter((a) => !(a.eventual === evId && a.fecha === fecha));
   guardar(e);
+}
+
+/** Días asignados a un eventual en un mes ('AAAA-MM') y cuántos de ellos ya han llegado */
+export function trabajoEventual(evId, mes, e = estado(), hoy = D.iso(D.hoy())) {
+  const del = e.asignaciones.filter((a) => a.eventual === evId && a.fecha.startsWith(mes));
+  return { asignados: del.length, hechos: del.filter((a) => a.fecha <= hoy).length };
 }
 
 // ---------- Notas entre mandos ----------
