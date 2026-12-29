@@ -37,6 +37,7 @@ function guardar(c) {
 
 /** Llave nueva de este móvil. Se guarda antes de pedir: si se pierde la respuesta, repetir con el mismo código funciona. */
 async function canjear(ruta, codigo, cuerpo) {
+  codigo = String(codigo).toUpperCase().replace(/[^0-9A-Z]/g, ''); // igual que lo lee el servidor
   const previo = conexion();
   const llave = previo?.porConfirmar === codigo ? previo.llave
     : btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
@@ -45,7 +46,8 @@ async function canjear(ruta, codigo, cuerpo) {
     const r = await pedir('POST', ruta, { cuerpo: { ...cuerpo, codigo, llave } });
     return { llave, yo: r.yo };
   } catch (e) {
-    if (e.estado >= 400 && e.estado < 500) localStorage.removeItem(K); // rechazado: no hay nada que confirmar
+    // Solo se olvida la llave si el código se rechaza en el primer intento; en un reintento puede ser la única que vale
+    if (previo?.porConfirmar !== codigo && (e.estado === 400 || e.estado === 403)) localStorage.removeItem(K);
     throw e;
   }
 }
@@ -68,7 +70,7 @@ export async function recuperar(codigo) {
 /** ¿Los datos de este móvil son distintos de los que tiene el servidor? */
 export function noCoincide() {
   const yo = conexion()?.yo, p = perfil();
-  return !!yo && !!p && !yo.cambioPendiente && yo.estado === 'activa' && ['nombre', 'tipo', 'zona', 'relevo', 'rol'].some((k) => (yo[k] ?? null) !== (fichaDe(p)[k] ?? null));
+  return !!yo && !!p && !yo.cambioPendiente && yo.estado === 'activa' && ['nombre', 'tipo', 'zona', 'relevo', 'rol', 'puesto'].some((k) => (yo[k] ?? null) !== (fichaDe(p)[k] ?? null));
 }
 export function enviarMisDatos() { guardar({ ...conexion(), firma: '' }); return sincronizar(); }
 

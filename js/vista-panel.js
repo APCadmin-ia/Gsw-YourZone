@@ -5,12 +5,14 @@ import { TIPOS } from './zonas.js';
 import { h, esc, toast } from './ui.js';
 
 let llave = null;
+let vez = 0; // sube al cerrar: una entrada que llegue tarde ya no vale
 const ROL = { jefe: 'Jefe de relevo', adjunto: 'Adjunto' };
 const fecha = (t) => (t ? new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : 'nunca');
 const trabajo = (p) => [TIPOS[p.tipo]?.corto || p.tipo, p.zona, p.relevo ? `relevo ${p.relevo}` : '', ROL[p.rol] || ''].filter(Boolean).join(' · ');
 const boton = (accion, id, texto, clase = '', revision = '') => `<button type="button" class="chip ${clase}" data-accion="${accion}" data-id="${esc(id)}" data-revision="${esc(revision)}">${texto}</button>`;
 /** Al cerrar el administrador se cierra también la sesión del panel, haya o no conexión */
 export function cerrarPanel() {
+  vez++;
   if (!llave) return;
   pedir('POST', '/v1/admin/salir', { llave, cuerpo: {} }).catch(() => {});
   llave = null;
@@ -29,7 +31,12 @@ export function panel() {
     zona.querySelector('form').onsubmit = async (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
-      try { llave = (await pedir('POST', '/v1/admin/entrar', { cuerpo: { clave: f.get('clave'), codigo: f.get('codigo') } })).llave; await cargar(); } catch (err) { toast(err.message); }
+      const mia = vez;
+      try {
+        const r = await pedir('POST', '/v1/admin/entrar', { cuerpo: { clave: f.get('clave'), codigo: f.get('codigo') } });
+        if (mia !== vez) { pedir('POST', '/v1/admin/salir', { llave: r.llave, cuerpo: {} }).catch(() => {}); return; }
+        llave = r.llave; await cargar();
+      } catch (err) { toast(err.message); }
     };
   };
 
