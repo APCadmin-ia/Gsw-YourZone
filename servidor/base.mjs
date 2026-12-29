@@ -9,7 +9,7 @@ export function abrirBase(ruta = ':memory:') {
     PRAGMA busy_timeout = 5000;
     CREATE TABLE IF NOT EXISTS personas (
       id TEXT PRIMARY KEY, nombre TEXT NOT NULL, tipo TEXT NOT NULL, zona TEXT NOT NULL, relevo TEXT, puesto TEXT NOT NULL DEFAULT '',
-      rol TEXT, rol_pedido TEXT, estado TEXT NOT NULL DEFAULT 'pendiente', cambio TEXT,
+      rol TEXT, rol_pedido TEXT, estado TEXT NOT NULL DEFAULT 'pendiente', cambio TEXT, version_ficha INTEGER NOT NULL DEFAULT 1,
       alta INTEGER NOT NULL, ultimo_uso INTEGER, version TEXT, plataforma TEXT, instalada INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS sesiones (

@@ -35,20 +35,42 @@ function guardar(c) {
   globalThis.dispatchEvent?.(new Event('gsw-conexion'));
 }
 
+/** Llave nueva de este móvil. Se guarda antes de pedir: si se pierde la respuesta, repetir con el mismo código funciona. */
+async function canjear(ruta, codigo, cuerpo) {
+  const previo = conexion();
+  const llave = previo?.porConfirmar === codigo ? previo.llave
+    : btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+  escribir(K, { llave, porConfirmar: codigo });
+  try {
+    const r = await pedir('POST', ruta, { cuerpo: { ...cuerpo, codigo, llave } });
+    return { llave, yo: r.yo };
+  } catch (e) {
+    if (e.estado >= 400 && e.estado < 500) localStorage.removeItem(K); // rechazado: no hay nada que confirmar
+    throw e;
+  }
+}
 /** Primera conexión con el código de invitación */
 export async function conectar(codigo) {
   const p = perfil();
-  const r = await pedir('POST', '/v1/alta', { cuerpo: { ...fichaDe(p), codigo } });
-  guardar({ llave: r.llave, yo: r.yo, firma: firma(p) });
-  return r.yo;
+  const c = await canjear('/v1/alta', codigo, fichaDe(p));
+  localStorage.removeItem(K_SEC);
+  guardar({ ...c, firma: firma(p) });
+  return c.yo;
 }
 /** Móvil nuevo: con el código de recuperación. El móvil antiguo deja de valer. */
 export async function recuperar(codigo) {
-  const r = await pedir('POST', '/v1/recuperar', { cuerpo: { codigo } });
-  // la firma queda vacía: se enviará lo que diga este móvil como un cambio a aprobar
-  guardar({ llave: r.llave, yo: r.yo, firma: '' });
-  return r.yo;
+  const c = await canjear('/v1/recuperar', codigo, {});
+  localStorage.removeItem(K_SEC);
+  // no se envía nada de este móvil por su cuenta: si no coincide con lo aprobado, lo decide la persona
+  guardar({ ...c, firma: firma(perfil()) });
+  return c.yo;
 }
+/** ¿Los datos de este móvil son distintos de los que tiene el servidor? */
+export function noCoincide() {
+  const yo = conexion()?.yo, p = perfil();
+  return !!yo && !!p && !yo.cambioPendiente && yo.estado === 'activa' && ['nombre', 'tipo', 'zona', 'relevo', 'rol'].some((k) => (yo[k] ?? null) !== (fichaDe(p)[k] ?? null));
+}
+export function enviarMisDatos() { guardar({ ...conexion(), firma: '' }); return sincronizar(); }
 
 const plataforma = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'iOS' : /Android/.test(navigator.userAgent) ? 'Android' : 'Otro');
 
@@ -63,7 +85,7 @@ export function contarSeccion(s) {
 let enCurso = null;
 /** Envía cambios de la ficha y el uso, y trae el estado. Si no hay conexión, se reintenta otro día. */
 export function sincronizar() {
-  if (!hayServidor() || !conexion()?.llave) return Promise.resolve(null);
+  if (!hayServidor() || !conexion()?.yo) return Promise.resolve(null);
   enCurso ||= (async () => {
     const c = conexion(), p = perfil(), llave = c.llave;
     if (!p) return null;
@@ -73,11 +95,14 @@ export function sincronizar() {
       if (f !== enviada) { yo = await pedir('POST', '/v1/yo/cambios', { llave, cuerpo: fichaDe(p) }); enviada = f; }
       const secciones = leer(K_SEC, {});
       yo = await pedir('POST', '/v1/uso', { llave, cuerpo: { version: VERSION, plataforma: plataforma(), instalada: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, secciones } });
-      localStorage.removeItem(K_SEC);
+      // se restan solo las enviadas: puede haberse abierto alguna sección mientras tanto
+      const quedan = leer(K_SEC, {});
+      for (const [k, n] of Object.entries(secciones)) quedan[k] = Math.max(0, (quedan[k] || 0) - n);
+      escribir(K_SEC, quedan);
       if (conexion()?.llave === llave) guardar({ llave, yo, firma: enviada });
     } catch (e) {
       // 401: el administrador ha bloqueado o borrado la cuenta, o se ha pasado a otro móvil
-      if (e.estado === 401 && conexion()?.llave === llave) guardar(null);
+      if (e.estado === 401 && conexion()?.llave === llave) { localStorage.removeItem(K_SEC); guardar(null); }
       else console.warn(e.message);
     }
     return conexion();
@@ -87,6 +112,7 @@ export function sincronizar() {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => sincronizar());
-  window.addEventListener('gsw-perfil', () => sincronizar());
+  // después de que termine el guardado local (si falla y se deshace, no se envía nada)
+  window.addEventListener('gsw-perfil', () => setTimeout(sincronizar, 0));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
 }

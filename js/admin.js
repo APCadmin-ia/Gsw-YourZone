@@ -9,7 +9,7 @@ import * as P from './personal.js';
 import { CLAVE_ADMIN_SHA256, VERSION } from './config.js';
 import { VISTAS } from './vista-previa.js';
 import { hayServidor } from './servidor.js';
-import { panel } from './vista-panel.js';
+import { panel, cerrarPanel } from './vista-panel.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, vibrar, ICO, IC } from './ui.js';
 
 const MAX_DOC = 8 * 1024 * 1024;
@@ -58,6 +58,7 @@ export function abrirAdmin() {
   pintar();
 }
 export function cerrarAdmin() {
+  cerrarPanel();
   capa?.remove(); capa = null;
   document.querySelector('#app')?.removeAttribute('inert');
 }

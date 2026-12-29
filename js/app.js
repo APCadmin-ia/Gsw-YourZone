@@ -29,7 +29,7 @@ import * as X from './economico.js';
 import { cargarPuestos } from './puestos.js';
 import * as Q from './equipo.js';
 import * as SV from './servidor.js';
-import { tarjetaConexion } from './vista-conexion.js';
+import { tarjetaConexion, AVISO as AVISO_CONEXION } from './vista-conexion.js';
 import { pintarEquipo } from './vista-equipo.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1, seg, activarSeg, centrarChip, bajarA, comportamiento, rueda } from './ui.js';
 
@@ -891,7 +891,8 @@ function pantallaRegistro() {
         <input type="date" class="campo" id="r-inicio" min="1970-01-01">
         <p class="ayuda">El puesto y el escalón los apuntas en cada día que trabajes. Si has tenido varios contratos, ponlos luego en «Mi nómina».</p></div>
         ${SV.hayServidor() ? `<label class="etiqueta" for="r-codigo">Código de invitación <small>(si te lo han dado)</small></label>
-        <input class="campo" id="r-codigo" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">` : ''}
+        <input class="campo" id="r-codigo" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <p class="ayuda">${AVISO_CONEXION} Tus nóminas y notas no salen del móvil.</p>` : ''}
       </div>
       <div class="pie"><button class="boton" id="r-ok" disabled>Empezar</button></div>
     </div>`);

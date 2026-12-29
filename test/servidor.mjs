@@ -33,7 +33,8 @@ const codigoMovil = () => S.totp(secreto, S.pasoActual(reloj));
 let admin;
 const entrar = async () => { reloj += 30000; admin = (await pedir('POST', '/v1/admin/entrar', { cuerpo: { clave: CLAVE, codigo: codigoMovil() } })).datos.llave; };
 const invitar = async () => (await pedir('POST', '/v1/admin/invitaciones', { llave: admin, cuerpo: { nota: 'prueba' } })).datos.codigo;
-const hacer = (id, accion) => pedir('POST', `/v1/admin/personas/${id}/${accion}`, { llave: admin, cuerpo: {} });
+const hacer = async (id, accion, revision) => pedir('POST', `/v1/admin/personas/${id}/${accion}`, { llave: admin, cuerpo: { revision: revision ?? (await resumen()).personas.find((p) => p.id === id)?.revision } });
+const movil = () => S.nuevaLlave();
 const resumen = async () => (await pedir('GET', '/v1/admin/resumen', { llave: admin })).datos;
 const ana = { nombre: 'Ana Prueba', tipo: 'relevos', zona: 'Hornos', relevo: 'B', rol: 'adjunto' };
 
@@ -49,19 +50,23 @@ await t('el panel pide contraseña y código, y el código no se repite', async 
 let llaveAna, idAna;
 await t('alta con código de un solo uso, pendiente y sin mando', async () => {
   const codigo = await invitar();
-  assert.equal((await pedir('POST', '/v1/alta', { cuerpo: { ...ana, codigo: 'NOVALE-1234' } })).estado, 403);
-  const r = await pedir('POST', '/v1/alta', { cuerpo: { ...ana, codigo: codigo.toLowerCase() } });
-  assert.equal(r.estado, 200); llaveAna = r.datos.llave;
+  assert.equal((await pedir('POST', '/v1/alta', { cuerpo: { ...ana, llave: movil(), codigo: 'NOVALE-1234' } })).estado, 403);
+  llaveAna = movil();
+  const r = await pedir('POST', '/v1/alta', { cuerpo: { ...ana, llave: llaveAna, codigo: codigo.toLowerCase() } });
+  assert.equal(r.estado, 200);
   assert.equal(r.datos.yo.estado, 'pendiente'); assert.equal(r.datos.yo.rol, null);
-  assert.equal((await pedir('POST', '/v1/alta', { cuerpo: { ...ana, codigo } })).estado, 403);
+  assert.equal((await pedir('POST', '/v1/alta', { cuerpo: { ...ana, llave: movil(), codigo } })).estado, 403);
+  // si se perdió la respuesta, el mismo móvil puede repetir sin crear otra persona
+  assert.equal((await pedir('POST', '/v1/alta', { cuerpo: { ...ana, llave: llaveAna, codigo } })).estado, 200);
+  assert.equal((await resumen()).personas.length, 1);
   idAna = (await resumen()).personas[0].id;
 });
 await t('la invitación caduca y un dato malo no la gasta', async () => {
   const c1 = await invitar();
-  assert.equal((await pedir('POST', '/v1/alta', { cuerpo: { ...ana, zona: 'Marte', codigo: c1 } })).estado, 400);
-  assert.equal((await pedir('POST', '/v1/alta', { cuerpo: { ...ana, zona: 'Oficinas', codigo: c1 } })).estado, 400);
+  assert.equal((await pedir('POST', '/v1/alta', { cuerpo: { ...ana, zona: 'Marte', llave: movil(), codigo: c1 } })).estado, 400);
+  assert.equal((await pedir('POST', '/v1/alta', { cuerpo: { ...ana, zona: 'Oficinas', llave: movil(), codigo: c1 } })).estado, 400);
   reloj += 15 * 864e5; await entrar();
-  assert.equal((await pedir('POST', '/v1/alta', { cuerpo: { ...ana, codigo: c1 } })).estado, 403);
+  assert.equal((await pedir('POST', '/v1/alta', { cuerpo: { ...ana, llave: movil(), codigo: c1 } })).estado, 403);
 });
 await t('al aprobar tiene el mando pedido; cambiar de zona lo quita hasta aprobarlo', async () => {
   await hacer(idAna, 'aprobar');
@@ -72,6 +77,15 @@ await t('al aprobar tiene el mando pedido; cambiar de zona lo quita hasta aproba
   const yo = (await pedir('GET', '/v1/yo', { llave: llaveAna })).datos;
   assert.equal(yo.zona, 'Colada continua'); assert.equal(yo.rol, 'adjunto');
   assert.equal((await hacer(idAna, 'aprobar')).estado, 409);
+});
+await t('no se aprueba algo distinto de lo que se ha visto', async () => {
+  await pedir('POST', '/v1/yo/cambios', { llave: llaveAna, cuerpo: { ...ana, zona: 'Colada continua', rol: null } });
+  const visto = (await resumen()).personas[0].revision;
+  await pedir('POST', '/v1/yo/cambios', { llave: llaveAna, cuerpo: { ...ana, rol: 'jefe' } });
+  assert.equal((await hacer(idAna, 'aprobar', visto)).estado, 409);
+  await hacer(idAna, 'quitar-mando');
+  await hacer(idAna, 'aprobar');
+  assert.equal((await pedir('GET', '/v1/yo', { llave: llaveAna })).datos.rol, null);
 });
 await t('una persona no puede usar el panel', async () => {
   assert.equal((await pedir('GET', '/v1/admin/resumen', { llave: llaveAna })).estado, 401);
@@ -85,11 +99,12 @@ await t('el uso se anota por persona y las secciones solo en total', async () =>
 });
 await t('móvil perdido: el código nuevo anula el móvil antiguo', async () => {
   const { codigo } = (await hacer(idAna, 'recuperacion')).datos;
-  const r = await pedir('POST', '/v1/recuperar', { cuerpo: { codigo } });
-  assert.equal(r.estado, 200);
+  const nueva = movil();
+  assert.equal((await pedir('POST', '/v1/recuperar', { cuerpo: { codigo, llave: nueva } })).estado, 200);
   assert.equal((await pedir('GET', '/v1/yo', { llave: llaveAna })).estado, 401);
-  llaveAna = r.datos.llave;
-  assert.equal((await pedir('POST', '/v1/recuperar', { cuerpo: { codigo } })).estado, 403);
+  llaveAna = nueva;
+  assert.equal((await pedir('POST', '/v1/recuperar', { cuerpo: { codigo, llave: nueva } })).estado, 200);
+  assert.equal((await pedir('POST', '/v1/recuperar', { cuerpo: { codigo, llave: movil() } })).estado, 403);
 });
 await t('bloquear corta el acceso al momento', async () => {
   await hacer(idAna, 'bloquear');

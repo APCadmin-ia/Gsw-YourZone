@@ -51,6 +51,7 @@ export function limitador(max, ventana) {
   const m = new Map();
   return (clave, ahora) => {
     if (m.size > 5000) for (const [k, v] of m) if (ahora - v.desde > ventana) m.delete(k);
+    while (m.size > 20000) m.delete(m.keys().next().value); // tope de memoria
     let v = m.get(clave);
     if (!v || ahora - v.desde > ventana) { v = { desde: ahora, n: 0 }; m.set(clave, v); }
     return ++v.n <= max;

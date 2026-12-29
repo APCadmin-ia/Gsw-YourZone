@@ -8,7 +8,13 @@ let llave = null;
 const ROL = { jefe: 'Jefe de relevo', adjunto: 'Adjunto' };
 const fecha = (t) => (t ? new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : 'nunca');
 const trabajo = (p) => [TIPOS[p.tipo]?.corto || p.tipo, p.zona, p.relevo ? `relevo ${p.relevo}` : '', ROL[p.rol] || ''].filter(Boolean).join(' · ');
-const boton = (accion, id, texto, clase = '') => `<button type="button" class="chip ${clase}" data-accion="${accion}" data-id="${esc(id)}">${texto}</button>`;
+const boton = (accion, id, texto, clase = '', revision = '') => `<button type="button" class="chip ${clase}" data-accion="${accion}" data-id="${esc(id)}" data-revision="${esc(revision)}">${texto}</button>`;
+/** Al cerrar el administrador se cierra también la sesión del panel, haya o no conexión */
+export function cerrarPanel() {
+  if (!llave) return;
+  pedir('POST', '/v1/admin/salir', { llave, cuerpo: {} }).catch(() => {});
+  llave = null;
+}
 const fila = (titulo, sub, botones = '') => `<div class="fila"><span class="fila-texto"><b>${esc(titulo)}</b><small>${esc(sub)}</small></span>${botones}</div>`;
 
 export function panel() {
@@ -34,12 +40,12 @@ export function panel() {
       return;
     }
     const pendientes = r.personas.filter((p) => p.estado === 'pendiente' || p.cambio);
-    const resto = r.personas.filter((p) => !pendientes.includes(p));
+    const resto = r.personas.filter((p) => p.estado !== 'pendiente');
     zona.innerHTML = `
       <span class="etiqueta-mini">Por aprobar (${pendientes.length})</span>
       ${pendientes.map((p) => {
         const nuevo = p.cambio ? { ...p, ...p.cambio } : { ...p, rol: p.rolPedido };
-        return fila(nuevo.nombre, `${p.cambio ? 'Cambio · ' : 'Alta · '}${trabajo(nuevo)}${p.cambio && p.cambio.nombre !== p.nombre ? ` (antes ${p.nombre})` : ''}`, boton('aprobar', p.id, 'Aprobar') + boton('rechazar', p.id, 'No', 'peligro'));
+        return fila(nuevo.nombre, `${p.cambio ? 'Cambio · ' : 'Alta · '}${trabajo(nuevo)}${p.cambio && p.cambio.nombre !== p.nombre ? ` (antes ${p.nombre})` : ''}`, boton('aprobar', p.id, 'Aprobar', '', p.revision) + boton('rechazar', p.id, 'No', 'peligro', p.revision));
       }).join('') || '<p class="ayuda">Nada pendiente.</p>'}
       <span class="etiqueta-mini">Invitar</span>
       <button type="button" class="boton secundario pequeno" data-accion="invitar">Crear código de invitación</button>
@@ -72,7 +78,7 @@ export function panel() {
       if (accion === 'salir') { await pedir('POST', '/v1/admin/salir', { llave, cuerpo: {} }); llave = null; entrada(); return; }
       if (accion === 'invitar') ultimoCodigo = codigoHtml('Código nuevo', await pedir('POST', '/v1/admin/invitaciones', { llave, cuerpo: {} }));
       else if (accion !== 'recargar') {
-        const r = await pedir('POST', `/v1/admin/personas/${id}/${accion}`, { llave, cuerpo: {} });
+        const r = await pedir('POST', `/v1/admin/personas/${id}/${accion}`, { llave, cuerpo: { revision: Number(b.dataset.revision) } });
         if (r.codigo) ultimoCodigo = codigoHtml('Código para su móvil nuevo', r);
       }
     } catch (err) { toast(err.message); }

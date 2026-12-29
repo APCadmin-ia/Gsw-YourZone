@@ -33,11 +33,15 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
   const limiteGeneral = S.limitador(300, 6e4);
 
   const persona = (id) => q('SELECT * FROM personas WHERE id = ?').get(id) || fallo(404, 'Esa persona no existe');
-  const publica = (p) => ({ estado: p.estado, nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, rol: p.rol, cambioPendiente: !!p.cambio });
-  function abrirSesion(id) {
-    const llave = S.nuevaLlave();
-    q('INSERT INTO sesiones (hash, persona, creada) VALUES (?, ?, ?)').run(S.huella(llave), id, ahora());
-    return llave;
+  const publica = (p) => ({ estado: p.estado, nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, rol: p.rol, cambioPendiente: !!p.cambio });
+  // La llave la crea el móvil y la guarda ANTES de pedir: así no se pierde el acceso si falla la respuesta.
+  const exigirLlave = (l) => (typeof l === 'string' && /^[\w-]{43,100}$/.test(l) ? l : fallo(400, 'Formato no válido'));
+  const abrirSesion = (id, llave) => q('INSERT INTO sesiones (hash, persona, creada) VALUES (?, ?, ?)').run(S.huella(llave), id, ahora());
+  /** La misma petición repetida: mismo código ya gastado y la misma llave que quedó dada de alta */
+  function repetida(codigo, clase, llave) {
+    const p = q(`SELECT p.* FROM codigos c JOIN sesiones s ON s.persona = c.persona JOIN personas p ON p.id = c.persona
+      WHERE c.hash = ? AND c.clase = ? AND c.usado IS NOT NULL AND s.hash = ?`).get(S.huella(S.normalizarCodigo(codigo)), clase, S.huella(llave));
+    return p && p.estado !== 'bloqueada' ? p : null;
   }
   /** Gasta un código de un solo uso. Debe llamarse dentro de todoONada. */
   function gastar(codigo, clase) {
@@ -57,25 +61,32 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
   // ---------------- Personas
   function alta(cuerpo, ip) {
     if (!limiteCodigos(ip, ahora())) fallo(429, 'Demasiados intentos. Prueba dentro de un rato.');
+    const llave = exigirLlave(cuerpo.llave), ya = repetida(cuerpo.codigo, 'invitacion', llave);
+    if (ya) return { yo: publica(ya) };
     const f = ficha(cuerpo);
     return todoONada(db, () => {
-      gastar(cuerpo.codigo, 'invitacion');
+      const c = gastar(cuerpo.codigo, 'invitacion');
       const id = S.nuevoId();
       q('INSERT INTO personas (id, nombre, tipo, zona, relevo, puesto, rol_pedido, alta) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .run(id, f.nombre, f.tipo, f.zona, f.relevo, f.puesto, f.rol, ahora());
+      q('UPDATE codigos SET persona = ? WHERE hash = ?').run(id, c.hash);
+      abrirSesion(id, llave);
       anotar('alta', id);
-      return { llave: abrirSesion(id), yo: publica(persona(id)) };
+      return { yo: publica(persona(id)) };
     });
   }
   function recuperar(cuerpo, ip) {
     if (!limiteCodigos(ip, ahora())) fallo(429, 'Demasiados intentos. Prueba dentro de un rato.');
+    const llave = exigirLlave(cuerpo.llave), ya = repetida(cuerpo.codigo, 'recuperacion', llave);
+    if (ya) return { yo: publica(ya) };
     return todoONada(db, () => {
       const c = gastar(cuerpo.codigo, 'recuperacion');
       const p = persona(c.persona);
       if (p.estado === 'bloqueada') fallo(403, 'Esta cuenta está bloqueada');
       q('DELETE FROM sesiones WHERE persona = ?').run(p.id); // el móvil antiguo deja de valer
       anotar('recuperacion', p.id);
-      return { llave: abrirSesion(p.id), yo: publica(p) };
+      abrirSesion(p.id, llave);
+      return { yo: publica(p) };
     });
   }
   /** Cambio de nombre, tipo, zona, relevo o mando. Lo aprueba el administrador; mientras, se pierde el mando. */
@@ -83,12 +94,12 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
     const f = ficha(cuerpo);
     const igual = f.nombre === p.nombre && f.tipo === p.tipo && f.zona === p.zona && f.relevo === p.relevo && f.rol === (p.estado === 'pendiente' ? p.rol_pedido : p.rol);
     if (p.estado === 'pendiente') {
-      q('UPDATE personas SET nombre = ?, tipo = ?, zona = ?, relevo = ?, puesto = ?, rol_pedido = ? WHERE id = ?').run(f.nombre, f.tipo, f.zona, f.relevo, f.puesto, f.rol, p.id);
+      q('UPDATE personas SET nombre = ?, tipo = ?, zona = ?, relevo = ?, puesto = ?, rol_pedido = ?, version_ficha = version_ficha + 1 WHERE id = ?').run(f.nombre, f.tipo, f.zona, f.relevo, f.puesto, f.rol, p.id);
     } else if (igual) {
-      q('UPDATE personas SET puesto = ?, cambio = NULL WHERE id = ?').run(f.puesto, p.id);
+      q('UPDATE personas SET puesto = ?, cambio = NULL, version_ficha = version_ficha + 1 WHERE id = ?').run(f.puesto, p.id);
     } else {
       const pierdeMando = p.rol && (f.rol !== p.rol || f.zona !== p.zona || f.relevo !== p.relevo);
-      q('UPDATE personas SET cambio = ?, rol = ? WHERE id = ?').run(JSON.stringify(f), pierdeMando ? null : p.rol, p.id);
+      q('UPDATE personas SET cambio = ?, rol = ?, version_ficha = version_ficha + 1 WHERE id = ?').run(JSON.stringify(f), pierdeMando ? null : p.rol, p.id);
       anotar('pide-cambio', p.id);
     }
     return publica(persona(p.id));
@@ -125,7 +136,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
     const hace = (d) => dia(ahora() - d * DIA);
     const activos = (d) => q('SELECT COUNT(DISTINCT persona) n FROM uso_dias WHERE dia > ?').get(hace(d)).n;
     return {
-      personas: q(`SELECT p.id, p.nombre, p.tipo, p.zona, p.relevo, p.puesto, p.rol, p.rol_pedido AS rolPedido, p.estado, p.cambio, p.alta, p.ultimo_uso AS ultimoUso, p.version, p.plataforma, p.instalada,
+      personas: q(`SELECT p.id, p.nombre, p.tipo, p.zona, p.relevo, p.puesto, p.rol, p.rol_pedido AS rolPedido, p.estado, p.cambio, p.version_ficha AS revision, p.alta, p.ultimo_uso AS ultimoUso, p.version, p.plataforma, p.instalada,
         (SELECT COUNT(*) FROM uso_dias u WHERE u.persona = p.id AND u.dia > ?) AS dias30 FROM personas p ORDER BY p.nombre COLLATE NOCASE`).all(hace(30))
         .map((p) => ({ ...p, cambio: p.cambio ? JSON.parse(p.cambio) : null, instalada: !!p.instalada })),
       invitaciones: q("SELECT nota, caduca FROM codigos WHERE clase = 'invitacion' AND usado IS NULL AND caduca > ? ORDER BY creado DESC").all(ahora()),
@@ -133,9 +144,10 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
       secciones: q('SELECT seccion, SUM(n) n FROM uso_secciones WHERE dia > ? GROUP BY seccion ORDER BY n DESC').all(hace(30)),
     };
   }
-  function accionPersona(id, accion) {
+  function accionPersona(id, accion, cuerpo) {
     return todoONada(db, () => {
       const p = persona(id);
+      if ((accion === 'aprobar' || accion === 'rechazar') && cuerpo.revision !== p.version_ficha) fallo(409, 'Sus datos han cambiado. Revísalos otra vez.');
       if (accion === 'aprobar') {
         if (p.cambio) {
           const f = JSON.parse(p.cambio);
@@ -153,7 +165,10 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
       } else if (accion === 'desbloquear') {
         if (p.estado !== 'bloqueada') fallo(409, 'No está bloqueada');
         q("UPDATE personas SET estado = 'activa' WHERE id = ?").run(id); // vuelve sin mando y necesita código de recuperación
-      } else if (accion === 'quitar-mando') q('UPDATE personas SET rol = NULL, rol_pedido = NULL WHERE id = ?').run(id);
+      } else if (accion === 'quitar-mando') {
+        const cambio = p.cambio ? JSON.stringify({ ...JSON.parse(p.cambio), rol: null }) : null;
+        q('UPDATE personas SET rol = NULL, rol_pedido = NULL, cambio = ?, version_ficha = version_ficha + 1 WHERE id = ?').run(cambio, id);
+      }
       else if (accion === 'recuperacion') {
         if (p.estado === 'bloqueada') fallo(409, 'Primero hay que desbloquearla');
         q("DELETE FROM codigos WHERE persona = ? AND clase = 'recuperacion'").run(id);
@@ -193,7 +208,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
       if (metodo === 'POST' && ruta === '/v1/admin/invitaciones') { anotar('invitacion'); return nuevoCodigo('invitacion', { nota: cuerpo.nota, dias: 14 }); }
       if (metodo === 'POST' && ruta === '/v1/admin/salir') { q('DELETE FROM admin_sesiones WHERE hash = ?').run(S.huella(llave)); return { hecho: true }; }
       const m = ruta.match(/^\/v1\/admin\/personas\/([\w-]{1,40})\/([a-z-]{1,20})$/);
-      if (metodo === 'POST' && m) return accionPersona(m[1], m[2]);
+      if (metodo === 'POST' && m) return accionPersona(m[1], m[2], cuerpo);
     }
     return fallo(404, 'No existe');
   }

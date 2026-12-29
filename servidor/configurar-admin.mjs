@@ -12,7 +12,7 @@ function preguntar(t) {
   });
 }
 const clave = await preguntar('Elige una contraseña de administrador (mínimo 12 letras o números): ');
-if (clave.length < 12) { console.error('Demasiado corta. No se ha cambiado nada.'); process.exit(1); }
+if (clave.length < 12 || clave.length > 200) { console.error('Tiene que tener entre 12 y 200 caracteres. No se ha cambiado nada.'); process.exit(1); }
 if (clave !== await preguntar('Escríbela otra vez: ')) { console.error('No coinciden. No se ha cambiado nada.'); process.exit(1); }
 const db = abrirBase(process.env.GSW_BASE || 'gsw.db');
 const secreto = nuevoSecreto();
