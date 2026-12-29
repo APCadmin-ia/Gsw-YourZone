@@ -38,6 +38,7 @@ function guardar(c) {
 /** Llave nueva de este móvil. Se guarda antes de pedir: si se pierde la respuesta, repetir con el mismo código funciona. */
 async function canjear(ruta, codigo, cuerpo) {
   codigo = String(codigo).toUpperCase().replace(/[^0-9A-Z]/g, ''); // igual que lo lee el servidor
+  if (!codigo) throw new Error('Escribe el código');
   const previo = conexion();
   // mientras haya un canje sin respuesta se usa SIEMPRE la misma llave, aunque se escriba mal el código
   const llave = previo?.porConfirmar ? previo.llave

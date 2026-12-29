@@ -2,6 +2,8 @@
 import assert from 'node:assert';
 const almacen = new Map();
 globalThis.localStorage = { getItem: (k) => almacen.get(k) ?? null, setItem: (k, v) => almacen.set(k, String(v)), removeItem: (k) => almacen.delete(k) };
+const perfilPrueba = JSON.stringify({ nombre: 'Ana Prueba', tipo: 'relevos', zona: 'Hornos', relevo: 'B' });
+almacen.set('gsw2.perfil', perfilPrueba);
 let modo = 'corta';
 const llaves = [];
 globalThis.fetch = async (u, o) => {
@@ -13,12 +15,14 @@ globalThis.fetch = async (u, o) => {
 const S = await import('../js/servidor.js');
 await assert.rejects(S.recuperar('abcde-23456'));
 modo = 'bien';
+await assert.rejects(S.recuperar('---')); // solo signos: ni se envía ni se olvida nada
 await assert.rejects(S.recuperar('ABCDE-2345X')); // errata
 await S.recuperar('ABCDE-23456');
 assert.equal(new Set(llaves).size, 1, 'siempre la misma llave');
 assert.equal(S.conexion().llave, llaves[0]);
 // un código rechazado a la primera no deja nada guardado
 almacen.clear();
+almacen.set('gsw2.perfil', perfilPrueba);
 await assert.rejects(S.recuperar('MALO'));
 assert.equal(S.conexion(), null);
 console.log('Conexión: 2 pruebas correctas.');
