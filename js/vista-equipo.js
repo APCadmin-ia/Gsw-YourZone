@@ -1,6 +1,7 @@
 // Pantallas de «Mi equipo» (mandos)
 import * as D from './datos.js';
 import * as Q from './equipo.js';
+import * as SO from './solicitudes.js';
 import { perfil } from './usuario.js';
 import { puestosDeZona, puestoPorId } from './puestos.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, vibrar, cap1 } from './ui.js';
@@ -8,7 +9,7 @@ import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, vibrar, cap1 } from './ui.
 const SECCIONES = [['hoy', 'Hoy'], ['solicitudes', 'Solicitudes'], ['eventuales', 'Eventuales'], ['empleados', 'Empleados']];
 export const PULSACION = 450; // ms que hay que mantener pulsado un día para empezar a seleccionar
 const vista = { quien: '', pestana: 'hoy', dia: null, mes: null, sel: new Set(), zona: null, turno: null, zonaEv: null, puesto: '', borrador: '', abiertos: new Set(), zonaSol: null };
-const TIPO = { libre: 'Día libre', salida: 'Salida', cambio: 'Aviso' };
+const TIPO = { libre: 'Día libre', medio: 'Medio día', salida: 'Salida', cambio: 'Aviso' };
 const TURNOS = ['M', 'T', 'N'];
 const larga = (k) => cap1(D.fechaLarga(D.deIso(k)));
 const corta = (k) => { const d = D.deIso(k); return `${D.DIAS[d.getDay()].slice(0, 3)} ${d.getDate()} ${D.MESES[d.getMonth()].slice(0, 3)}`; };
@@ -46,6 +47,7 @@ export function pintarEquipo() {
 
   panel.append(h('<div class="cabecera-seccion"><h2>Mi equipo</h2></div>'));
   panel.append(h(`<p class="eq-sub">${esc(Q.nombreMando(m))} · Relevo ${m.relevo}</p>`));
+  if (Q.real() && !SO.activa()?.yo.rol) panel.append(h('<p class="ayuda">Tu puesto de mando aún no está aprobado.</p>'));
   panel.append(menuSecciones(c));
   ({ hoy: pintarHoy, solicitudes: pintarSolicitudes, eventuales: pintarEventuales, empleados: pintarEmpleados })[vista.pestana](c);
 }
@@ -94,7 +96,7 @@ function menuSecciones(c) {
 function pintarHoy(c) {
   const { panel, m, e, hoy, mias } = c;
   const dia = vista.dia, turno = D.turno(m.relevo, D.deIso(dia));
-  const equipo = Q.deMiAlcance(m, Q.EMPLEADOS);
+  const equipo = Q.deMiAlcance(m, Q.empleados());
   const fuera = faltas(mias, dia);
   const vienen = D.trabaja(turno) ? equipo.filter((x) => !fuera.has(x.nombre)) : [];
   const porResponder = Q.pendientes(mias).length;
@@ -139,7 +141,7 @@ function hojaLista(titulo, sub, cuerpo, extra = '') {
   abrirHoja(v);
   return v;
 }
-const porZonas = (lista, extra) => Q.ZONAS_ADJUNTO.filter((z) => lista.some((x) => x.zona === z))
+const porZonas = (lista, extra) => [...new Set([...Q.ZONAS_ADJUNTO, ...lista.map((x) => x.zona)])].filter((z) => lista.some((x) => x.zona === z))
   .map((z) => `<div class="tarjeta"><h2>${esc(z)}</h2>${lista.filter((x) => x.zona === z).map((x) => fila(x.nombre, z, extra(x))).join('')}</div>`).join('');
 
 function hojaTrabajan(c, dia, turno, vienen) {
@@ -149,7 +151,7 @@ function hojaTrabajan(c, dia, turno, vienen) {
   $('[data-todos]', v).onclick = () => { cerrarHoja(); ir(c, 'empleados'); };
 }
 function hojaFaltan(c, dia, turno, fuera) {
-  const lista = Q.EMPLEADOS.filter((x) => fuera.has(x.nombre));
+  const lista = Q.empleados().filter((x) => fuera.has(x.nombre));
   hojaLista(lista.length === 1 ? 'Falta 1 persona' : `Faltan ${lista.length}`, larga(dia),
     lista.length ? `<div class="tarjeta">${lista.map((x) => fila(x.nombre, x.zona, etq(fuera.get(x.nombre), 'verde'))).join('')}</div>`
       : `<p class="ayuda">${D.trabaja(turno) ? 'No falta nadie.' : 'Tu relevo no trabaja ese día.'}</p>`);
@@ -209,19 +211,21 @@ function calendarioMes(c, celda) {
 }
 
 // ---------- Solicitudes ----------
-const enAlcance = (m, s) => m.rol === 'jefe' || s.zona === m.zona; // solo se responde a las propias
+const enAlcance = (m, s) => s.puedo ?? (m.rol === 'jefe' || s.zona === m.zona); // con servidor lo decide él
 
 /** Una solicitud: quién, qué pide y aceptar o rechazar */
 function filaSolicitud(c, s, alCambiar) {
   const r = s.respuesta;
-  const botones = s.tipo === 'cambio' ? '' : r
+  const botones = s.tipo === 'cambio' ? '' : s.apuntada ? fila('Apuntada', r.por || 'Sin aprobación') : r
     ? fila(r.decision === 'aceptada' ? 'Aceptada' : 'Rechazada', `Por ${r.por}`, enAlcance(c.m, s) ? '<button type="button" class="chip" data-d="">Deshacer</button>' : '')
     : enAlcance(c.m, s) ? '<div class="eq-dos"><button type="button" class="boton pequeno" data-d="aceptada">Aceptar</button><button type="button" class="boton secundario pequeno" data-d="rechazada">Rechazar</button></div>'
       : `<div class="eq-fecha">${etq('Por responder', 'ambar')}</div>`;
   const v = h(`<div class="eq-sol">${fila(s.nombre, s.zona, etq(TIPO[s.tipo], s.tipo === 'libre' ? 'verde' : ''))}<p class="ayuda">${esc(s.dato)}</p>${botones}</div>`);
-  v.onclick = (ev) => {
-    const b = ev.target.closest('[data-d]'); if (!b) return;
-    Q.responder(s.id, b.dataset.d, c.por); vibrar();
+  v.onclick = async (ev) => {
+    const b = ev.target.closest('[data-d]'); if (!b || b.disabled) return;
+    v.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+    try { await Q.responder(s.id, b.dataset.d, c.por, s.revision); } catch (e) { toast(e.message); alCambiar(); return; }
+    vibrar();
     if (b.dataset.d) toast(b.dataset.d === 'aceptada' ? 'Solicitud aceptada' : 'Solicitud rechazada');
     alCambiar();
   };
@@ -285,7 +289,7 @@ function pintarEmpleados(c) {
   $('select', sel).onchange = (ev) => { vista.zona = ev.target.value; c.repintar(); };
   panel.append(sel);
   if (dia !== hoy) panel.append(h(`<div class="eq-fecha"><b>${larga(dia)}</b></div>`));
-  const lista = Q.EMPLEADOS.filter((x) => vista.zona === 'Todas' || x.zona === vista.zona);
+  const lista = Q.empleados().filter((x) => vista.zona === 'Todas' || x.zona === vista.zona);
   const cont = h(`<div>${porZonas(lista, estadoDe(fuera, turno))}</div>`);
   cont.querySelectorAll('.fila').forEach((f) => {
     const nombre = $('b', f).textContent;
@@ -299,9 +303,10 @@ function pintarEmpleados(c) {
 /** Ficha de una persona */
 function hojaEmpleado(c, nombre, dia) {
   const { m, e } = c;
-  const x = Q.EMPLEADOS.find((p) => p.nombre === nombre);
+  const x = Q.empleados().find((p) => p.nombre === nombre);
+  if (!x) return;
   const puestos = puestosDeZona(x.zona);
-  const puesto = puestos[Q.EMPLEADOS.filter((p) => p.zona === x.zona).indexOf(x) % (puestos.length || 1)]?.nombre || 'Sin indicar';
+  const puesto = (Q.real() ? x.puesto : puestos[Q.EMPLEADOS.filter((p) => p.zona === x.zona).indexOf(x) % (puestos.length || 1)]?.nombre) || 'Sin indicar';
   const turno = D.turno(m.relevo, D.deIso(dia));
   const sols = solicitudesVivas(m, e).filter((s) => s.nombre === nombre);
   const falta = faltas(sols, dia).get(nombre);

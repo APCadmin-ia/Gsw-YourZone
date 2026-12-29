@@ -2,7 +2,7 @@
 import * as S from './servidor.js';
 import { h, esc, toast } from './ui.js';
 
-export const AVISO = 'Se enviarán tu nombre, tipo, zona, relevo, puesto, si eres mando, cuándo usas la app, qué secciones abres (se cuentan en total), el tipo de móvil y la versión.';
+export const AVISO = 'Se enviarán tu nombre, tipo, zona, relevo, puesto, si eres mando, cuándo usas la app, qué secciones abres (se cuentan en total), el tipo de móvil, la versión y los días libres y salidas que pidas.';
 
 const ESTADOS = {
   pendiente: ['Pendiente de aprobación', 'El administrador tiene que aceptarte'],

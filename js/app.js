@@ -29,6 +29,8 @@ import * as X from './economico.js';
 import { cargarPuestos } from './puestos.js';
 import * as Q from './equipo.js';
 import * as SV from './servidor.js';
+import * as SO from './solicitudes.js';
+import { seccionPedir, panelSolicitudes } from './vista-solicitudes.js';
 import { tarjetaConexion, AVISO as AVISO_CONEXION } from './vista-conexion.js';
 import { pintarEquipo } from './vista-equipo.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1, seg, activarSeg, centrarChip, bajarA, comportamiento, rueda } from './ui.js';
@@ -70,7 +72,7 @@ function irA(i, animar = true) {
   setTimeout(() => { titulo.textContent = document.querySelectorAll('.panel')[actual].dataset.titulo; titulo.style.opacity = 1; }, 120);
   localStorage.setItem('gsw.sec', PANELES[actual]);
   SV.contarSeccion(PANELES[actual]);
-  if (PANELES[actual] === 'equipo') pintarEquipo();
+  if (PANELES[actual] === 'equipo') { pintarEquipo(); SO.refrescar(); }
   if (PANELES[actual] === 'nomina') pintarNomina();
   if (PANELES[actual] === 'contactos') pintarContactos();
   if (PANELES[actual] === 'sugerencias') pintarSugerencias();
@@ -320,7 +322,7 @@ function pintarExtrasCal() {
   const abiertos = new Set([...cont.querySelectorAll('details[open]')].map((x) => x.id));
   cont.innerHTML = '';
   const p = perfil();
-  if (p?.tipo === 'relevos') cont.append(panelDiasLibres(p.relevo), VB.panelBajas(refrescarCal, p));
+  if (p?.tipo === 'relevos') cont.append(...[panelSolicitudes(), panelDiasLibres(p.relevo), VB.panelBajas(refrescarCal, p)].filter(Boolean));
   if (p?.tipo === 'oficina') cont.append(...VO.panelesOficina(refrescarCal), VB.panelBajas(refrescarCal, p));
   if (p?.tipo === 'eventual') cont.append(...VE.panelesEventual(refrescarCal));
   cont.append(panelNotas());
@@ -346,6 +348,7 @@ function panelDiasLibres(r) {
     </div></details>`);
   det.onclick = (e) => {
     const b = e.target.closest('[data-quitar]'); if (!b) return;
+    if (SO.activa() && P.cambios()[b.dataset.quitar]?.sol) { toast('Lo concedido se anula desde «Mis solicitudes»'); return; }
     P.guardarCambio(r, D.deIso(b.dataset.quitar), null);
     vibrar(); toast('Cambio quitado'); pintarMeses(); pintarExtrasCal();
   };
@@ -404,6 +407,24 @@ function tarjetaNota(n, nueva = false) {
   return t;
 }
 
+/** Ha llegado algo nuevo del servidor: se repinta solo lo que depende de ello (sin borrar lo que se esté escribiendo) */
+function alCambiarSolicitudes() {
+  const panel = $('#panel-calendario');
+  if ($('#cal-contenido')) {
+    const y = panel.scrollTop;
+    pintarMeses();
+    const p = perfil();
+    for (const [id, nuevo] of [['g-solicitudes', panelSolicitudes], ['g-libres', () => (p?.tipo === 'relevos' ? panelDiasLibres(p.relevo) : null)]]) {
+      const viejo = document.getElementById(id), n = viejo && nuevo();
+      if (n) { n.open = viejo.open; viejo.replaceWith(n); }
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => { panel.scrollTop = y; }));
+  }
+  if (PANELES[actual] === 'equipo') { const e = $('#panel-equipo'), y = e.scrollTop; pintarEquipo(); e.scrollTop = y; }
+  const [aviso, ...resto] = SO.recogerAvisos();
+  if (aviso) toast(resto.length ? `${aviso} (y ${resto.length} más)` : aviso);
+}
+
 // ---------- Aviso de notas al abrir la app ----------
 function mostrarAvisos() {
   const av = P.avisosPendientes();
@@ -439,8 +460,10 @@ function detalleDia(f) {
   if (p?.tipo === 'oficina') $('[data-id="dia-mio"]', cont).after(VB.seccionBajaDia(f, refrescarCal, p));
   if (p?.tipo === 'eventual') $('.sub', cont).after(VE.seccionDia(f, refrescarCal, p));
   if (mio && oficial) {
-    const caja = h(`<div class="mis-cambios"><div class="seccion-titulo">Mis cambios este día</div>
-      ${c ? `<div class="cambio-actual"><span class="ci-ico m-${c.tipo}">${IC[c.tipo]}</span><span class="fila-texto"><b>${P.TIPOS_CAMBIO[c.tipo].nombre}${c.tipo === 'cambio' ? ': ' + D.NOMBRE_TURNO[c.turno].toLowerCase() : ''}</b><small>Turno oficial: ${D.NOMBRE_TURNO[oficial].toLowerCase()}${c.nota ? ' · ' + esc(c.nota) : ''}</small></span><button class="mini" data-q>Quitar</button></div>` : ''}
+    const pedir = seccionPedir(f, D.trabaja(oficial), () => { pintarMeses(); pintarExtrasCal(); detalleDia(f); });
+    if (pedir) cont.append(pedir);
+    const caja = h(`<div class="mis-cambios"><div class="seccion-titulo">${pedir ? 'Apuntar solo en mi calendario' : 'Mis cambios este día'}</div>
+      ${c ? `<div class="cambio-actual"><span class="ci-ico m-${c.tipo}">${IC[c.tipo]}</span><span class="fila-texto"><b>${P.TIPOS_CAMBIO[c.tipo].nombre}${c.tipo === 'cambio' ? ': ' + D.NOMBRE_TURNO[c.turno].toLowerCase() : ''}</b><small>Turno oficial: ${D.NOMBRE_TURNO[oficial].toLowerCase()}${c.nota ? ' · ' + esc(c.nota) : ''}</small></span>${c.sol && SO.activa() ? '' : '<button class="mini" data-q>Quitar</button>'}</div>` : ''}
       <div class="opciones-cambio">${Object.entries(P.TIPOS_CAMBIO).map(([k, v]) => `<button class="opcion${c?.tipo === k ? ' on' : ''}" data-t="${k}"><span class="ci-ico m-${k}">${IC[k]}</span><b>${v.nombre}</b><small>${v.desc}</small></button>`).join('')}</div>
       <div class="form-cambio" hidden>
         <div class="seccion-titulo">Nuevo turno</div>
@@ -1331,7 +1354,7 @@ async function iniciar() {
   if (vistaPrevia) marcaVistaPrevia();
   irA(Math.max(0, PANELES.indexOf(localStorage.getItem('gsw.sec') || 'calendario')), false);
   if (!perfil()) { localStorage.setItem('gsw2.versionVista', VERSION); pantallaRegistro(); }
-  else if (!vistaPrevia) { pingDiario(); SV.sincronizar(); setTimeout(mostrarAvisos, 700); setTimeout(() => { if (!mostrarNovedades()) recordarCopia(); }, 1600); }
+  else if (!vistaPrevia) { pingDiario(); window.addEventListener('gsw-solicitudes', alCambiarSolicitudes); SV.sincronizar(); setTimeout(mostrarAvisos, 700); setTimeout(() => { if (!mostrarNovedades()) recordarCopia(); }, 1600); }
   registrarSW();
 }
 iniciar();

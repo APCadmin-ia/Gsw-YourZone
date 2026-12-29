@@ -7,6 +7,10 @@ import { leer, escribir } from './almacen.js';
 
 const K = 'gsw2.conexion';
 const K_SEC = 'gsw2.secciones';
+export const K_SOL = 'gsw2.solicitudes';
+const olvidar = () => { localStorage.removeItem(K_SEC); localStorage.removeItem(K_SOL); }; // otra persona o sin cuenta
+const pasos = []; // lo que además hay que traer al sincronizar
+export const alSincronizar = (fn) => pasos.push(fn);
 
 export const hayServidor = () => !!URL_SERVIDOR && !vistaPrevia;
 
@@ -64,14 +68,14 @@ async function canje(ruta, codigo, cuerpo) {
 export async function conectar(codigo) {
   const p = perfil();
   const c = await canjear('/v1/alta', codigo, fichaDe(p));
-  localStorage.removeItem(K_SEC);
+  olvidar();
   guardar({ ...c, firma: firma(p) });
   return c.yo;
 }
 /** Móvil nuevo: con el código de recuperación. El móvil antiguo deja de valer. */
 export async function recuperar(codigo) {
   const c = await canjear('/v1/recuperar', codigo, {});
-  localStorage.removeItem(K_SEC);
+  olvidar();
   // no se envía nada de este móvil por su cuenta: si no coincide con lo aprobado, lo decide la persona
   guardar({ ...c, firma: firma(perfil()) });
   return c.yo;
@@ -110,10 +114,13 @@ export function sincronizar() {
       const quedan = leer(K_SEC, {});
       for (const [k, n] of Object.entries(secciones)) quedan[k] = Math.max(0, (quedan[k] || 0) - n);
       escribir(K_SEC, quedan);
-      if (conexion()?.llave === llave) guardar({ llave, yo, firma: enviada });
+      if (conexion()?.llave === llave) {
+        guardar({ llave, yo, firma: enviada });
+        for (const paso of pasos) await paso();
+      }
     } catch (e) {
       // 401: el administrador ha bloqueado o borrado la cuenta, o se ha pasado a otro móvil
-      if (e.estado === 401 && conexion()?.llave === llave) { localStorage.removeItem(K_SEC); guardar(null); }
+      if (e.estado === 401 && conexion()?.llave === llave) { olvidar(); guardar(null); }
       else console.warn(e.message);
     }
     return conexion();

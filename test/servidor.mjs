@@ -128,6 +128,91 @@ await t('límites de intentos, tamaño, formato y origen', async () => {
   assert.equal((await pedir('GET', '/v1/salud', { origen: 'https://app.prueba' })).cab.get('access-control-allow-origin'), 'https://app.prueba');
   assert.equal((await pedir('OPTIONS', '/v1/uso', { origen: 'https://app.prueba' })).estado, 204);
 });
+// ---- Solicitudes de días libres y salidas
+const alta = async (datos) => {
+  const llave = movil();
+  assert.equal((await pedir('POST', '/v1/alta', { cuerpo: { ...datos, llave, codigo: await invitar() } })).estado, 200);
+  const p = (await resumen()).personas.find((x) => x.nombre === datos.nombre);
+  await hacer(p.id, 'aprobar');
+  return { llave, id: p.id };
+};
+const base = { tipo: 'relevos', zona: 'Hornos', relevo: 'B' };
+let emp, adj, jefe, otroAdj, fechas;
+const cal = JSON.parse((await import('node:fs')).readFileSync(new URL('../data/calendario_2027.json', import.meta.url)));
+const conTurno = (r, mes, si = true) => [...cal.relevos[r][mes]].map((c, i) => ('MTN'.includes(c) === si ? `2027-${mes}-${String(i + 1).padStart(2, '0')}` : null)).filter(Boolean);
+let idN = 0;
+const solicitar = (p, tipo, fecha, id = `solicitud-prueba-${++idN}`) => pedir('POST', '/v1/solicitudes', { llave: p.llave, cuerpo: { id, tipo, fecha } });
+const ver = async (p) => (await pedir('GET', '/v1/solicitudes', { llave: p.llave })).datos;
+const responder = (p, s, decision) => pedir('POST', `/v1/solicitudes/${s.id}/responder`, { llave: p.llave, cuerpo: { decision, revision: s.revision } });
+
+await t('cada mando ve su ámbito y solo responde donde puede', async () => {
+  await entrar();
+  emp = await alta({ ...base, nombre: 'Eva Prueba' });
+  adj = await alta({ ...base, nombre: 'Adri Adjunto', rol: 'adjunto' });
+  jefe = await alta({ ...base, nombre: 'Julia Jefa', zona: 'Colada continua', rol: 'jefe' });
+  otroAdj = await alta({ ...base, nombre: 'Olga Otra', zona: 'Control de calidad', rol: 'adjunto' });
+  fechas = conTurno('B', '03');
+  const s = (await solicitar(emp, 'libre', fechas[0])).datos;
+  assert.equal(s.estado, 'pendiente');
+  assert.equal((await ver(emp)).equipo, null);
+  assert.equal((await ver(adj)).equipo.solicitudes.length, 1);
+  assert.equal((await ver(jefe)).equipo.solicitudes.length, 1);
+  assert.equal((await ver(otroAdj)).equipo.solicitudes.length, 0);
+  assert.equal((await responder(otroAdj, s, 'aceptada')).estado, 403);
+  assert.equal((await responder(emp, s, 'aceptada')).estado, 403);
+});
+await t('gana la primera respuesta y se puede deshacer', async () => {
+  const [s] = (await ver(adj)).equipo.solicitudes;
+  assert.equal((await responder(adj, s, 'aceptada')).estado, 200);
+  assert.equal((await responder(jefe, s, 'rechazada')).estado, 409);
+  const [vista] = (await ver(emp)).mias;
+  assert.equal(vista.estado, 'aceptada'); assert.equal(vista.por, 'Adri Adjunto (Adjunto)');
+  const ahora = (await ver(jefe)).equipo.solicitudes[0];
+  assert.equal((await ver(jefe)).equipo.personas.find((x) => x.nombre === 'Eva Prueba').libres['2027'], 1);
+  assert.equal((await responder(jefe, ahora, '')).datos.estado, 'pendiente');
+});
+await t('nadie se aprueba a sí mismo: el adjunto va al jefe y lo del jefe queda apuntado', async () => {
+  const a = (await solicitar(adj, 'medio', fechas[1])).datos;
+  assert.equal((await responder(adj, a, 'aceptada')).estado, 403);
+  assert.equal((await responder(jefe, a, 'aceptada')).estado, 200);
+  const j = (await solicitar(jefe, 'libre', fechas[1])).datos;
+  assert.equal(j.estado, 'apuntada');
+  assert.equal((await responder(adj, j, 'rechazada')).estado, 403);
+  assert.equal((await responder(jefe, j, 'aceptada')).estado, 403);
+});
+await t('repetir no duplica, y hay límites de día y de salidas', async () => {
+  const r = await solicitar(emp, 'salida', fechas[2], 'solicitud-repetida-01');
+  assert.equal(r.estado, 200);
+  assert.equal((await solicitar(emp, 'salida', fechas[2], 'solicitud-repetida-01')).estado, 200);
+  assert.equal((await solicitar(adj, 'salida', fechas[3], 'solicitud-repetida-01')).estado, 409);
+  assert.equal((await solicitar(emp, 'libre', fechas[2])).estado, 409);
+  assert.equal((await solicitar(emp, 'salida', fechas[3])).estado, 200);
+  assert.equal((await solicitar(emp, 'salida', fechas[4])).estado, 409);
+  assert.equal((await solicitar(emp, 'libre', conTurno('B', '03', false)[0])).estado, 400);
+  assert.equal((await solicitar(emp, 'libre', '2027-02-31')).estado, 400);
+  assert.equal((await solicitar(emp, 'libre', '2026-03-01')).estado, 400);
+  assert.equal((await solicitar(emp, 'vacaciones', fechas[5])).estado, 400);
+});
+await t('solo cancela quien lo pidió', async () => {
+  const s = (await ver(emp)).mias.find((x) => x.id === 'solicitud-repetida-01');
+  assert.equal((await pedir('POST', `/v1/solicitudes/${s.id}/cancelar`, { llave: adj.llave, cuerpo: {} })).estado, 404);
+  assert.equal((await pedir('POST', `/v1/solicitudes/${s.id}/cancelar`, { llave: emp.llave, cuerpo: {} })).datos.estado, 'cancelada');
+  assert.ok(!(await ver(adj)).equipo.solicitudes.some((x) => x.id === s.id));
+});
+await t('al cambiar de relevo se anula lo pendiente; al borrar no quedan datos ni nombres', async () => {
+  await pedir('POST', '/v1/yo/cambios', { llave: emp.llave, cuerpo: { ...base, nombre: 'Eva Prueba', relevo: 'C' } });
+  await hacer(emp.id, 'aprobar');
+  assert.ok((await ver(emp)).mias.every((x) => x.estado !== 'pendiente'));
+  await hacer(jefe.id, 'borrar');
+  assert.equal((await ver(adj)).mias[0].por, 'Jefe de relevo');
+  await hacer(emp.id, 'borrar');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM solicitudes WHERE persona = ?').get(emp.id).n, 0);
+});
+await t('sin aprobar no se puede pedir', async () => {
+  const llave = movil();
+  await pedir('POST', '/v1/alta', { cuerpo: { ...base, nombre: 'Nico Nuevo', llave, codigo: await invitar() } });
+  assert.equal((await solicitar({ llave }, 'libre', fechas[0])).estado, 403);
+});
 await t('la sesión del panel caduca', async () => { reloj += 3 * 36e5; assert.equal((await pedir('GET', '/v1/admin/resumen', { llave: admin })).estado, 401); });
 
 srv.close();

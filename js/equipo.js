@@ -1,7 +1,9 @@
-// «Mi equipo» (mandos). Todavía no hay conexión entre móviles: la gente es INVENTADA y lo que se
-// acepta, rechaza, asigna o anota se guarda solo aquí (gsw2.equipo).
+// «Mi equipo» (mandos). Sin servidor (o sin conectar) la gente es INVENTADA y todo se guarda solo aquí
+// (gsw2.equipo). Con el móvil conectado, las personas y sus solicitudes son las del servidor; los
+// eventuales y las notas siguen siendo de ejemplo.
 import * as D from './datos.js';
 import { ZONAS_ADJUNTO } from './zonas.js';
+import * as SO from './solicitudes.js';
 
 export { ZONAS_ADJUNTO };
 export const ROLES_MANDO = { jefe: 'Jefe de relevo', adjunto: 'Adjunto (maestro)' };
@@ -86,8 +88,16 @@ function listaSolicitudes(relevo, e) {
   });
 }
 
+/** Las personas a cargo: las del servidor si el móvil está conectado; si no, las de ejemplo */
+export const real = () => !!SO.conectado();
+export const empleados = () => (real() ? SO.equipo().personas : EMPLEADOS);
+
 /** Días libres y salidas que le quedan a una persona, contando lo aceptado. `mes` es 'AAAA-MM' */
 export function saldo(nombre, relevo, mes, e = estado()) {
+  if (real()) {
+    const x = empleados().find((p) => p.nombre === nombre), total = D.diasLibres(relevo, +mes.slice(0, 4)) ?? 0;
+    return { total, libres: Math.max(0, total - (x?.libres[mes.slice(0, 4)] || 0)), salidas: Math.max(0, MAX_SALIDAS - (x?.salidas[mes] || 0)) };
+  }
   const [libres, salidas] = GASTADO[nombre] || [0, 0];
   const total = D.diasLibres(relevo, +mes.slice(0, 4)) ?? 0;
   const aceptadas = listaSolicitudes(relevo, e).filter((s) => s.nombre === nombre && s.respuesta?.decision === 'aceptada');
@@ -98,18 +108,26 @@ export function saldo(nombre, relevo, mes, e = estado()) {
 
 /** Solicitudes de ejemplo, en días en que ese relevo trabaja, con lo que le queda a cada persona */
 export function solicitudes(relevo, e = estado()) {
+  if (real()) {
+    return SO.equipo().solicitudes.map((s) => ({
+      id: s.id, nombre: s.nombre, zona: s.zona, tipo: s.tipo, fecha: s.fecha, revision: s.revision, puedo: s.puedo, apuntada: s.estado === 'apuntada',
+      respuesta: s.estado === 'pendiente' ? null : { decision: s.estado === 'rechazada' ? 'rechazada' : 'aceptada', por: s.por },
+      dato: textoSaldo(s.tipo, saldo(s.nombre, relevo, s.fecha.slice(0, 7), e)),
+    }));
+  }
   return listaSolicitudes(relevo, e).map((s) => {
     if (s.dato) return s;
-    const q = saldo(s.nombre, relevo, s.fecha.slice(0, 7), e);
-    return { ...s, dato: s.tipo === 'libre' ? `Le quedan ${String(q.libres).replace('.', ',')} de ${String(q.total).replace('.', ',')} días libres.` : `Lleva ${MAX_SALIDAS - q.salidas} de ${MAX_SALIDAS} salidas ese mes.` };
+    return { ...s, dato: textoSaldo(s.tipo, saldo(s.nombre, relevo, s.fecha.slice(0, 7), e)) };
   });
 }
+const textoSaldo = (tipo, q) => (tipo === 'salida' ? `Lleva ${MAX_SALIDAS - q.salidas} de ${MAX_SALIDAS} salidas ese mes.` : `Le quedan ${String(q.libres).replace('.', ',')} de ${String(q.total).replace('.', ',')} días libres.`);
 
 /** El adjunto ve su zona; el jefe de relevo, todo el relevo */
 export const deMiAlcance = (m, lista) => (m.rol === 'jefe' ? lista : lista.filter((x) => x.zona === m.zona));
-export const pendientes = (lista) => lista.filter((s) => s.tipo !== 'cambio' && !s.respuesta);
+export const pendientes = (lista) => lista.filter((s) => s.tipo !== 'cambio' && !s.respuesta && s.puedo !== false);
 
-export function responder(id, decision, por) {
+export function responder(id, decision, por, revision) {
+  if (real()) return SO.responder(id, decision, revision);
   const e = estado();
   e.respuestas[id] = { decision, por }; // decisión vacía = sin responder (deshecho)
   guardar(e);

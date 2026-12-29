@@ -2,6 +2,7 @@
 // Los permisos se deciden SIEMPRE aquí; lo que diga el móvil es solo una petición.
 import { ZONAS, ZONAS_ADJUNTO, RELEVOS, esTipo, esZona } from '../js/zonas.js';
 import { todoONada } from './base.mjs';
+import { crearSolicitudes } from './solicitudes.mjs';
 import * as S from './seguridad.mjs';
 
 const DIA = 864e5;
@@ -31,6 +32,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
   const anotar = (accion, persona = null, detalle = '') => q('INSERT INTO historial (fecha, accion, persona, detalle) VALUES (?, ?, ?, ?)').run(ahora(), accion, persona, detalle);
   const limiteCodigos = S.limitador(10, 15 * 6e4), limiteAdmin = S.limitador(5, 15 * 6e4), limiteAdminTotal = S.limitador(30, 15 * 6e4);
   const limiteGeneral = S.limitador(300, 6e4);
+  const sol = crearSolicitudes({ db, ahora, fallo, anotar });
 
   const persona = (id) => q('SELECT * FROM personas WHERE id = ?').get(id) || fallo(404, 'Esa persona no existe');
   const publica = (p) => ({ estado: p.estado, nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, rol: p.rol, cambioPendiente: !!p.cambio });
@@ -151,6 +153,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
       if (accion === 'aprobar') {
         if (p.cambio) {
           const f = JSON.parse(p.cambio);
+          if (f.relevo !== p.relevo || f.tipo !== p.tipo) sol.anularPendientes(id);
           q('UPDATE personas SET nombre = ?, tipo = ?, zona = ?, relevo = ?, puesto = ?, rol = ?, rol_pedido = NULL, cambio = NULL WHERE id = ?').run(f.nombre, f.tipo, f.zona, f.relevo, f.puesto, f.rol, id);
         } else if (p.estado === 'pendiente') q("UPDATE personas SET estado = 'activa', rol = rol_pedido, rol_pedido = NULL WHERE id = ?").run(id);
         else fallo(409, 'No hay nada que aprobar');
@@ -201,6 +204,12 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
     if (metodo === 'POST' && ruta === '/v1/yo/cambios') return pedirCambio(quien(llave), cuerpo);
     if (metodo === 'POST' && ruta === '/v1/uso') return uso(quien(llave), cuerpo);
     if (metodo === 'DELETE' && ruta === '/v1/yo') { const p = quien(llave); q('DELETE FROM personas WHERE id = ?').run(p.id); anotar('se-borra'); return { hecho: true }; }
+    if (ruta === '/v1/solicitudes') {
+      if (metodo === 'GET') return sol.lista(quien(llave));
+      if (metodo === 'POST') return sol.pedir(quien(llave), cuerpo);
+    }
+    const s = ruta.match(/^\/v1\/solicitudes\/([\w-]{16,40})\/(cancelar|responder)$/);
+    if (metodo === 'POST' && s) return s[2] === 'cancelar' ? sol.cancelar(quien(llave), s[1]) : sol.responder(quien(llave), s[1], cuerpo);
     if (metodo === 'POST' && ruta === '/v1/admin/entrar') return entrar(cuerpo, ip);
     if (ruta.startsWith('/v1/admin/')) {
       exigirAdmin(llave);
@@ -215,6 +224,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
 
   /** Borra lo que ya no hace falta guardar */
   function limpiar() {
+    sol.limpiar();
     q('DELETE FROM codigos WHERE caduca < ?').run(ahora() - 7 * DIA);
     q('DELETE FROM uso_dias WHERE dia < ?').run(dia(ahora() - 90 * DIA));
     q('DELETE FROM uso_secciones WHERE dia < ?').run(dia(ahora() - 90 * DIA));

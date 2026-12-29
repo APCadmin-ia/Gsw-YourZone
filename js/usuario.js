@@ -4,7 +4,7 @@
 import { URL_REGISTRO, VERSION, LIMITES } from './config.js';
 import { vistaPrevia } from './vista-previa.js';
 import { TIPOS, ZONAS, esTipo, esZona } from './zonas.js';
-import { ZONAS_ADJUNTO } from './equipo.js';
+import { ZONAS_ADJUNTO } from './zonas.js';
 
 const K = 'gsw2.perfil';
 const K_PING = 'gsw2.ultimoPing';

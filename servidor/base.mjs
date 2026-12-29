@@ -23,6 +23,12 @@ export function abrirBase(ruta = ':memory:') {
     CREATE TABLE IF NOT EXISTS uso_secciones (dia TEXT NOT NULL, seccion TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (dia, seccion));
     CREATE TABLE IF NOT EXISTS admin (id INTEGER PRIMARY KEY CHECK (id = 1), clave TEXT NOT NULL, secreto TEXT NOT NULL, ultimo_paso INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS admin_sesiones (hash TEXT PRIMARY KEY, caduca INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS solicitudes (
+      id TEXT PRIMARY KEY, persona TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE, tipo TEXT NOT NULL, fecha TEXT NOT NULL,
+      estado TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, creada INTEGER NOT NULL,
+      resuelta INTEGER, resuelta_por TEXT REFERENCES personas(id) ON DELETE SET NULL, resuelta_rol TEXT
+    );
+    CREATE INDEX IF NOT EXISTS solicitudes_persona ON solicitudes (persona, fecha);
     CREATE TABLE IF NOT EXISTS historial (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, accion TEXT NOT NULL, persona TEXT, detalle TEXT NOT NULL DEFAULT '');
   `);
   return db;
