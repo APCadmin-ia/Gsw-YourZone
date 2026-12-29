@@ -1,5 +1,6 @@
 // Sugerencias de mejora para la fábrica: modelo y almacenamiento en el móvil.
 // Van en una base de datos propia (las fotos no caben en localStorage). No se borran al cambiar de puesto o perfil.
+import { nombreBD } from './vista-previa.js';
 
 export const CATEGORIAS = ['Seguridad', 'Sostenibilidad', 'Calidad', 'Coste', 'Entrega', 'Moral', 'Otros'];
 export const ESTADOS = {
@@ -54,7 +55,7 @@ export function preparar(s, p, ahora = new Date()) {
 export const ordenar = (l) => [...l].sort((a, b) => String(b.creada).localeCompare(String(a.creada)));
 
 // ---------- Base de datos del móvil ----------
-export const BD = 'gsw-sugerencias';
+export const BD = nombreBD('gsw-sugerencias');
 const ALMACEN = 'sugerencias';
 let dbP = null;
 function db() {

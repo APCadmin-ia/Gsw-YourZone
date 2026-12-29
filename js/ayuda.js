@@ -17,6 +17,14 @@ export const RECORRIDOS = {
     { sel: D('nav'), t: 'Las secciones', x: 'Calendario, Mi nómina, Agente, Documentación, Contactos, Sugerencias de mejora y Ajustes. Toca una para ir a ella.' },
     { sel: D('ayuda-btn'), t: 'Ayuda en cada sección', x: 'Si tienes dudas, toca este botón y te explicamos la sección en la que estés.' },
   ],
+  equipo: [
+    { sel: '', t: 'Mi equipo', x: 'La sección de adjuntos y jefes de relevo. De momento con personas de ejemplo: no se envía nada a otros móviles.' },
+    { sel: D('eq-menu'), t: 'Las secciones', x: 'Toca aquí para pasar de Hoy a Solicitudes, Eventuales o Empleados.' },
+    { sel: D('eq-dia'), t: 'El día', x: 'Con las flechas miras otro día.' },
+    { sel: D('eq-cifras'), t: 'De un vistazo', x: 'Toca una casilla para ver quién trabaja, quién falta o lo que queda por responder.' },
+    { sel: D('eq-cal'), t: 'Asignar eventuales', x: 'Toca un día. Para varios, mantén pulsado uno y arrastra.' },
+    { sel: D('eq-notas'), t: 'Notas', x: 'Mensajes entre adjuntos y jefes de relevo. Por ahora solo se guardan en este móvil.' },
+  ],
   'calendario-relevos': [
     { sel: '', t: 'Tu calendario de relevos', x: 'Aquí ves qué turno tiene cada relevo cada día del año.' },
     { sel: D('cal-relevos'), t: 'Elige el relevo', x: 'Toca «Relevo» y desliza la rueda hasta la letra que quieras, o «Todos» para verlos juntos.' },

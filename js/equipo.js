@@ -1,30 +1,16 @@
 // «Mi equipo» (mandos). Todavía no hay conexión entre móviles: la gente es INVENTADA y lo que se
-// acepta, rechaza o asigna se guarda solo aquí (gsw2.equipo), para poder probar las pantallas.
+// acepta, rechaza, asigna o anota se guarda solo aquí (gsw2.equipo).
 import * as D from './datos.js';
 
 export const ZONAS_ADJUNTO = ['Colada continua', 'Hornos', 'Control de calidad', 'Parque de chatarra', 'Mantenimiento'];
 export const ROLES_MANDO = { jefe: 'Jefe de relevo', adjunto: 'Adjunto (maestro)' };
 export const nombreMando = (m) => (m.rol === 'jefe' ? 'Jefe de relevo' : `Adjunto de ${m.zona}`);
+export const MAX_NOTA = 300;
 
-const K = 'gsw2.equipo', K_PRUEBAS = 'gsw2.equipoPruebas';
+const K = 'gsw2.equipo';
 
-/** Acceso de pruebas desde las herramientas del desarrollador: null o { rol, zona } */
-export function pruebas() {
-  try {
-    const o = JSON.parse(localStorage.getItem(K_PRUEBAS));
-    return o && ROLES_MANDO[o.rol] ? { rol: o.rol, zona: ZONAS_ADJUNTO.includes(o.zona) ? o.zona : ZONAS_ADJUNTO[0] } : null;
-  } catch { return null; }
-}
-export const ponerPruebas = (v) => { if (v) localStorage.setItem(K_PRUEBAS, JSON.stringify(v)); else { localStorage.removeItem(K_PRUEBAS); localStorage.removeItem(K); } };
-
-/** Quién está mirando la sección: { rol, zona, relevo, nombre, prueba } o null si no es mando */
-export function quienMira(p) {
-  if (!p) return null;
-  const t = pruebas();
-  if (t) return { ...t, relevo: p.relevo || 'A', nombre: p.nombre, prueba: true };
-  if (!p.mando) return null;
-  return { rol: p.mando.rol, zona: p.zona, relevo: p.relevo, nombre: p.nombre, prueba: false };
-}
+/** Quién está mirando la sección: { rol, zona, relevo, nombre } o null si no es mando */
+export const quienMira = (p) => (p?.mando ? { rol: p.mando.rol, zona: p.zona, relevo: p.relevo, nombre: p.nombre } : null);
 
 export const EMPLEADOS = [
   ['Pedro Muestra', 0], ['Marta Ejemplo', 0], ['Ana Modelo', 0], ['Sergio Ficticio', 0],
@@ -33,7 +19,7 @@ export const EMPLEADOS = [
   ['David Ejemplo', 3], ['Sara Prueba', 3],
   ['Mario Modelo', 4], ['Paula Ficticia', 4],
 ].map(([nombre, z]) => ({ nombre, zona: ZONAS_ADJUNTO[z] }));
-// `ocupado`: días (contados desde la fecha de la prueba) en que ya tiene otro turno
+// `ocupado`: días (contados desde el primer día de los ejemplos) en que ya tiene otro turno
 export const EVENTUALES = [
   { id: 'ev1', nombre: 'Iván Prueba', ocupado: [] },
   { id: 'ev2', nombre: 'Nerea Muestra', ocupado: [] },
@@ -41,42 +27,53 @@ export const EVENTUALES = [
   { id: 'ev4', nombre: 'Lucía Ficticia', ocupado: [0, 1, 2, 3] },
 ];
 
-/** Primer día de la prueba: hoy, o el primero con calendario si aún no ha empezado */
+/** «Hoy» de la sección: hoy, o el primer día con calendario si aún no ha empezado */
 export function diaBase(hoy = D.hoy()) {
   const r = D.rango();
   return hoy < r.desde ? r.desde : hoy > r.hasta ? r.hasta : hoy;
 }
 
+const esFecha = (k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && D.hayDatos(D.deIso(k));
+// Las asignaciones de la 3.4 no tenían zona: se toma la del adjunto que la hizo o, si fue el jefe, la primera
+const conZona = (a) => (ZONAS_ADJUNTO.includes(a.zona) ? a : { ...a, puesto: '', zona: ZONAS_ADJUNTO.find((z) => String(a.por).includes(`Adjunto de ${z}`)) || ZONAS_ADJUNTO[0] });
+
 export function estado() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(K)); } catch { /* se empieza de nuevo */ }
-  const ok = o && /^\d{4}-\d{2}-\d{2}$/.test(o.base) && D.hayDatos(D.deIso(o.base)) && o.base >= D.iso(diaBase());
-  return ok ? { base: o.base, respuestas: o.respuestas || {}, asignaciones: Array.isArray(o.asignaciones) ? o.asignaciones : [] }
-    : { base: D.iso(diaBase()), respuestas: {}, asignaciones: [] };
+  const hoy = D.iso(diaBase());
+  // Los ejemplos se renuevan cuando se quedan viejos; lo asignado y las notas se conservan
+  const dias = o && esFecha(o.base) ? Math.round((diaBase() - D.deIso(o.base)) / 864e5) : -1;
+  const vale = dias >= 0 && dias <= 14;
+  return {
+    base: vale ? o.base : hoy,
+    respuestas: (vale && o.respuestas) || {},
+    asignaciones: Array.isArray(o?.asignaciones) ? o.asignaciones.filter((a) => a && esFecha(a.fecha) && !a.rechazada).map(conZona) : [],
+    notas: Array.isArray(o?.notas) ? o.notas.filter((n) => n && typeof n.texto === 'string') : [],
+  };
 }
 const guardar = (e) => localStorage.setItem(K, JSON.stringify(e));
-
-/** Los próximos `n` días a partir de la base (sin salirse del calendario) */
-export function proximosDias(base, n = 7) {
-  const out = [];
-  for (let i = 0, d = D.deIso(base); i < n && D.hayDatos(d); i++, d = D.sumarDias(d, 1)) out.push(D.iso(d));
-  return out;
-}
 
 /** Solicitudes de ejemplo, en días en que ese relevo trabaja */
 export function solicitudes(relevo, e = estado()) {
   const trabajo = [];
   for (let i = 3, d = D.sumarDias(D.deIso(e.base), 3); i < 120 && trabajo.length < 8 && D.hayDatos(d); i++, d = D.sumarDias(d, 1)) if (D.trabaja(D.turno(relevo, d))) trabajo.push(D.iso(d));
   const de = (i) => trabajo[Math.min(i, trabajo.length - 1)];
-  if (!trabajo.length) return [];
-  return [
-    { id: 's1', nombre: 'Pedro Muestra', tipo: 'libre', fecha: de(1), dato: 'Le quedan 4 de 6 días libres este año.' },
-    { id: 's2', nombre: 'Marta Ejemplo', tipo: 'salida', fecha: de(1), dato: 'Lleva 1 de 2 salidas este mes.' },
-    { id: 's3', nombre: 'Elena Modelo', tipo: 'libre', fecha: de(1), dato: 'Le quedan 2 de 6 días libres este año.' },
-    { id: 's4', nombre: 'Hugo Ficticio', tipo: 'salida', fecha: de(3), dato: 'Lleva 0 de 2 salidas este mes.' },
-    { id: 's5', nombre: 'Ana Modelo', tipo: 'libre', fecha: de(5), dato: 'Le quedan 6 de 6 días libres este año.' },
-    { id: 's6', nombre: 'Sergio Ficticio', tipo: 'cambio', fecha: de(4), dato: 'Cambio de turno con Ana Modelo. Solo informa, para que conste.' },
-  ].map((s) => ({ ...s, zona: EMPLEADOS.find((x) => x.nombre === s.nombre).zona, respuesta: e.respuestas[s.id] || null }));
+  const lista = [
+    // una ya aceptada para el primer día, para que «Faltan» tenga un ejemplo
+    ...(D.trabaja(D.turno(relevo, D.deIso(e.base))) ? [{ id: 's0', nombre: 'Marta Ejemplo', tipo: 'libre', fecha: e.base, dato: 'Le quedan 3 de 6 días libres este año.', previa: { decision: 'aceptada', por: 'Jefe de relevo' } }] : []),
+    ...(trabajo.length ? [
+      { id: 's1', nombre: 'Pedro Muestra', tipo: 'libre', fecha: de(1), dato: 'Le quedan 4 de 6 días libres este año.' },
+      { id: 's2', nombre: 'Marta Ejemplo', tipo: 'salida', fecha: de(1), dato: 'Lleva 1 de 2 salidas este mes.' },
+      { id: 's3', nombre: 'Elena Modelo', tipo: 'libre', fecha: de(1), dato: 'Le quedan 2 de 6 días libres este año.' },
+      { id: 's4', nombre: 'Hugo Ficticio', tipo: 'salida', fecha: de(3), dato: 'Lleva 0 de 2 salidas este mes.' },
+      { id: 's5', nombre: 'Ana Modelo', tipo: 'libre', fecha: de(5), dato: 'Le quedan 6 de 6 días libres este año.' },
+      { id: 's6', nombre: 'Sergio Ficticio', tipo: 'cambio', fecha: de(4), dato: 'Cambio de turno con Ana Modelo. Solo informa, para que conste.' },
+    ] : []),
+  ];
+  return lista.map(({ previa, ...s }) => {
+    const r = e.respuestas[s.id] || previa;
+    return { ...s, zona: EMPLEADOS.find((x) => x.nombre === s.nombre).zona, respuesta: r?.decision ? r : null };
+  });
 }
 
 /** El adjunto ve su zona; el jefe de relevo, todo el relevo */
@@ -85,26 +82,27 @@ export const pendientes = (lista) => lista.filter((s) => s.tipo !== 'cambio' && 
 
 export function responder(id, decision, por) {
   const e = estado();
-  if (decision) e.respuestas[id] = { decision, por }; else delete e.respuestas[id];
+  e.respuestas[id] = { decision, por }; // decisión vacía = sin responder (deshecho)
   guardar(e);
 }
 
-/** ¿Puede este eventual esos días? 'libre' | 'parte' | 'no' */
-export function disponibilidad(ev, fechas, e = estado()) {
-  const base = D.deIso(e.base);
-  const ocupado = (k) => ev.ocupado.includes(Math.round((D.deIso(k) - base) / 864e5)) || e.asignaciones.some((a) => a.eventual === ev.id && a.fecha === k && !a.rechazada);
-  const n = fechas.filter(ocupado).length;
-  return !fechas.length || n === 0 ? 'libre' : n === fechas.length ? 'no' : 'parte';
+// ---------- Eventuales ----------
+function ocupado(ev, k, e) {
+  return ev.ocupado.includes(Math.round((D.deIso(k) - D.deIso(e.base)) / 864e5)) || e.asignaciones.some((a) => a.eventual === ev.id && a.fecha === k);
 }
+/** De esas fechas, las que ese eventual tiene libres */
+export const diasLibresDe = (ev, fechas, e = estado()) => fechas.filter((k) => !ocupado(ev, k, e));
+
+/** Se puede asignar desde el primer día de la sección en adelante */
+export const asignable = (k) => esFecha(k) && k >= D.iso(diaBase());
 
 /** Asigna a un eventual los días en que esté libre. Devuelve cuántos ha apuntado. */
-export function asignar(evId, fechas, turno, por) {
+export function asignar(evId, fechas, turno, por, { zona, puesto = '' } = {}) {
   const ev = EVENTUALES.find((x) => x.id === evId);
-  if (!ev || !['M', 'T', 'N'].includes(turno)) return 0;
+  if (!ev || !['M', 'T', 'N'].includes(turno) || !ZONAS_ADJUNTO.includes(zona)) return 0;
   const e = estado();
-  const libres = fechas.filter((k) => disponibilidad(ev, [k], e) === 'libre');
-  e.asignaciones = e.asignaciones.filter((a) => !(a.eventual === evId && libres.includes(a.fecha)));
-  e.asignaciones.push(...libres.map((fecha) => ({ eventual: evId, fecha, turno, por, rechazada: false })));
+  const libres = diasLibresDe(ev, [...new Set(fechas)].filter(asignable), e);
+  e.asignaciones.push(...libres.map((fecha) => ({ eventual: evId, fecha, turno, zona, puesto, por })));
   guardar(e);
   return libres.length;
 }
@@ -113,8 +111,28 @@ export function quitarAsignacion(evId, fecha) {
   e.asignaciones = e.asignaciones.filter((a) => !(a.eventual === evId && a.fecha === fecha));
   guardar(e);
 }
-export function rechazarAsignacion(evId, fecha) {
+
+// ---------- Notas entre mandos ----------
+/** Notas, de la más nueva a la más antigua: dos de ejemplo y las escritas en este móvil */
+export function notas(e = estado()) {
+  const antes = (n) => D.sumarDias(D.deIso(e.base), -n).getTime();
+  return [
+    ...e.notas,
+    { id: 'n1', autor: 'Raúl Prueba', rol: 'adjunto', zona: 'Hornos', relevo: 'B', creada: antes(1) + 21 * 36e5, texto: 'El puente grúa 2 hace un ruido raro. Avisado mantenimiento, sigue pendiente.' },
+    { id: 'n2', autor: 'Nuria Ejemplo', rol: 'jefe', zona: '', relevo: 'C', creada: antes(2) + 13 * 36e5, texto: 'Ojo con la colada: hemos dejado el molde de repuesto preparado.' },
+  ].sort((a, b) => b.creada - a.creada);
+}
+export function ponerNota(m, texto, ahora = Date.now()) {
+  const t = String(texto).trim().slice(0, MAX_NOTA);
+  if (!t) return false;
   const e = estado();
-  for (const a of e.asignaciones) if (a.eventual === evId && a.fecha === fecha) a.rechazada = true;
+  e.notas.push({ id: `u${ahora}-${e.notas.length}`, autor: m.nombre, rol: m.rol, zona: m.rol === 'adjunto' ? m.zona : '', relevo: m.relevo, creada: ahora, texto: t });
+  e.notas = e.notas.slice(-100);
+  guardar(e);
+  return true;
+}
+export function borrarNota(id, autor) {
+  const e = estado();
+  e.notas = e.notas.filter((n) => !(n.id === id && n.autor === autor));
   guardar(e);
 }
