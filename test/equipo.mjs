@@ -79,6 +79,22 @@ t('lo asignado no se pierde al renovar los ejemplos', () => {
   assert.equal(Q.estado().asignaciones.length, 4);
   assert.equal(Q.estado().base, D.iso(Q.diaBase()));
 });
+t('saldo de cada persona: baja al aceptar y vuelve al deshacer', () => {
+  const relevo = 'A', s1 = Q.solicitudes(relevo).find((x) => x.id === 's1'), mes = s1.fecha.slice(0, 7);
+  const antes = Q.saldo(s1.nombre, relevo, mes);
+  assert.equal(antes.total, D.diasLibres(relevo, +mes.slice(0, 4)));
+  Q.responder('s1', 'aceptada', 'Yo');
+  assert.equal(Q.saldo(s1.nombre, relevo, mes).libres, antes.libres - 1);
+  Q.responder('s1', '', 'Yo');
+  assert.deepEqual(Q.saldo(s1.nombre, relevo, mes), antes);
+  for (const x of Q.EMPLEADOS) { const q = Q.saldo(x.nombre, relevo, mes); assert.ok(q.libres >= 0 && q.salidas >= 0 && q.salidas <= 2); }
+});
+t('días de cada eventual en el mes, y cuántos ya han llegado', () => {
+  const todas = Q.estado().asignaciones.filter((a) => a.eventual === 'ev1');
+  const mes = todas[0].fecha.slice(0, 7), del = todas.filter((a) => a.fecha.startsWith(mes));
+  assert.deepEqual(Q.trabajoEventual('ev1', mes, Q.estado(), '2000-01-01'), { asignados: del.length, hechos: 0 });
+  assert.deepEqual(Q.trabajoEventual('ev1', mes, Q.estado(), '2100-01-01'), { asignados: del.length, hechos: del.length });
+});
 t('lo asignado en la 3.4 (sin zona) no se pierde', () => {
   const antes = localStorage.getItem('gsw2.equipo');
   const fecha = D.iso(Q.diaBase());

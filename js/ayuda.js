@@ -22,7 +22,8 @@ export const RECORRIDOS = {
     { sel: D('eq-menu'), t: 'Las secciones', x: 'Toca aquí para pasar de Hoy a Solicitudes, Eventuales o Empleados.' },
     { sel: D('eq-dia'), t: 'El día', x: 'Con las flechas miras otro día.' },
     { sel: D('eq-cifras'), t: 'De un vistazo', x: 'Toca una casilla para ver quién trabaja, quién falta o lo que queda por responder.' },
-    { sel: D('eq-cal'), t: 'Asignar eventuales', x: 'Toca un día. Para varios, mantén pulsado uno y arrastra.' },
+    { sel: D('eq-cal'), t: 'El calendario', x: 'Toca un día para ver el detalle. En eventuales, para varios días mantén pulsado uno y arrastra; si empiezas en uno ya seleccionado, se quitan.' },
+    { sel: D('eq-eventuales'), t: 'Desplegables', x: 'Toca cada cuadro para abrirlo.' },
     { sel: D('eq-notas'), t: 'Notas', x: 'Mensajes entre adjuntos y jefes de relevo. Por ahora solo se guardan en este móvil.' },
   ],
   'calendario-relevos': [

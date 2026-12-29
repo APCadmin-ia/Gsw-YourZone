@@ -880,7 +880,6 @@ function pantallaRegistro() {
         <div class="r-relevo" hidden><label class="etiqueta">Tu relevo</label>${selectorRelevo(null)}</div>
         <label class="etiqueta" for="r-zona">Zona de trabajo <small class="r-zona-ev" hidden>(donde sueles estar)</small></label>
         ${selectorZona('r-zona', '')}
-        <p class="ayuda r-aviso" hidden></p>
         <div class="r-fijo"><label class="etiqueta">Tus datos de nómina <small>(opcional, se piden una sola vez)</small></label>
         <div id="r-eco"></div></div>
         <div class="r-eventual" hidden><label class="etiqueta" for="r-inicio">¿Cuándo empezaste en la fábrica? <small>(opcional)</small></label>
@@ -895,15 +894,12 @@ function pantallaRegistro() {
   $('#r-inicio', v).max = D.iso(D.hoy());
   const validar = () => { ok.disabled = !(nombre.value.trim().split(/\s+/).length >= 2 && tipo && zona.value && (tipo !== 'relevos' || relevo)); };
   nombre.oninput = validar; zona.onchange = () => { eco?.setZona(zona.value); validar(); };
-  // un adjunto solo puede ser de una zona con adjunto
+  // un adjunto solo puede ser de una zona con adjunto: solo salen esas
   const zonasDe = () => {
     const lista = rol === 'adjunto' ? Q.ZONAS_ADJUNTO : ZONAS, antes = zona.value;
     zona.innerHTML = `<option value="">Elige tu zona…</option>${lista.map((z) => `<option>${esc(z)}</option>`).join('')}`;
     zona.value = lista.includes(antes) ? antes : '';
     if (zona.value !== antes) eco?.setZona(zona.value);
-    const aviso = $('.r-aviso', v);
-    aviso.hidden = rol !== 'adjunto';
-    aviso.textContent = 'Solo salen las zonas que tienen adjunto.';
   };
   $('.tipos', v).onclick = (e) => {
     const b = e.target.closest('[data-tipo]'); if (!b) return;
@@ -1174,9 +1170,9 @@ function confirmarReinicio() {
 
 // ================= Novedades y recordatorio de copia =================
 const NOVEDADES = [
-  'Adjunto y jefe de relevo ya se eligen como tipo de trabajador (Ajustes → Mi perfil → Cambio de puesto).',
-  '«Mi equipo»: menú de secciones, calendario para asignar eventuales y notas entre mandos.',
-  'Sigue con personas de ejemplo: todavía no se envía nada a otros móviles.',
+  'Si eres adjunto o jefe de relevo: «Solicitudes» tiene ahora calendario.',
+  'En «Empleados», toca una persona para ver su ficha.',
+  '«Hoy» y las listas van en cuadros desplegables.',
 ];
 function mostrarNovedades() {
   const vista = localStorage.getItem('gsw2.versionVista');
