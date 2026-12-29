@@ -167,17 +167,25 @@ function grupoNotas(c) {
     `<textarea class="campo" rows="2" maxlength="${Q.MAX_NOTA}" aria-label="Escribir una nota" placeholder="Nueva nota…"></textarea>
     <button type="button" class="boton pequeno" data-poner>Dejar nota</button>
     <div>${todas.map((n) => `<div class="eq-nota"><div class="eq-nota-cab"><span><b>${esc(n.autor)}</b><small>${esc(quien(n))} · ${cuando(n)}</small></span>
-      ${n.id.startsWith('u') && n.autor === m.nombre ? `<button type="button" class="chip" data-borrar="${esc(n.id)}">Borrar</button>` : ''}</div><p>${esc(n.texto)}</p></div>`).join('')}</div>`);
+      ${(Q.real() ? n.mia : n.id.startsWith('u') && n.autor === m.nombre) ? `<button type="button" class="chip" data-borrar="${esc(n.id)}">Borrar</button>` : ''}</div><p>${esc(n.texto)}</p></div>`).join('')}</div>`);
   const area = $('textarea', v);
   area.value = vista.borrador;
   area.oninput = () => { vista.borrador = area.value; };
-  v.onclick = (ev) => {
-    if (ev.target.closest('[data-poner]')) {
-      if (!Q.ponerNota(m, area.value)) { toast('Escribe algo primero'); area.focus(); return; }
+  v.onclick = async (ev) => {
+    const poner = ev.target.closest('[data-poner]');
+    if (poner) {
+      if (poner.disabled) return;
+      if (!area.value.trim()) { toast('Escribe algo primero'); area.focus(); return; }
+      poner.disabled = true;
+      try { await Q.ponerNota(m, area.value); } catch (e) { toast(e.message); poner.disabled = false; return; }
       vista.borrador = ''; vibrar(); toast('Nota guardada'); c.repintar();
     }
     const b = ev.target.closest('[data-borrar]');
-    if (b) { Q.borrarNota(b.dataset.borrar, m.nombre); toast('Nota borrada'); c.repintar(); }
+    if (b) {
+      b.disabled = true;
+      try { await Q.borrarNota(b.dataset.borrar, m.nombre); toast('Nota borrada'); } catch (e) { toast(e.message); }
+      c.repintar();
+    }
   };
   return v;
 }

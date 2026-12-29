@@ -7,6 +7,7 @@ import { h, esc, toast } from './ui.js';
 let llave = null;
 let vez = 0; // sube al cerrar: una entrada que llegue tarde ya no vale
 const ROL = { jefe: 'Jefe de relevo', adjunto: 'Adjunto' };
+const ESTADO_SUG = { revision: 'En revisión', aprobada: 'Aprobada', rechazada: 'Rechazada' };
 const fecha = (t) => (t ? new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : 'nunca');
 const trabajo = (p) => [TIPOS[p.tipo]?.corto || p.tipo, p.zona, p.relevo ? `relevo ${p.relevo}` : '', ROL[p.rol] || ''].filter(Boolean).join(' · ');
 const boton = (accion, id, texto, clase = '', revision = '') => `<button type="button" class="chip ${clase}" data-accion="${accion}" data-id="${esc(id)}" data-revision="${esc(revision)}">${texto}</button>`;
@@ -61,6 +62,12 @@ export function panel() {
       <span class="etiqueta-mini">Uso</span>
       ${fila('Personas activas', `${r.activos7} en 7 días · ${r.activos30} en 30 días`)}
       ${fila('Secciones más abiertas (30 días)', r.secciones.map((s) => `${s.seccion} ${s.n}`).join(' · ') || 'Sin datos')}
+      <span class="etiqueta-mini">Sugerencias (${r.sugerencias.length})</span>
+      ${r.sugerencias.map((s) => `<details class="admin-esc"><summary>${esc(s.titulo)}<small>${esc(ESTADO_SUG[s.estado] || '')} · ${esc(s.nombre)}</small></summary>
+        <p class="ayuda">${esc(s.categoria)} · ${fecha(s.creada)} · ${esc(s.zona)}${s.relevo ? ` · relevo ${esc(s.relevo)}` : ''}</p>
+        <p class="ayuda"><b>Situación:</b> ${esc(s.situacion)}</p><p class="ayuda"><b>Propuesta:</b> ${esc(s.propuesta)}</p>
+        <div class="sug-fotos" data-fotos="${esc(s.id)}">${s.nfotos ? boton('fotos', s.id, `Ver ${s.nfotos === 1 ? 'la foto' : `las ${s.nfotos} fotos`}`) : ''}</div>
+        <div class="fila">${boton('aprobada', s.id, 'Aprobar')}${boton('rechazada', s.id, 'Rechazar')}${boton('revision', s.id, 'En revisión')}</div></details>`).join('') || '<p class="ayuda">Ninguna.</p>'}
       <span class="etiqueta-mini">Personas (${resto.length})</span>
       ${resto.map((p) => `<details class="admin-esc"><summary>${esc(p.nombre)}<small>${p.estado === 'bloqueada' ? 'Bloqueada' : `Último uso: ${fecha(p.ultimoUso)}`}</small></summary>
         <p class="ayuda">${esc(trabajo(p))}${p.puesto ? ` · ${esc(p.puesto)}` : ''}<br>Alta ${fecha(p.alta)} · ${p.dias30} ${p.dias30 === 1 ? 'día' : 'días'} de uso en 30 · ${p.instalada ? 'app instalada' : 'en el navegador'}${p.plataforma ? ` (${esc(p.plataforma)})` : ''}${p.version ? ` · v${esc(p.version)}` : ''}</p>
@@ -83,7 +90,14 @@ export function panel() {
     b.disabled = true;
     try {
       if (accion === 'salir') { await pedir('POST', '/v1/admin/salir', { llave, cuerpo: {} }); llave = null; entrada(); return; }
-      if (accion === 'invitar') ultimoCodigo = codigoHtml('Código nuevo', await pedir('POST', '/v1/admin/invitaciones', { llave, cuerpo: {} }));
+      if (accion === 'fotos') {
+        const { fotos } = await pedir('GET', `/v1/admin/sugerencias/${id}`, { llave });
+        const caja = zona.querySelector(`[data-fotos="${id}"]`);
+        caja.replaceChildren(...fotos.filter((x) => x.startsWith('data:image/jpeg;base64,')).map((x) => Object.assign(new Image(), { src: x, alt: 'Foto adjunta', className: 'foto-panel' })));
+        return;
+      }
+      if (['aprobada', 'rechazada', 'revision'].includes(accion)) await pedir('POST', `/v1/admin/sugerencias/${id}`, { llave, cuerpo: { estado: accion } });
+      else if (accion === 'invitar') ultimoCodigo = codigoHtml('Código nuevo', await pedir('POST', '/v1/admin/invitaciones', { llave, cuerpo: {} }));
       else if (accion !== 'recargar') {
         const r = await pedir('POST', `/v1/admin/personas/${id}/${accion}`, { llave, cuerpo: { revision: Number(b.dataset.revision) } });
         if (r.codigo) ultimoCodigo = codigoHtml('Código para su móvil nuevo', r);

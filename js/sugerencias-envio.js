@@ -1,13 +1,26 @@
-// Único módulo que sabe a dónde van las sugerencias (hoy, el buzón de Google Apps Script).
+// Único módulo que sabe a dónde van las sugerencias: el servidor propio si la app está conectada a él
+// y, si no hay servidor, el buzón de Google Apps Script.
 // Para cambiar de destino en el futuro basta con cambiar este archivo.
 // Regla: una sugerencia solo pasa a «En revisión» si el buzón confirma que la ha guardado.
 import { URL_SUGERENCIAS } from './config.js';
 import { nueva } from './sugerencias.js';
 import { vistaPrevia } from './vista-previa.js';
+import * as SV from './servidor.js';
+
+/** ¿Hay a dónde enviarlas? */
+export const activo = () => (SV.hayServidor() ? SV.conexion()?.yo?.estado === 'activa' : !!URL_SUGERENCIAS && !vistaPrevia);
+
+/** Con servidor propio se envía ahí, con la llave de este móvil */
+async function alServidor(cuerpo) {
+  if (!activo()) return null;
+  try { return await SV.pedir('POST', '/v1/sugerencias', { llave: SV.conexion().llave, cuerpo }); } catch { return null; }
+}
 
 const ESTADOS_BUZON = ['revision', 'aprobada', 'rechazada'];
 
-async function hablar(cuerpo, { url = URL_SUGERENCIAS, pedir = fetch, espera = 60000 } = {}) {
+async function hablar(cuerpo, { url, pedir = fetch, espera = 60000 } = {}) {
+  if (url === undefined && SV.hayServidor()) return alServidor(cuerpo);
+  url ??= URL_SUGERENCIAS;
   if (!url || vistaPrevia) return null; // envío sin activar, o vista de prueba
   const corte = new AbortController();
   const t = setTimeout(() => corte.abort(), espera);

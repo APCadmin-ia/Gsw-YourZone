@@ -185,6 +185,7 @@ export function trabajoEventual(evId, mes, e = estado(), hoy = D.iso(D.hoy())) {
 // ---------- Notas entre mandos ----------
 /** Notas, de la más nueva a la más antigua: dos de ejemplo y las escritas en este móvil */
 export function notas(e = estado()) {
+  if (real()) return SO.notas();
   const antes = (n) => D.sumarDias(D.deIso(e.base), -n).getTime();
   return [
     ...e.notas,
@@ -195,6 +196,7 @@ export function notas(e = estado()) {
 export function ponerNota(m, texto, ahora = Date.now()) {
   const t = String(texto).trim().slice(0, MAX_NOTA);
   if (!t) return false;
+  if (real()) return SO.ponerNota(t).then(() => true);
   const e = estado();
   e.notas.push({ id: `u${ahora}-${e.notas.length}`, autor: m.nombre, rol: m.rol, zona: m.rol === 'adjunto' ? m.zona : '', relevo: m.relevo, creada: ahora, texto: t });
   e.notas = e.notas.slice(-100);
@@ -202,6 +204,7 @@ export function ponerNota(m, texto, ahora = Date.now()) {
   return true;
 }
 export function borrarNota(id, autor) {
+  if (real()) return SO.borrarNota(id);
   const e = estado();
   e.notas = e.notas.filter((n) => !(n.id === id && n.autor === autor));
   guardar(e);

@@ -9,7 +9,7 @@ import { fusionarAsignaciones } from './asignaciones.js';
 import { perfil, relevoEn } from './usuario.js';
 import { leer, escribir } from './almacen.js';
 
-const cache = () => ({ mias: [], equipo: null, cola: [], avisos: [], choques: [], turnos: { mias: [], noPuedo: [], equipo: null }, ...leer(S.K_SOL, {}) });
+const cache = () => ({ mias: [], equipo: null, cola: [], avisos: [], choques: [], notas: [], turnos: { mias: [], noPuedo: [], equipo: null }, ...leer(S.K_SOL, {}) });
 
 /** Cuenta aprobada en el servidor, o null */
 export function activa() {
@@ -111,6 +111,7 @@ async function ronda() {
   }
   const r = await S.pedir('GET', '/v1/solicitudes', { llave });
   const turnosNuevos = await S.pedir('GET', '/v1/turnos', { llave });
+  const notasNuevas = r.equipo ? (await S.pedir('GET', '/v1/notas', { llave })).notas : [];
   if (!sigue()) return;
   const c = cache(), antes = JSON.stringify(c);
   for (const s of r.mias) {
@@ -120,6 +121,7 @@ async function ronda() {
   c.mias = r.mias;
   c.equipo = r.equipo;
   c.turnos = turnosNuevos;
+  c.notas = notasNuevas;
   aplicar(c);
   aplicarTurnos(c);
   if (JSON.stringify(c) !== antes) { escribir(S.K_SOL, c); avisar(); }
@@ -183,3 +185,8 @@ export const asignarTurnos = async (persona, fechas, turno, zona, puesto) => (aw
 export const quitarTurno = (id) => conLlave(`/v1/turnos/${id}/quitar`, {});
 export const responderTurno = (id, decision, version) => conLlave(`/v1/turnos/${id}/responder`, { decision, version });
 export const marcarDisponible = (fecha, puedo) => conLlave('/v1/disponibilidad', { fecha, puedo });
+
+// ---------- Notas entre mandos ----------
+export const notas = () => cache().notas;
+export const ponerNota = (texto) => conLlave('/v1/notas', { id: nuevoId(), texto });
+export const borrarNota = (id) => conLlave(`/v1/notas/${id}/borrar`, {});

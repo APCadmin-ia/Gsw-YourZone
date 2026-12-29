@@ -36,6 +36,13 @@ export function abrirBase(ruta = ':memory:') {
     );
     CREATE INDEX IF NOT EXISTS turnos_persona ON turnos (persona, fecha);
     CREATE TABLE IF NOT EXISTS no_disponible (persona TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE, fecha TEXT NOT NULL, PRIMARY KEY (persona, fecha));
+    CREATE TABLE IF NOT EXISTS notas (
+      id TEXT PRIMARY KEY, persona TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE, relevo TEXT NOT NULL, texto TEXT NOT NULL, creada INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sugerencias (
+      id TEXT PRIMARY KEY, persona TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE, fecha TEXT NOT NULL, categoria TEXT NOT NULL,
+      titulo TEXT NOT NULL, situacion TEXT NOT NULL, propuesta TEXT NOT NULL, fotos TEXT NOT NULL, nfotos INTEGER NOT NULL, estado TEXT NOT NULL, creada INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS historial (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, accion TEXT NOT NULL, persona TEXT, detalle TEXT NOT NULL DEFAULT '');
   `);
   return db;

@@ -1116,3 +1116,4 @@ button.eq-persona:last-child { border-bottom: 0; }
 .panel-servidor { display: flex; flex-direction: column; gap: .6rem; }
 .panel-servidor .fila { flex-wrap: wrap; gap: .4rem; }
 .panel-servidor .codigo { font-size: 1.15em; letter-spacing: .06em; user-select: all; }
+.panel-servidor .foto-panel { max-width: 100%; border-radius: 12px; display: block; margin: .4rem 0; }

@@ -261,6 +261,36 @@ await t('los días que el eventual no puede no se le asignan', async () => {
   assert.equal((await d('2027-04-09', false)).estado, 409);
   assert.equal((await d('2020-01-01', false)).estado, 400);
 });
+// ---- Notas y sugerencias
+await t('las notas son de los mandos del relevo y solo las borra su autor', async () => {
+  const poner = (p, texto, id) => pedir('POST', '/v1/notas', { llave: p.llave, cuerpo: { id, texto } });
+  assert.equal((await poner(adj, 'Puente grúa parado', 'nota-prueba-000001')).estado, 200);
+  assert.equal((await poner(adj, 'Puente grúa parado', 'nota-prueba-000001')).estado, 200);
+  assert.equal((await poner(ev, 'no', 'nota-prueba-000002')).estado, 403);
+  const vistas = (await pedir('GET', '/v1/notas', { llave: otroAdj.llave })).datos.notas;
+  assert.equal(vistas.length, 1); assert.equal(vistas[0].mia, false);
+  await pedir('POST', '/v1/notas/nota-prueba-000001/borrar', { llave: otroAdj.llave, cuerpo: {} });
+  assert.equal((await pedir('GET', '/v1/notas', { llave: adj.llave })).datos.notas.length, 1);
+  await pedir('POST', '/v1/notas/nota-prueba-000001/borrar', { llave: adj.llave, cuerpo: {} });
+  assert.equal((await pedir('GET', '/v1/notas', { llave: adj.llave })).datos.notas.length, 0);
+});
+await t('las sugerencias llegan al panel con fotos y su estado vuelve a quien la envió', async () => {
+  const foto = 'data:image/jpeg;base64,' + 'A'.repeat(100000);
+  const s = { id: 's-0123456789abcdef', fecha: '2027-01-05', categoria: 'Seguridad', titulo: 'Barandilla', situacion: 'Falta', propuesta: 'Ponerla', fotos: [foto] };
+  const enviar = (p, c) => pedir('POST', '/v1/sugerencias', { llave: p.llave, cuerpo: c });
+  assert.equal((await enviar(adj, s)).datos.estado, 'revision');
+  assert.equal((await enviar(adj, s)).datos.ok, true);
+  assert.equal((await enviar(adj, { ...s, fecha: 'otra' })).datos.conflicto, true);
+  assert.equal((await enviar(adj, { ...s, id: 's-0123456789abcde0', fotos: ['data:text/html;base64,AAAA'] })).datos.ok, false);
+  assert.equal((await enviar({ llave: movil() }, s)).estado, 401);
+  assert.equal((await resumen()).sugerencias.length, 1);
+  assert.equal((await pedir('GET', `/v1/admin/sugerencias/${s.id}`, { llave: admin })).datos.fotos[0], foto);
+  assert.equal((await pedir('GET', `/v1/admin/sugerencias/${s.id}`, { llave: adj.llave })).estado, 401);
+  await pedir('POST', `/v1/admin/sugerencias/${s.id}`, { llave: admin, cuerpo: { estado: 'aprobada' } });
+  const estado = await enviar(adj, { tipo: 'estado_sugerencias', consultas: [{ id: s.id }] });
+  assert.equal(estado.datos.estados[0].estado, 'aprobada');
+  assert.equal((await enviar(otroAdj, { tipo: 'estado_sugerencias', consultas: [{ id: s.id }] })).datos.estados.length, 0);
+});
 await t('la sesión del panel caduca', async () => { reloj += 3 * 36e5; assert.equal((await pedir('GET', '/v1/admin/resumen', { llave: admin })).estado, 401); });
 
 srv.close();

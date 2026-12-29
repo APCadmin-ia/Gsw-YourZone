@@ -4,6 +4,7 @@ import { ZONAS, ZONAS_ADJUNTO, RELEVOS, esTipo, esZona } from '../js/zonas.js';
 import { todoONada } from './base.mjs';
 import { crearSolicitudes } from './solicitudes.mjs';
 import { crearTurnos } from './turnos.mjs';
+import { crearMensajes, MAX_SUG } from './mensajes.mjs';
 import * as S from './seguridad.mjs';
 
 const DIA = 864e5;
@@ -35,6 +36,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
   const limiteGeneral = S.limitador(300, 6e4);
   const sol = crearSolicitudes({ db, ahora, fallo, anotar });
   const tur = crearTurnos({ db, ahora, fallo, anotar });
+  const men = crearMensajes({ db, ahora, fallo, anotar });
 
   const persona = (id) => q('SELECT * FROM personas WHERE id = ?').get(id) || fallo(404, 'Esa persona no existe');
   const publica = (p) => ({ estado: p.estado, nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, rol: p.rol, cambioPendiente: !!p.cambio });
@@ -145,6 +147,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
         .map((p) => ({ ...p, cambio: p.cambio ? JSON.parse(p.cambio) : null, instalada: !!p.instalada })),
       invitaciones: q("SELECT nota, caduca FROM codigos WHERE clase = 'invitacion' AND usado IS NULL AND caduca > ? ORDER BY creado DESC").all(ahora()),
       activos7: activos(7), activos30: activos(30),
+      sugerencias: men.resumen(),
       secciones: q('SELECT seccion, SUM(n) n FROM uso_secciones WHERE dia > ? GROUP BY seccion ORDER BY n DESC').all(hace(30)),
     };
   }
@@ -217,6 +220,13 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
       if (metodo === 'GET') return tur.lista(quien(llave));
       if (metodo === 'POST') return tur.asignar(quien(llave), cuerpo);
     }
+    if (ruta === '/v1/notas') {
+      if (metodo === 'GET') return men.notas(quien(llave));
+      if (metodo === 'POST') return men.ponerNota(quien(llave), cuerpo);
+    }
+    const nb = ruta.match(/^\/v1\/notas\/([\w-]{16,40})\/borrar$/);
+    if (metodo === 'POST' && nb) return men.borrarNota(quien(llave), nb[1]);
+    if (metodo === 'POST' && ruta === '/v1/sugerencias') return men.sugerencia(quien(llave), cuerpo);
     if (metodo === 'POST' && ruta === '/v1/disponibilidad') return tur.disponibilidad(quien(llave), cuerpo);
     const t = ruta.match(/^\/v1\/turnos\/(\d{1,12})\/(quitar|responder)$/);
     if (metodo === 'POST' && t) return t[2] === 'quitar' ? tur.quitar(quien(llave), +t[1]) : tur.responder(quien(llave), +t[1], cuerpo);
@@ -226,6 +236,8 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
       if (metodo === 'GET' && ruta === '/v1/admin/resumen') return resumen();
       if (metodo === 'POST' && ruta === '/v1/admin/invitaciones') { anotar('invitacion'); return nuevoCodigo('invitacion', { nota: cuerpo.nota, dias: 14 }); }
       if (metodo === 'POST' && ruta === '/v1/admin/salir') { q('DELETE FROM admin_sesiones WHERE hash = ?').run(S.huella(llave)); return { hecho: true }; }
+      const sg = ruta.match(/^\/v1\/admin\/sugerencias\/([\w-]{16,40})$/);
+      if (sg) return metodo === 'GET' ? men.fotos(sg[1]) : men.marcar(sg[1], cuerpo);
       const m = ruta.match(/^\/v1\/admin\/personas\/([\w-]{1,40})\/([a-z-]{1,20})$/);
       if (metodo === 'POST' && m) return accionPersona(m[1], m[2], cuerpo);
     }
@@ -236,6 +248,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
   function limpiar() {
     sol.limpiar();
     tur.limpiar();
+    men.limpiar();
     q('DELETE FROM codigos WHERE caduca < ?').run(ahora() - 7 * DIA);
     q('DELETE FROM uso_dias WHERE dia < ?').run(dia(ahora() - 90 * DIA));
     q('DELETE FROM uso_secciones WHERE dia < ?').run(dia(ahora() - 90 * DIA));
@@ -260,9 +273,12 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
       let cuerpo = {};
       if (req.method === 'POST') {
         if (!String(req.headers['content-type']).startsWith('application/json')) fallo(415, 'Formato no válido');
+        // solo las sugerencias llevan fotos, y el tamaño grande se admite únicamente a quien ya está dentro
+        let max = MAX_CUERPO;
+        if (req.url === '/v1/sugerencias') { quien(/^Bearer ([\w-]{20,100})$/.exec(req.headers.authorization || '')?.[1]); max = MAX_SUG; }
         const trozos = [];
         let tam = 0;
-        for await (const t of req) { tam += t.length; if (tam > MAX_CUERPO) fallo(413, 'Demasiado grande'); trozos.push(t); }
+        for await (const t of req) { tam += t.length; if (tam > max) fallo(413, 'Demasiado grande'); trozos.push(t); }
         try { cuerpo = JSON.parse(Buffer.concat(trozos).toString('utf8') || '{}'); } catch { fallo(400, 'Formato no válido'); }
         if (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) fallo(400, 'Formato no válido');
       }
