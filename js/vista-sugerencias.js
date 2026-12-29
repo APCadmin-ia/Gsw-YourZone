@@ -209,7 +209,7 @@ function formulario(original) {
     }
     if (!(await guardar())) return;
     cerrado = true;
-    try { await almacen.guardar(S.preparar(s, perfil() || p)); } catch { cerrado = false; decir('No se ha podido guardar en este móvil. Libera espacio.'); return; }
+    try { await almacen.guardar({ ...S.preparar(s, perfil() || p), cuenta: EN.cuenta() }); } catch { cerrado = false; decir('No se ha podido guardar en este móvil. Libera espacio.'); return; }
     vibrar(); cerrarHoja(); abierta = true;
     const caja = document.querySelector('[data-id="su-mias"]'); if (caja) caja.open = true;
     await pintarLista();

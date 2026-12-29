@@ -39,7 +39,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
   const men = crearMensajes({ db, ahora, fallo, anotar });
 
   const persona = (id) => q('SELECT * FROM personas WHERE id = ?').get(id) || fallo(404, 'Esa persona no existe');
-  const publica = (p) => ({ estado: p.estado, nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, rol: p.rol, cambioPendiente: !!p.cambio });
+  const publica = (p) => ({ id: p.id, estado: p.estado, nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, rol: p.rol, cambioPendiente: !!p.cambio });
   // La llave la crea el móvil y la guarda ANTES de pedir: así no se pierde el acceso si falla la respuesta.
   const exigirLlave = (l) => (typeof l === 'string' && /^[\w-]{43,100}$/.test(l) ? l : fallo(400, 'Formato no válido'));
   const abrirSesion = (id, llave) => q('INSERT OR REPLACE INTO sesiones (hash, persona, creada) VALUES (?, ?, ?)').run(S.huella(llave), id, ahora());
@@ -148,6 +148,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
       invitaciones: q("SELECT nota, caduca FROM codigos WHERE clase = 'invitacion' AND usado IS NULL AND caduca > ? ORDER BY creado DESC").all(ahora()),
       activos7: activos(7), activos30: activos(30),
       sugerencias: men.resumen(),
+      totalSugerencias: men.total(),
       secciones: q('SELECT seccion, SUM(n) n FROM uso_secciones WHERE dia > ? GROUP BY seccion ORDER BY n DESC').all(hace(30)),
     };
   }

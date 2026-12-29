@@ -61,8 +61,9 @@ export function crearMensajes({ db, ahora, fallo, anotar }) {
         if (ya.persona === p.id && ya.fecha === fecha) return { ok: true, id, estado: ya.estado };
         return { ok: false, definitivo: true, conflicto: true, error: 'Ya había llegado una versión anterior' };
       }
-      if (q('SELECT COUNT(*) n FROM sugerencias WHERE persona = ? AND creada > ?').get(p.id, ahora() - DIA).n >= 10 ||
-        q('SELECT COUNT(*) n FROM sugerencias WHERE persona = ?').get(p.id).n >= 100) fallo(429, 'Has enviado muchas sugerencias: prueba otro día');
+      // el tope total no se arregla esperando: se contesta como rechazo para que la app lo diga
+      if (q('SELECT COUNT(*) n FROM sugerencias WHERE persona = ?').get(p.id).n >= 100) return { ok: false, definitivo: true, error: 'Has llegado al máximo de sugerencias' };
+      if (q('SELECT COUNT(*) n FROM sugerencias WHERE persona = ? AND creada > ?').get(p.id, ahora() - DIA).n >= 10) fallo(429, 'Has enviado muchas sugerencias: prueba otro día');
       q(`INSERT INTO sugerencias (id, persona, fecha, categoria, titulo, situacion, propuesta, fotos, nfotos, estado, creada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'revision', ?)`)
         .run(id, p.id, fecha, s.categoria, s.titulo, s.situacion, s.propuesta, JSON.stringify(s.fotos), s.fotos.length, ahora());
       anotar('sugerencia', p.id);
@@ -72,7 +73,8 @@ export function crearMensajes({ db, ahora, fallo, anotar }) {
 
   // ---------- Panel ----------
   const resumen = () => q(`SELECT s.id, s.categoria, s.titulo, s.situacion, s.propuesta, s.nfotos, s.estado, s.creada, a.nombre, a.zona, a.relevo
-    FROM sugerencias s JOIN personas a ON a.id = s.persona ORDER BY s.creada DESC LIMIT 100`).all();
+    FROM sugerencias s JOIN personas a ON a.id = s.persona ORDER BY s.estado = 'revision' DESC, CASE WHEN s.estado = 'revision' THEN s.creada END, s.creada DESC LIMIT 100`).all();
+  const total = () => q('SELECT COUNT(*) n FROM sugerencias').get().n;
   const fotos = (id) => ({ fotos: JSON.parse(q('SELECT fotos FROM sugerencias WHERE id = ?').get(id)?.fotos || '[]') });
   function marcar(id, c) {
     if (!ESTADOS.includes(c.estado)) fallo(400, 'Formato no válido');
@@ -82,5 +84,5 @@ export function crearMensajes({ db, ahora, fallo, anotar }) {
 
   const limpiar = () => q('DELETE FROM notas WHERE creada < ?').run(ahora() - 90 * DIA);
 
-  return { notas, ponerNota, borrarNota, sugerencia, resumen, fotos, marcar, limpiar };
+  return { notas, ponerNota, borrarNota, sugerencia, resumen, total, fotos, marcar, limpiar };
 }

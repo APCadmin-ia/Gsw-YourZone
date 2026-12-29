@@ -62,7 +62,8 @@ export function panel() {
       <span class="etiqueta-mini">Uso</span>
       ${fila('Personas activas', `${r.activos7} en 7 días · ${r.activos30} en 30 días`)}
       ${fila('Secciones más abiertas (30 días)', r.secciones.map((s) => `${s.seccion} ${s.n}`).join(' · ') || 'Sin datos')}
-      <span class="etiqueta-mini">Sugerencias (${r.sugerencias.length})</span>
+      <span class="etiqueta-mini">Sugerencias (${r.totalSugerencias})</span>
+      ${r.totalSugerencias > r.sugerencias.length ? `<p class="ayuda">Se ven ${r.sugerencias.length}: primero las que esperan revisión, de la más antigua a la más nueva.</p>` : ''}
       ${r.sugerencias.map((s) => `<details class="admin-esc"><summary>${esc(s.titulo)}<small>${esc(ESTADO_SUG[s.estado] || '')} · ${esc(s.nombre)}</small></summary>
         <p class="ayuda">${esc(s.categoria)} · ${fecha(s.creada)} · ${esc(s.zona)}${s.relevo ? ` · relevo ${esc(s.relevo)}` : ''}</p>
         <p class="ayuda"><b>Situación:</b> ${esc(s.situacion)}</p><p class="ayuda"><b>Propuesta:</b> ${esc(s.propuesta)}</p>

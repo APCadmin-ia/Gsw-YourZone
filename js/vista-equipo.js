@@ -177,7 +177,10 @@ function grupoNotas(c) {
       if (poner.disabled) return;
       if (!area.value.trim()) { toast('Escribe algo primero'); area.focus(); return; }
       poner.disabled = true;
-      try { await Q.ponerNota(m, area.value); } catch (e) { toast(e.message); poner.disabled = false; return; }
+      const texto = area.value;
+      try { await Q.ponerNota(m, texto); } catch (e) { toast(e.message); poner.disabled = false; return; }
+      // si mientras se enviaba ha empezado otra nota, no se le borra
+      if (vista.borrador !== texto && vista.borrador) { toast('Nota guardada'); c.repintar(); return; }
       vista.borrador = ''; vibrar(); toast('Nota guardada'); c.repintar();
     }
     const b = ev.target.closest('[data-borrar]');

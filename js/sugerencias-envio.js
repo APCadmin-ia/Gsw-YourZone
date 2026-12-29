@@ -10,6 +10,9 @@ import * as SV from './servidor.js';
 /** ¿Hay a dónde enviarlas? */
 export const activo = () => (SV.hayServidor() ? SV.conexion()?.yo?.estado === 'activa' : !!URL_SUGERENCIAS && !vistaPrevia);
 
+/** La cuenta conectada: cada sugerencia sale solo con la cuenta que la preparó */
+export const cuenta = () => (SV.hayServidor() ? SV.conexion()?.yo?.id || '' : '');
+
 /** Con servidor propio se envía ahí, con la llave de este móvil */
 async function alServidor(cuerpo) {
   if (!activo()) return null;
@@ -65,6 +68,11 @@ export async function enviarPendientes(almacen, version, opciones) {
     try {
       const actual = await almacen.cambiar(s.id, (x) => (x.estado === 'pendiente' ? { ...x, intentada: true } : null));
       if (!actual) continue;
+      if (SV.hayServidor() && opciones?.url === undefined && actual.cuenta !== cuenta()) {
+        // se preparó con otra cuenta en este móvil: no se envía con la de ahora
+        if (cuenta() && await almacen.cambiar(s.id, (x) => ({ ...x, estado: 'borrador', intentada: false, aviso: 'Se preparó con otra cuenta: revísala y envíala otra vez' }))) cambios++;
+        continue;
+      }
       const r = await enviarUna(actual, version, opciones);
       if (r.resultado === 'sin_respuesta') continue;
       const hecho = await almacen.cambiar(s.id, (x) => {

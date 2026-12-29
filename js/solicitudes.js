@@ -111,7 +111,8 @@ async function ronda() {
   }
   const r = await S.pedir('GET', '/v1/solicitudes', { llave });
   const turnosNuevos = await S.pedir('GET', '/v1/turnos', { llave });
-  const notasNuevas = r.equipo ? (await S.pedir('GET', '/v1/notas', { llave })).notas : [];
+  // si fallan las notas, lo demás se guarda igual y se quedan las que había
+  const notasNuevas = r.equipo ? await S.pedir('GET', '/v1/notas', { llave }).then((x) => x.notas, () => cache().notas) : [];
   if (!sigue()) return;
   const c = cache(), antes = JSON.stringify(c);
   for (const s of r.mias) {
