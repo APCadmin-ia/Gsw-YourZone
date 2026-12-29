@@ -3,6 +3,7 @@
 //  - Mis notas (con fecha opcional y aviso al abrir la app)
 //  - Mis nóminas (archivos en IndexedDB)
 import * as D from './datos.js';
+import { nombreBD } from './vista-previa.js';
 import { LIMITES } from './config.js';
 import * as B from './bajas.js';
 import { leer, escribir } from './almacen.js';
@@ -117,7 +118,7 @@ export function marcarVistas(ids) { escribir('gsw2.notas', notas().map((x) => (i
 let dbP;
 function db() {
   dbP ||= new Promise((ok, ko) => {
-    const r = indexedDB.open('gsw-yourzone', 2);
+    const r = indexedDB.open(nombreBD('gsw-yourzone'), 2);
     r.onupgradeneeded = () => {
       for (const s of ['nominas', 'documentos']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'id' });
     };
@@ -165,5 +166,5 @@ export const borrarDocumento = (id) => tx('readwrite', (s) => s.delete(id), 'doc
 export async function borrarTodo(alEsperar = () => {}) {
   if (dbP) { try { (await dbP).close(); } catch { /* nada */ } dbP = null; }
   // Si otra ventana lo tiene abierto, el borrado sigue pendiente y termina al cerrarla: se espera el resultado de verdad
-  await new Promise((ok, ko) => { const r = indexedDB.deleteDatabase('gsw-yourzone'); r.onsuccess = () => ok(); r.onerror = () => ko(new Error('No se han podido borrar los archivos')); r.onblocked = () => alEsperar(); });
+  await new Promise((ok, ko) => { const r = indexedDB.deleteDatabase(nombreBD('gsw-yourzone')); r.onsuccess = () => ok(); r.onerror = () => ko(new Error('No se han podido borrar los archivos')); r.onblocked = () => alEsperar(); });
 }

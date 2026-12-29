@@ -1,3 +1,4 @@
+import { vistaPrevia, VISTAS, PERFILES_PRUEBA, abrirVistaPrevia } from './vista-previa.js'; // LA PRIMERA: ver el archivo
 import * as D from './datos.js';
 import { responder, SUGERENCIAS } from './agente.js';
 import { perfil, guardarPerfil, historialTrasCambio, relevoEn, pingDiario, enviar, limpiarV1 } from './usuario.js';
@@ -834,11 +835,17 @@ function pintarAjustes() {
 }
 
 // ================= Registro y perfil =================
-const opcionesTipo = (sel, excluir = null) => Object.entries(TIPOS).filter(([k]) => k !== excluir)
-  .map(([k, t]) => `<button class="opcion-tipo${sel === k ? ' on' : ''}" data-tipo="${k}"><span class="ci-ico">${{ relevos: IC.cambio, oficina: IC.maletin, eventual: IC.mas }[k]}</span><span class="fila-texto"><b>${t.nombre}</b><small>${t.desc}</small></span></button>`).join('');
+// Adjunto y jefe de relevo se eligen como un tipo más; por dentro son «relevos» con mando
+const TIPOS_MANDO = {
+  adjunto: { nombre: 'Adjunto (maestro)', desc: 'Mando de tu zona, a relevos. Con la sección «Mi equipo»' },
+  jefe: { nombre: 'Jefe de relevo', desc: 'Mando de todo el relevo. Con la sección «Mi equipo»' },
+};
+const opcionesTipo = (sel, excluir = null) => Object.entries({ ...TIPOS, ...TIPOS_MANDO }).filter(([k]) => k !== excluir && !(excluir === 'relevos' && TIPOS_MANDO[k]))
+  .map(([k, t]) => `<button class="opcion-tipo${sel === k ? ' on' : ''}" data-tipo="${k}"><span class="ci-ico">${{ relevos: IC.cambio, oficina: IC.maletin, eventual: IC.mas, adjunto: IC.usuario, jefe: IC.usuario }[k]}</span><span class="fila-texto"><b>${t.nombre}</b><small>${t.desc}</small></span></button>`).join('');
+const nombreTipo = (p) => (p?.mando ? Q.ROLES_MANDO[p.mando.rol] : TIPOS[p?.tipo]?.nombre);
 const selectorZona = (id, sel) => `<select class="campo" id="${id}"><option value="">Elige tu zona…</option>${ZONAS.map((z) => `<option ${z === sel ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>`;
-// «Soy mando»: un extra para quien trabaja a relevos (no es otro tipo de trabajador)
-const camposMando = (m) => `<label class="check-fila"><input type="checkbox" class="m-si" ${m ? 'checked' : ''}> Soy mando (activa «Mi equipo»)</label>
+// En «Mi perfil»: quien trabaja a relevos puede pasar a mando (o dejarlo) sin perder sus datos
+const camposMando = (m) => `<label class="check-fila"><input type="checkbox" class="m-si" ${m ? 'checked' : ''}> Soy adjunto o jefe de relevo (activa «Mi equipo»)</label>
   <div class="m-rol eq-chips" ${m ? '' : 'hidden'}>${Object.entries(Q.ROLES_MANDO).map(([k, n]) => `<button type="button" class="chip${m?.rol === k ? ' on' : ''}" data-rol="${k}" aria-pressed="${m?.rol === k}">${n}</button>`).join('')}</div>
   <p class="ayuda m-aviso" hidden></p>`;
 function activarMando(v, zona, alCambiar, actualM = null) {
@@ -859,7 +866,7 @@ function activarMando(v, zona, alCambiar, actualM = null) {
 const selectorRelevo = (sel) => `<div class="selector-relevo">${D.RELEVOS.map((r) => `<button data-r="${r}" class="${r === sel ? 'on' : ''}">${r}</button>`).join('')}</div>`;
 
 function pantallaRegistro() {
-  let tipo = null, relevo = null;
+  let tipo = null, rol = null, relevo = null;
   const v = h(`<div class="bienvenida">
       <img class="logo logo-claro" src="img/logo_azul.png" alt="Celsa Global Steel Wire">
       <img class="logo logo-oscuro" src="img/logo_blanco.png" alt="Celsa Global Steel Wire">
@@ -873,7 +880,7 @@ function pantallaRegistro() {
         <div class="r-relevo" hidden><label class="etiqueta">Tu relevo</label>${selectorRelevo(null)}</div>
         <label class="etiqueta" for="r-zona">Zona de trabajo <small class="r-zona-ev" hidden>(donde sueles estar)</small></label>
         ${selectorZona('r-zona', '')}
-        <div class="r-mando" hidden>${camposMando(null)}</div>
+        <p class="ayuda r-aviso" hidden></p>
         <div class="r-fijo"><label class="etiqueta">Tus datos de nómina <small>(opcional, se piden una sola vez)</small></label>
         <div id="r-eco"></div></div>
         <div class="r-eventual" hidden><label class="etiqueta" for="r-inicio">¿Cuándo empezaste en la fábrica? <small>(opcional)</small></label>
@@ -886,16 +893,26 @@ function pantallaRegistro() {
   const eco = X.datosEconomicos() ? camposEconomicos({ tipo: null, zona: '', mostrarAnt: true }) : null;
   if (eco) $('#r-eco', v).append(eco.el); else $('.r-fijo', v).remove();
   $('#r-inicio', v).max = D.iso(D.hoy());
-  const mando = activarMando(v, () => zona.value, () => validar());
-  const validar = () => { ok.disabled = !(nombre.value.trim().split(/\s+/).length >= 2 && tipo && zona.value && (tipo !== 'relevos' || (relevo && mando.valido()))); };
-  nombre.oninput = validar; zona.onchange = () => { eco?.setZona(zona.value); mando.refrescar(); validar(); };
+  const validar = () => { ok.disabled = !(nombre.value.trim().split(/\s+/).length >= 2 && tipo && zona.value && (tipo !== 'relevos' || relevo)); };
+  nombre.oninput = validar; zona.onchange = () => { eco?.setZona(zona.value); validar(); };
+  // un adjunto solo puede ser de una zona con adjunto
+  const zonasDe = () => {
+    const lista = rol === 'adjunto' ? Q.ZONAS_ADJUNTO : ZONAS, antes = zona.value;
+    zona.innerHTML = `<option value="">Elige tu zona…</option>${lista.map((z) => `<option>${esc(z)}</option>`).join('')}`;
+    zona.value = lista.includes(antes) ? antes : '';
+    if (zona.value !== antes) eco?.setZona(zona.value);
+    const aviso = $('.r-aviso', v);
+    aviso.hidden = rol !== 'adjunto';
+    aviso.textContent = 'Solo salen las zonas que tienen adjunto.';
+  };
   $('.tipos', v).onclick = (e) => {
     const b = e.target.closest('[data-tipo]'); if (!b) return;
-    tipo = b.dataset.tipo; vibrar(5);
+    rol = TIPOS_MANDO[b.dataset.tipo] ? b.dataset.tipo : null;
+    tipo = rol ? 'relevos' : b.dataset.tipo; vibrar(5);
     v.querySelectorAll('.opcion-tipo').forEach((x) => x.classList.toggle('on', x === b));
     eco?.setTipo(tipo);
     $('.r-relevo', v).hidden = tipo !== 'relevos';
-    $('.r-mando', v).hidden = tipo !== 'relevos'; // los mandos trabajan en su propio relevo
+    zonasDe();
     // el eventual no tiene puesto ni escalón fijos: solo se le pregunta cuándo empezó
     if ($('.r-fijo', v)) $('.r-fijo', v).hidden = tipo === 'eventual';
     $('.r-eventual', v).hidden = tipo !== 'eventual';
@@ -911,7 +928,7 @@ function pantallaRegistro() {
   ok.onclick = () => {
     const lec = eco && tipo !== 'eventual' ? eco.leer() : { puestoNombre: '', entrada: null };
     const inicio = tipo === 'eventual' ? $('#r-inicio', v).value : '';
-    try { guardarPerfil({ nombre: nombre.value, tipo, zona: zona.value, relevo: tipo === 'relevos' ? relevo : null, puesto: lec.puestoNombre, mando: tipo === 'relevos' ? mando.leer() : null }); } catch { toast('Revisa los datos'); return; }
+    try { guardarPerfil({ nombre: nombre.value, tipo, zona: zona.value, relevo: tipo === 'relevos' ? relevo : null, puesto: lec.puestoNombre, mando: rol ? { rol } : null }); } catch { toast('Revisa los datos'); return; }
     C.borrarDatosTipo(); // un registro nuevo nunca tiene datos de trabajo
     let eco0 = lec.entrada ? X.ponerDato(null, 'params', lec.entrada) : null; // datos de nómina nuevos (o vacíos)
     if (lec.delMes) eco0 = X.ponerDato(eco0, 'params', lec.delMes);
@@ -943,9 +960,8 @@ function tarjetaPerfil(p) {
   const hz = p?.historialZonas || [];
   const card = h(`<div class="tarjeta" data-id="aj-perfil"><h2>Mi perfil</h2>
       ${fila('Nombre y apellidos', p?.nombre, '<button class="chip" id="editar-nombre">Editar</button>')}
-      ${fila('Tipo de trabajador', TIPOS[p?.tipo]?.nombre)}
+      ${fila('Tipo de trabajador', nombreTipo(p))}
       ${p?.tipo === 'relevos' ? fila('Relevo', p.relevo ? 'Relevo ' + p.relevo : '') : ''}
-      ${p?.mando ? fila('Mando', Q.nombreMando({ ...p.mando, zona: p.zona })) : ''}
       ${fila('Zona' + (hz.length > 1 ? ` · desde el ${D.fechaCorta(D.deIso(hz[hz.length - 1].desde))}` : ''), p?.zona)}
       ${p?.tipo === 'eventual' ? '' : fila('Puesto', p?.puesto || 'Sin indicar')}
       ${p?.tipo === 'oficina' ? fila('Horario de oficina', (p.horario ? O.HORARIOS_NOMBRE[p.horario] : 'Según tu zona (' + O.HORARIOS_NOMBRE[O.grupoHorario(p)] + ')'), '<button class="chip" id="editar-horario">Cambiar</button>') : ''}
@@ -953,9 +969,9 @@ function tarjetaPerfil(p) {
         <summary><span><b>Cambio de puesto</b><small>Relevo, puesto, zona o tipo de trabajador</small></span>${ICO.flecha}</summary>
         <div class="opciones-lista">
           ${p?.tipo === 'relevos' ? `<button class="fila-boton" data-a="relevo">${IC.cambio}<span class="fila-texto"><b>Cambiar de relevo</b><small>Tus datos se mantienen</small></span></button>` : ''}
-          ${p?.tipo === 'relevos' ? `<button class="fila-boton" data-a="mando">${IC.usuario}<span class="fila-texto"><b>Soy mando</b><small>Jefe de relevo o adjunto: activa «Mi equipo»</small></span></button>` : ''}
+          ${p?.tipo === 'relevos' ? `<button class="fila-boton" data-a="mando">${IC.usuario}<span class="fila-texto"><b>Adjunto o jefe de relevo</b><small>Activa o quita «Mi equipo»</small></span></button>` : ''}
           <button class="fila-boton" data-a="zona">${IC.maletin}<span class="fila-texto"><b>${p?.tipo === 'eventual' ? 'Cambiar de zona habitual' : 'Cambiar de puesto o zona'}</b><small>${p?.tipo === 'eventual' ? 'El puesto de cada día se pone al apuntarlo' : 'Tus datos se mantienen'}</small></span></button>
-          <button class="fila-boton" data-a="tipo">${IC.usuario}<span class="fila-texto"><b>Cambiar tipo de trabajador</b><small>Relevos, horario de oficina o eventual. Empiezas de cero</small></span></button>
+          <button class="fila-boton" data-a="tipo">${IC.usuario}<span class="fila-texto"><b>Cambiar tipo de trabajador</b><small>Relevos, oficina, eventual, adjunto o jefe. Empiezas de cero</small></span></button>
         </div></details></div>`);
   $('#editar-nombre', card).onclick = hojaNombre;
   if ($('#editar-horario', card)) $('#editar-horario', card).onclick = hojaHorario;
@@ -1027,7 +1043,7 @@ function hojaRelevo() {
 
 function hojaMando() {
   const p = perfil();
-  const v = h(`<div class="form-hoja"><h3>Soy mando</h3><div class="sub">Añade la sección «Mi equipo». El resto de tu app no cambia.</div>
+  const v = h(`<div class="form-hoja"><h3>Adjunto o jefe de relevo</h3><div class="sub">Añade la sección «Mi equipo». El resto de tu app no cambia.</div>
     ${camposMando(p.mando)}<button class="boton" id="m-ok">Guardar</button></div>`);
   const mando = activarMando(v, () => p.zona, () => { $('#m-ok', v).disabled = !mando.valido(); }, p.mando);
   $('#m-ok', v).disabled = !mando.valido();
@@ -1072,7 +1088,7 @@ function hojaZona() {
 
 function hojaTipo() {
   const p = perfil();
-  let tipo = null, relevo = null, descargada = false;
+  let tipo = null, rol = null, relevo = null, descargada = false;
   const v = h(`<div class="form-hoja"><h3>Cambiar tipo de trabajador</h3>
     <div class="aviso-suave">${IC.descargar}<span>Ahora eres <b>${TIPOS[p.tipo].nombre}</b>. Al cambiar empezarás de cero: ${p.tipo === 'eventual' ? 'no se borra lo que has apuntado' : `se borrarán ${p.tipo === 'relevos' ? 'tus días libres, salidas y cambios de turno' : 'tus vacaciones y horas extra'}`}. Tus notas, tus bajas y tus días y contratos de eventual se conservan. Descarga antes una copia por si la necesitas.</span></div>
     <button class="boton secundario pequeno" id="t-descargar">${IC.descargar} Descargar mis datos (Excel)</button>
@@ -1081,13 +1097,16 @@ function hojaTipo() {
     <div class="t-relevo" hidden><span class="etiqueta-mini">Tu relevo</span>${selectorRelevo(null)}</div>
     <button class="boton peligro" id="t-ok" disabled>Cambiar y empezar de cero</button></div>`);
   const ok = $('#t-ok', v);
-  const validar = () => { ok.disabled = !(tipo && (tipo !== 'relevos' || relevo)); };
+  const sinAdjunto = () => rol === 'adjunto' && !Q.ZONAS_ADJUNTO.includes(p.zona);
+  const validar = () => { ok.disabled = !(tipo && (tipo !== 'relevos' || relevo) && !sinAdjunto()); };
   $('#t-descargar', v).onclick = (e) => { if (descargarCopia()) { descargada = true; e.currentTarget.innerHTML = `${IC.check} Copia descargada`; } };
   $('.tipos', v).onclick = (e) => {
     const b = e.target.closest('[data-tipo]'); if (!b) return;
-    tipo = b.dataset.tipo; vibrar(5);
+    rol = TIPOS_MANDO[b.dataset.tipo] ? b.dataset.tipo : null;
+    tipo = rol ? 'relevos' : b.dataset.tipo; vibrar(5);
     v.querySelectorAll('.opcion-tipo').forEach((x) => x.classList.toggle('on', x === b));
     $('.t-relevo', v).hidden = tipo !== 'relevos';
+    if (sinAdjunto()) toast(`En ${p.zona} no hay adjunto. Cambia primero de zona.`);
     validar();
   };
   $('.selector-relevo', v).onclick = (e) => {
@@ -1097,7 +1116,7 @@ function hojaTipo() {
   ok.onclick = () => {
     if (!descargada && ok.dataset.confirmar !== 'si') { ok.dataset.confirmar = 'si'; ok.textContent = 'No has descargado la copia. Pulsa otra vez para seguir'; return; }
     // Primero se guarda el perfil nuevo; solo si sale bien se borran los datos (si algo falla, todo vuelve como estaba)
-    try { C.transaccion(() => { guardarPerfil({ ...perfil(), tipo, relevo: tipo === 'relevos' ? relevo : null }); C.borrarDatosTipo(['gsw2.bajas', 'gsw2.jornadas', 'gsw2.eventual']); }); } // las bajas y la trayectoria de eventual son de la persona
+    try { C.transaccion(() => { guardarPerfil({ ...perfil(), tipo, relevo: tipo === 'relevos' ? relevo : null, mando: rol ? { rol } : null }); C.borrarDatosTipo(['gsw2.bajas', 'gsw2.jornadas', 'gsw2.eventual']); }); } // las bajas y la trayectoria de eventual son de la persona
     catch (err) { console.error(err); toast(err instanceof C.ErrorRecuperacion ? 'No se ha podido cambiar y faltan datos por recuperar: carga tu copia de Excel' : 'No se ha podido cambiar: no se ha borrado nada'); return; }
     cerrarHoja();
     empezarDeCero();
@@ -1146,6 +1165,7 @@ function confirmarReinicio() {
     try { await borrarSugerencias();
       await P.borrarTodo(() => toast('Cierra las otras ventanas de la app para terminar de borrar')); }
     catch { toast('No he podido borrar todos tus archivos. Vuelve a intentarlo.'); cerrarHoja(); return; }
+    if (!vistaPrevia) for (const t of Object.keys(VISTAS)) for (const b of ['gsw-yourzone', 'gsw-sugerencias']) indexedDB.deleteDatabase(`${b}-vp-${t}`);
     try { localStorage.clear(); sessionStorage.clear(); } catch { /* nada */ }
     location.reload();
   };
@@ -1154,9 +1174,9 @@ function confirmarReinicio() {
 
 // ================= Novedades y recordatorio de copia =================
 const NOVEDADES = [
-  'Si eres jefe de relevo o adjunto, marca «Soy mando» en Ajustes → Mi perfil → Cambio de puesto.',
-  'Tendrás «Mi equipo»: hoy, solicitudes, eventuales y empleados.',
-  'De momento es una prueba con personas inventadas: todavía no se envía nada.',
+  'Adjunto y jefe de relevo ya se eligen como tipo de trabajador (Ajustes → Mi perfil → Cambio de puesto).',
+  '«Mi equipo»: menú de secciones, calendario para asignar eventuales y notas entre mandos.',
+  'Sigue con personas de ejemplo: todavía no se envía nada a otros móviles.',
 ];
 function mostrarNovedades() {
   const vista = localStorage.getItem('gsw2.versionVista');
@@ -1249,25 +1269,36 @@ function aplicarCambiosAdmin() {
 }
 const opcionesAdmin = {
   refrescar: () => pintarTodo(),
-  equipo: () => abrirEquipoPruebas(),
+  vista: (v) => abrirVistaPrevia(v),
+  // en una vista de prueba, el gesto del administrador ofrece cambiar de vista o volver
+  enVez: vistaPrevia ? () => hojaVistaPrevia() : null,
   reiniciar: () => confirmarReinicio(),
   economicoPublicado: () => publicadoEco,
   contactosPublicados: () => publicadosContactos,
 };
 
 // ================= Mi equipo (mandos) =================
-/** La sección solo sale en el menú a los mandos (o con el acceso de pruebas) */
+/** La sección solo sale en el menú a los mandos */
 function mostrarPestanaEquipo() {
   const si = !!Q.quienMira(perfil());
   document.querySelector(`.tab[data-i="${PANELES.indexOf('equipo')}"]`).hidden = !si;
   // si ya no lo eres y estabas en la sección, vuelve al calendario
   if (!si && PANELES[actual] === 'equipo') irA(0, false); else posicionarIndicador();
 }
-document.addEventListener('gsw-equipo-salir', () => { mostrarPestanaEquipo(); pintarEquipo(); toast('Acceso de pruebas cerrado'); });
-function abrirEquipoPruebas() {
-  if (!perfil()) return;
-  Q.ponerPruebas(Q.pruebas() || { rol: 'jefe' });
-  mostrarPestanaEquipo(); irA(PANELES.indexOf('equipo'));
+
+// ================= App por tipo de registro (administrador) =================
+/** Aviso flotante mientras se mira la app como otra persona */
+function marcaVistaPrevia() {
+  const b = h(`<button type="button" class="vp-marca">Prueba: ${esc(VISTAS[vistaPrevia])} ▾</button>`);
+  b.onclick = hojaVistaPrevia;
+  document.body.append(b);
+}
+function hojaVistaPrevia() {
+  const v = h(`<div class="form-hoja"><h3>App por tipo de registro</h3><div class="sub">Lo que hagas aquí va aparte: no toca tus datos ni se envía.</div>
+    <button type="button" class="boton" data-v="">Volver a mi app</button>
+    <div class="opciones-lista">${Object.entries(VISTAS).map(([k, n]) => `<button type="button" class="fila-boton" data-v="${k}">${IC.usuario}<span class="fila-texto"><b>${n}</b><small>${k === vistaPrevia ? 'La estás viendo' : 'Ver como esta persona'}</small></span></button>`).join('')}</div></div>`);
+  v.onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) abrirVistaPrevia(b.dataset.v || null); };
+  abrirHoja(v);
 }
 
 // ================= Inicio =================
@@ -1283,11 +1314,17 @@ async function iniciar() {
   aplicarCambiosAdmin();
   await cargarDocumentos();
   if (errores.length) { console.warn(errores); toast('Revisa el archivo del calendario: ' + errores[0]); }
+  // primera vez en una vista de prueba: se entra ya registrado
+  if (vistaPrevia && !perfil()) {
+    try { guardarPerfil({ ...PERFILES_PRUEBA[vistaPrevia], puesto: '' }); } catch (e) { console.warn(e); }
+    localStorage.setItem('gsw2.versionVista', VERSION);
+  }
   pintarTodo();
   activarMenu();
+  if (vistaPrevia) marcaVistaPrevia();
   irA(Math.max(0, PANELES.indexOf(localStorage.getItem('gsw.sec') || 'calendario')), false);
   if (!perfil()) { localStorage.setItem('gsw2.versionVista', VERSION); pantallaRegistro(); }
-  else { pingDiario(); setTimeout(mostrarAvisos, 700); setTimeout(() => { if (!mostrarNovedades()) recordarCopia(); }, 1600); }
+  else if (!vistaPrevia) { pingDiario(); setTimeout(mostrarAvisos, 700); setTimeout(() => { if (!mostrarNovedades()) recordarCopia(); }, 1600); }
   registrarSW();
 }
 iniciar();

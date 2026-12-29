@@ -8,6 +8,7 @@ const D = await import('../js/datos.js');
 await D.cargar();
 const Q = await import('../js/equipo.js');
 const U = await import('../js/usuario.js');
+const V = await import('../js/vista-previa.js');
 globalThis.matchMedia = () => ({ matches: false });
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'prueba' }, configurable: true });
 let n = 0; const t = (nombre, f) => { f(); n++; };
@@ -26,33 +27,68 @@ t('guardar el perfil sin tocar mando lo conserva', () => {
   assert.deepEqual(U.perfil().mando, { rol: 'jefe' });
 });
 t('el adjunto ve su zona y el jefe todo; las solicitudes caen en días de trabajo', () => {
-  const s = Q.solicitudes('A');
+  const s = Q.solicitudes('A').filter((x) => x.id !== 's0');
   assert.ok(s.length === 6 && s.every((x) => D.trabaja(D.turno('A', D.deIso(x.fecha)))));
   assert.ok(Q.deMiAlcance({ rol: 'adjunto', zona: 'Colada continua' }, s).every((x) => x.zona === 'Colada continua'));
   assert.equal(Q.deMiAlcance({ rol: 'jefe' }, s).length, 6);
 });
-t('responder y deshacer', () => {
+t('responder y deshacer, también la que venía aceptada de ejemplo', () => {
+  const de = (id, r) => Q.solicitudes(r).find((x) => x.id === id);
   Q.responder('s1', 'aceptada', 'Yo');
-  assert.equal(Q.solicitudes('A')[0].respuesta.por, 'Yo');
-  assert.equal(Q.pendientes(Q.solicitudes('A')).length, 4);
+  assert.equal(de('s1', 'A').respuesta.por, 'Yo');
   Q.responder('s1', '', 'Yo');
-  assert.equal(Q.solicitudes('A')[0].respuesta, null);
+  assert.equal(de('s1', 'A').respuesta, null);
+  const relevo = D.RELEVOS.find((r) => de('s0', r));
+  assert.ok(relevo, 'algún relevo trabaja el primer día');
+  assert.equal(de('s0', relevo).respuesta.decision, 'aceptada');
+  Q.responder('s0', '', 'Yo');
+  assert.equal(de('s0', relevo).respuesta, null);
 });
-t('asignar eventuales: no dos veces el mismo día y se puede rechazar', () => {
-  const dias = Q.proximosDias(Q.estado().base);
-  assert.equal(Q.asignar('ev1', dias.slice(0, 2), 'M', 'Yo'), 2);
-  assert.equal(Q.asignar('ev1', dias.slice(0, 2), 'N', 'Yo'), 0);
-  assert.equal(Q.asignar('ev3', dias.slice(0, 3), 'M', 'Yo'), 2);
-  assert.equal(Q.asignar('ev4', dias.slice(0, 4), 'M', 'Yo'), 0);
-  Q.rechazarAsignacion('ev1', dias[0]);
-  assert.equal(Q.estado().asignaciones.find((a) => a.eventual === 'ev1' && a.fecha === dias[0]).rechazada, true);
+t('asignar eventuales: no dos veces el mismo día, con zona y puesto, y quitar', () => {
+  const base = D.deIso(Q.estado().base);
+  const dias = [0, 1, 2, 3, 4].map((i) => D.iso(D.sumarDias(base, i)));
+  const o = { zona: 'Hornos', puesto: 'horn-horno-cuchara' };
+  assert.equal(Q.asignar('ev1', dias.slice(0, 2), 'M', 'Yo', o), 2);
+  assert.equal(Q.asignar('ev1', dias.slice(0, 2), 'N', 'Yo', o), 0);
+  assert.equal(Q.asignar('ev3', dias.slice(0, 3), 'M', 'Yo', o), 2);
+  assert.equal(Q.asignar('ev4', dias.slice(0, 4), 'M', 'Yo', o), 0);
+  assert.equal(Q.asignar('ev2', [dias[4], dias[4], '2000-01-01', 'x'], 'T', 'Yo', o), 1);
+  assert.equal(Q.asignar('ev2', [dias[0]], 'T', 'Yo', { zona: 'Oficinas' }), 0);
+  assert.equal(Q.asignar('ev2', [dias[0]], 'T', 'Yo'), 0);
+  assert.equal(Q.deMiAlcance({ rol: 'adjunto', zona: 'Colada continua' }, Q.estado().asignaciones).length, 0);
+  assert.equal(Q.deMiAlcance({ rol: 'jefe' }, Q.estado().asignaciones).length, 5);
   Q.quitarAsignacion('ev1', dias[0]);
-  assert.equal(Q.estado().asignaciones.length, 3);
+  assert.equal(Q.estado().asignaciones.length, 4);
 });
-t('acceso de pruebas', () => {
-  Q.ponerPruebas({ rol: 'adjunto' });
-  assert.equal(Q.quienMira({ nombre: 'X', relevo: '' }).zona, 'Colada continua');
-  Q.ponerPruebas(null);
+t('notas: se guardan, se ven las de otros y solo se borran las propias', () => {
+  const m = { rol: 'adjunto', zona: 'Hornos', relevo: 'A', nombre: 'Yo Mismo' };
+  assert.equal(Q.ponerNota(m, '   '), false);
+  assert.equal(Q.ponerNota(m, ' Hola ', Date.now() + 1e10), true);
+  const n = Q.notas()[0];
+  assert.deepEqual([n.texto, n.autor, n.relevo], ['Hola', 'Yo Mismo', 'A']);
+  assert.equal(Q.notas().length, 3);
+  Q.borrarNota(n.id, 'Otra Persona');
+  assert.equal(Q.notas().length, 3);
+  Q.borrarNota(n.id, 'Yo Mismo');
+  assert.equal(Q.notas().length, 2);
+});
+t('lo asignado no se pierde al renovar los ejemplos', () => {
+  const o = JSON.parse(localStorage.getItem('gsw2.equipo'));
+  o.base = '2000-01-01';
+  localStorage.setItem('gsw2.equipo', JSON.stringify(o));
+  assert.equal(Q.estado().asignaciones.length, 4);
+  assert.equal(Q.estado().base, D.iso(Q.diaBase()));
+});
+t('solo es mando quien tiene mando', () => {
   assert.equal(Q.quienMira({ nombre: 'X', relevo: 'A', mando: null }), null);
+  assert.equal(Q.quienMira({ nombre: 'X', relevo: 'A', zona: 'Hornos', mando: { rol: 'jefe' } }).rol, 'jefe');
+});
+t('en una vista de prueba cada cosa va aparte', () => {
+  assert.equal(V.claveDe('gsw2.perfil', null), 'gsw2.perfil');
+  assert.equal(V.claveDe('gsw2.perfil', 'jefe'), 'vp.jefe.gsw2.perfil');
+  assert.equal(V.claveDe('gsw2.equipo', 'jefe'), V.claveDe('gsw2.equipo', 'adjunto'));
+  assert.equal(V.claveDe('gsw.tema', 'jefe'), 'gsw.tema');
+  for (const k of Object.keys(V.VISTAS)) assert.ok(U.normalizarPerfil(V.PERFILES_PRUEBA[k]), k);
+  assert.equal(U.normalizarPerfil(V.PERFILES_PRUEBA.adjunto).mando.rol, 'adjunto');
 });
 console.log(`Mi equipo: ${n} pruebas correctas`);

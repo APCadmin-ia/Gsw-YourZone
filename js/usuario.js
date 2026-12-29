@@ -2,6 +2,7 @@
 // Versión 2: tres tipos de trabajador (relevos, oficina, eventual). Empieza de cero:
 // los datos de la versión 1 (pruebas) se borran la primera vez que se abre la v2.
 import { URL_REGISTRO, VERSION, LIMITES } from './config.js';
+import { vistaPrevia } from './vista-previa.js';
 import { TIPOS, ZONAS, esTipo, esZona } from './zonas.js';
 import { ZONAS_ADJUNTO } from './equipo.js';
 
@@ -92,7 +93,7 @@ function plataforma() {
  * Si no hay conexión o aún no hay URL, lo guarda y lo reintenta más tarde.
  */
 export function enviar(tipo, p = perfil(), extra = {}) {
-  if (!p) return;
+  if (!p || vistaPrevia) return; // en una vista de prueba no se registra ni se envía nada
   const cuerpo = { tipo, id: p.id, nombre: p.nombre, perfil: TIPOS[p.tipo]?.corto || p.tipo, zona: p.zona, plataforma: plataforma(), version: VERSION, fecha: new Date().toISOString(), ...extra };
   let cola = [];
   try { cola = JSON.parse(localStorage.getItem(K_COLA) || '[]'); } catch { cola = []; }
@@ -102,7 +103,7 @@ export function enviar(tipo, p = perfil(), extra = {}) {
 }
 
 async function vaciarCola() {
-  if (!URL_REGISTRO || !navigator.onLine) return;
+  if (!URL_REGISTRO || vistaPrevia || !navigator.onLine) return;
   let cola = [];
   try { cola = JSON.parse(localStorage.getItem(K_COLA) || '[]'); } catch { cola = []; }
   // versiones anteriores encolaban preguntas sin preguntar: esas no se envían
@@ -122,7 +123,7 @@ async function vaciarCola() {
 /** Marca el uso del día (como mucho una vez al día) */
 export function pingDiario() {
   const p = perfil();
-  if (!p) return;
+  if (!p || vistaPrevia) return;
   const hoy = hoyIso();
   if (localStorage.getItem(K_PING) !== hoy) {
     localStorage.setItem(K_PING, hoy);

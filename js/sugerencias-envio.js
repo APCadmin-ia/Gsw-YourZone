@@ -3,11 +3,12 @@
 // Regla: una sugerencia solo pasa a «En revisión» si el buzón confirma que la ha guardado.
 import { URL_SUGERENCIAS } from './config.js';
 import { nueva } from './sugerencias.js';
+import { vistaPrevia } from './vista-previa.js';
 
 const ESTADOS_BUZON = ['revision', 'aprobada', 'rechazada'];
 
 async function hablar(cuerpo, { url = URL_SUGERENCIAS, pedir = fetch, espera = 60000 } = {}) {
-  if (!url) return null; // envío sin activar
+  if (!url || vistaPrevia) return null; // envío sin activar, o vista de prueba
   const corte = new AbortController();
   const t = setTimeout(() => corte.abort(), espera);
   try {

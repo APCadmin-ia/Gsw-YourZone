@@ -7,6 +7,7 @@ import * as X from './economico.js';
 import * as C from './contactos.js';
 import * as P from './personal.js';
 import { CLAVE_ADMIN_SHA256, VERSION } from './config.js';
+import { VISTAS } from './vista-previa.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, vibrar, ICO, IC } from './ui.js';
 
 const MAX_DOC = 8 * 1024 * 1024;
@@ -20,7 +21,7 @@ export function gestoAdmin(el, op) {
   el.addEventListener('click', () => {
     const t = Date.now();
     toques = [...toques.filter((x) => t - x < 3000), t];
-    if (toques.length >= 5) { toques = []; vibrar(15); pedirClave(); }
+    if (toques.length >= 5) { toques = []; vibrar(15); (opciones.enVez || pedirClave)(); }
   });
 }
 
@@ -61,7 +62,7 @@ export function cerrarAdmin() {
 
 function apartado(id, titulo, sub, html) {
   const d = h(`<details class="grupo ajuste" data-admin="${id}" ${abiertos.has(id) ? 'open' : ''}>
-    <summary><span class="ico">${IC[{ cal: 'contador', eco: 'lista', con: 'usuario', doc: 'hoja', pub: 'cargar', est: 'estrella' }[id]]}</span><span><b>${titulo}</b><small>${esc(sub)}</small></span>${ICO.flecha}</summary>
+    <summary><span class="ico">${IC[{ cal: 'contador', eco: 'lista', con: 'usuario', doc: 'hoja', pub: 'cargar', est: 'estrella', vista: 'usuario' }[id]]}</span><span><b>${titulo}</b><small>${esc(sub)}</small></span>${ICO.flecha}</summary>
     <div class="grupo-cuerpo">${html}</div></details>`);
   d.addEventListener('toggle', () => { if (d.open) abiertos.add(id); else abiertos.delete(id); });
   return d;
@@ -82,7 +83,7 @@ function pintar() {
   const c = A.cambios();
   cuerpo.append(
     h('<div class="aviso-suave"><span>Lo que cargues aquí se ve <b>solo en este móvil</b>. Para que llegue a todos, crea el paquete (abajo) y envíalo para publicarlo.</span></div>'),
-    secCalendario(c), secEconomico(c), secContactos(c), secDocumentos(), secPublicar(c), secEstado(),
+    secVistas(), secCalendario(c), secEconomico(c), secContactos(c), secDocumentos(), secPublicar(c), secEstado(),
   );
   cuerpo.scrollTop = arriba;
 }
@@ -105,6 +106,15 @@ const alElegir = (nodo, sel, fn) => {
     try { await fn(file); } catch (err) { console.error(err); toast(err.message || 'No se ha podido usar ese archivo'); }
   };
 };
+
+// ---------------- La app como cada tipo de persona
+function secVistas() {
+  const d = apartado('vista', 'App por tipo de registro', 'Ver la app completa como otra persona, sin registrarte',
+    `<p class="ayuda">Entras con una persona inventada. Lo que hagas va aparte: no toca tus datos ni se envía. Para volver, toca el botón «Prueba» de abajo o cierra la app.</p>
+     <div class="opciones-lista">${Object.entries(VISTAS).map(([k, n]) => `<button type="button" class="fila-boton" data-v="${k}">${IC.usuario}<span class="fila-texto"><b>${esc(n)}</b></span></button>`).join('')}</div>`);
+  d.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { cerrarAdmin(); opciones.vista?.(b.dataset.v); } });
+  return d;
+}
 
 // ---------------- Calendario de relevos
 function secCalendario(c) {
@@ -295,11 +305,9 @@ function secEstado() {
     fila('Calendarios', `${D.ANIOS.join(', ')}${problemas.length ? ' · ' + problemas[0] : ' · correctos'}`)
     + fila('Tablas de sueldos', datos ? datos.tablas.map((t) => `${t.desde}${t.hasta ? ' a ' + t.hasta : ' en adelante'}`).join(' · ') : 'no cargadas')
     + fila('Convenio que conoce el agente', 'IX Convenio (2024-2026, prorrogado)')
-    + `<div class="fila"><span class="fila-texto"><b>Reiniciar la app</b><small>Borra todo lo guardado en este móvil y vuelve al registro</small></span><button class="chip peligro" data-a="reiniciar">Reiniciar</button></div>`
-    + `<div class="fila"><span class="fila-texto"><b>Mi equipo (mandos)</b><small>Abre la sección para probarla, sin reiniciar</small></span><button class="chip on" data-a="equipo">Abrir</button></div>`);
+    + `<div class="fila"><span class="fila-texto"><b>Reiniciar la app</b><small>Borra todo lo guardado en este móvil y vuelve al registro</small></span><button class="chip peligro" data-a="reiniciar">Reiniciar</button></div>`);
   d.addEventListener('click', (e) => {
     if (e.target.closest('[data-a="reiniciar"]')) { cerrarAdmin(); opciones.reiniciar?.(); }
-    if (e.target.closest('[data-a="equipo"]')) { cerrarAdmin(); opciones.equipo?.(); }
   });
   return d;
 }
