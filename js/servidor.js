@@ -39,15 +39,16 @@ function guardar(c) {
 async function canjear(ruta, codigo, cuerpo) {
   codigo = String(codigo).toUpperCase().replace(/[^0-9A-Z]/g, ''); // igual que lo lee el servidor
   const previo = conexion();
-  const llave = previo?.porConfirmar === codigo ? previo.llave
+  // mientras haya un canje sin respuesta se usa SIEMPRE la misma llave, aunque se escriba mal el código
+  const llave = previo?.porConfirmar ? previo.llave
     : btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
   escribir(K, { llave, porConfirmar: codigo });
   try {
     const r = await pedir('POST', ruta, { cuerpo: { ...cuerpo, codigo, llave } });
     return { llave, yo: r.yo };
   } catch (e) {
-    // Solo se olvida la llave si el código se rechaza en el primer intento; en un reintento puede ser la única que vale
-    if (previo?.porConfirmar !== codigo && (e.estado === 400 || e.estado === 403)) localStorage.removeItem(K);
+    // Solo se olvida la llave si se rechaza en el primer intento; después puede ser la única que vale
+    if (!previo?.porConfirmar && (e.estado === 400 || e.estado === 403)) localStorage.removeItem(K);
     throw e;
   }
 }

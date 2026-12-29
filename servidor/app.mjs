@@ -36,7 +36,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
   const publica = (p) => ({ estado: p.estado, nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, rol: p.rol, cambioPendiente: !!p.cambio });
   // La llave la crea el móvil y la guarda ANTES de pedir: así no se pierde el acceso si falla la respuesta.
   const exigirLlave = (l) => (typeof l === 'string' && /^[\w-]{43,100}$/.test(l) ? l : fallo(400, 'Formato no válido'));
-  const abrirSesion = (id, llave) => q('INSERT INTO sesiones (hash, persona, creada) VALUES (?, ?, ?)').run(S.huella(llave), id, ahora());
+  const abrirSesion = (id, llave) => q('INSERT OR REPLACE INTO sesiones (hash, persona, creada) VALUES (?, ?, ?)').run(S.huella(llave), id, ahora());
   /** La misma petición repetida: mismo código ya gastado y la misma llave que quedó dada de alta */
   function repetida(codigo, clase, llave) {
     const p = q(`SELECT p.* FROM codigos c JOIN sesiones s ON s.persona = c.persona JOIN personas p ON p.id = c.persona
