@@ -25,4 +25,11 @@ almacen.clear();
 almacen.set('gsw2.perfil', perfilPrueba);
 await assert.rejects(S.recuperar('MALO'));
 assert.equal(S.conexion(), null);
-console.log('Conexión: 2 pruebas correctas.');
+// dos a la vez: el segundo espera, no toca la llave
+almacen.clear();
+almacen.set('gsw2.perfil', perfilPrueba);
+const primero = S.recuperar('ABCDE-23456');
+await assert.rejects(S.recuperar('MALO'), /Espera/);
+await primero;
+assert.ok(S.conexion().llave && S.conexion().yo);
+console.log('Conexión: 3 pruebas correctas.');

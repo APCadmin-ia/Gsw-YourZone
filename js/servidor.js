@@ -36,7 +36,13 @@ function guardar(c) {
 }
 
 /** Llave nueva de este móvil. Se guarda antes de pedir: si se pierde la respuesta, repetir con el mismo código funciona. */
+let canjeando = false; // de uno en uno: dos a la vez podrían pisarse la llave
 async function canjear(ruta, codigo, cuerpo) {
+  if (canjeando) throw new Error('Espera, se está conectando');
+  canjeando = true;
+  try { return await canje(ruta, codigo, cuerpo); } finally { canjeando = false; }
+}
+async function canje(ruta, codigo, cuerpo) {
   codigo = String(codigo).toUpperCase().replace(/[^0-9A-Z]/g, ''); // igual que lo lee el servidor
   if (!codigo) throw new Error('Escribe el código');
   const previo = conexion();
