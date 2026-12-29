@@ -44,6 +44,10 @@ t('responder y deshacer, también la que venía aceptada de ejemplo', () => {
   Q.responder('s0', '', 'Yo');
   assert.equal(de('s0', relevo).respuesta, null);
 });
+t('en los ejemplos, la solicitud y la persona se reconocen como la misma', () => {
+  const s = Q.solicitudes('A').find((x) => x.id === 's1');
+  assert.equal(Q.clave(s), Q.clave(Q.EMPLEADOS.find((x) => x.nombre === s.nombre)));
+});
 t('asignar eventuales: no dos veces el mismo día, con zona y puesto, y quitar', () => {
   const base = D.deIso(Q.estado().base);
   const dias = [0, 1, 2, 3, 4].map((i) => D.iso(D.sumarDias(base, i)));

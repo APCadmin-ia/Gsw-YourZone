@@ -21,7 +21,7 @@ const nombrePuesto = (a) => puestoPorId(a.puesto)?.nombre || 'Puesto sin concret
 const flecha = '<svg class="flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
 /** Quién falta ese día, según las solicitudes aceptadas */
-const faltas = (lista, dia) => new Map(lista.filter((s) => s.fecha === dia && s.tipo !== 'cambio' && s.respuesta?.decision === 'aceptada').map((s) => [s.nombre, TIPO[s.tipo]]));
+const faltas = (lista, dia) => new Map(lista.filter((s) => s.fecha === dia && s.tipo !== 'cambio' && s.respuesta?.decision === 'aceptada').map((s) => [Q.clave(s), TIPO[s.tipo]]));
 const solicitudesVivas = (m, e) => Q.solicitudes(m.relevo, e).filter((s) => s.fecha >= D.iso(Q.diaBase()));
 
 let cerrarMenu = null; // quita la escucha de «tocar fuera» del desplegable
@@ -98,7 +98,7 @@ function pintarHoy(c) {
   const dia = vista.dia, turno = D.turno(m.relevo, D.deIso(dia));
   const equipo = Q.deMiAlcance(m, Q.empleados());
   const fuera = faltas(mias, dia);
-  const vienen = D.trabaja(turno) ? equipo.filter((x) => !fuera.has(x.nombre)) : [];
+  const vienen = D.trabaja(turno) ? equipo.filter((x) => !fuera.has(Q.clave(x))) : [];
   const porResponder = Q.pendientes(mias).length;
   const ayer = D.iso(D.sumarDias(D.deIso(dia), -1)), manana = D.iso(D.sumarDias(D.deIso(dia), 1));
 
@@ -151,9 +151,9 @@ function hojaTrabajan(c, dia, turno, vienen) {
   $('[data-todos]', v).onclick = () => { cerrarHoja(); ir(c, 'empleados'); };
 }
 function hojaFaltan(c, dia, turno, fuera) {
-  const lista = Q.empleados().filter((x) => fuera.has(x.nombre));
+  const lista = Q.empleados().filter((x) => fuera.has(Q.clave(x)));
   hojaLista(lista.length === 1 ? 'Falta 1 persona' : `Faltan ${lista.length}`, larga(dia),
-    lista.length ? `<div class="tarjeta">${lista.map((x) => fila(x.nombre, x.zona, etq(fuera.get(x.nombre), 'verde'))).join('')}</div>`
+    lista.length ? `<div class="tarjeta">${lista.map((x) => fila(x.nombre, x.zona, etq(fuera.get(Q.clave(x)), 'verde'))).join('')}</div>`
       : `<p class="ayuda">${D.trabaja(turno) ? 'No falta nadie.' : 'Tu relevo no trabaja ese día.'}</p>`);
 }
 
@@ -279,7 +279,7 @@ function hojaSolicitudes(c, k) {
 }
 
 // ---------- Empleados ----------
-const estadoDe = (fuera, turno) => (x) => (fuera.has(x.nombre) ? etq(fuera.get(x.nombre), 'verde') : D.trabaja(turno) ? etq('Trabaja') : etq(turno === 'V' ? 'Vacaciones' : 'Libra'));
+const estadoDe = (fuera, turno) => (x) => (fuera.has(Q.clave(x)) ? etq(fuera.get(Q.clave(x)), 'verde') : D.trabaja(turno) ? etq('Trabaja') : etq(turno === 'V' ? 'Vacaciones' : 'Libra'));
 
 function pintarEmpleados(c) {
   const { panel, m, e, hoy } = c;
@@ -291,26 +291,29 @@ function pintarEmpleados(c) {
   if (dia !== hoy) panel.append(h(`<div class="eq-fecha"><b>${larga(dia)}</b></div>`));
   const lista = Q.empleados().filter((x) => vista.zona === 'Todas' || x.zona === vista.zona);
   const cont = h(`<div>${porZonas(lista, estadoDe(fuera, turno))}</div>`);
-  cont.querySelectorAll('.fila').forEach((f) => {
-    const nombre = $('b', f).textContent;
+  // las filas salen en el mismo orden que la lista agrupada por zonas
+  const enOrden = [...new Set([...Q.ZONAS_ADJUNTO, ...lista.map((x) => x.zona)])].flatMap((z) => lista.filter((x) => x.zona === z));
+  cont.querySelectorAll('.fila').forEach((f, i) => {
+    const quien = Q.clave(enOrden[i]);
     const b = h(`<button type="button" class="fila eq-persona">${f.innerHTML}<span class="eq-mas" aria-hidden="true">›</span></button>`);
-    b.onclick = () => hojaEmpleado(c, nombre, dia);
+    b.onclick = () => hojaEmpleado(c, quien, dia);
     f.replaceWith(b);
   });
   panel.append(...cont.children);
 }
 
 /** Ficha de una persona */
-function hojaEmpleado(c, nombre, dia) {
+function hojaEmpleado(c, quien, dia) {
   const { m, e } = c;
-  const x = Q.empleados().find((p) => p.nombre === nombre);
+  const x = Q.empleados().find((p) => Q.clave(p) === quien);
   if (!x) return;
+  const nombre = x.nombre;
   const puestos = puestosDeZona(x.zona);
   const puesto = (Q.real() ? x.puesto : puestos[Q.EMPLEADOS.filter((p) => p.zona === x.zona).indexOf(x) % (puestos.length || 1)]?.nombre) || 'Sin indicar';
   const turno = D.turno(m.relevo, D.deIso(dia));
-  const sols = solicitudesVivas(m, e).filter((s) => s.nombre === nombre);
-  const falta = faltas(sols, dia).get(nombre);
-  const q = Q.saldo(nombre, m.relevo, dia.slice(0, 7), e);
+  const sols = solicitudesVivas(m, e).filter((s) => Q.clave(s) === quien);
+  const falta = faltas(sols, dia).get(quien);
+  const q = Q.saldo(quien, m.relevo, dia.slice(0, 7), e);
   const n = (v) => String(v).replace('.', ',');
   const dato = (t, v) => fila(v, t);
   const v = h(`<div class="form-hoja"><h3>${esc(nombre)}</h3><div class="sub">${esc(x.zona)} · Relevo ${m.relevo}</div>

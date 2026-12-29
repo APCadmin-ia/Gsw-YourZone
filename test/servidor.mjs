@@ -193,6 +193,16 @@ await t('repetir no duplica, y hay límites de día y de salidas', async () => {
   assert.equal((await solicitar(emp, 'libre', '2026-03-01')).estado, 400);
   assert.equal((await solicitar(emp, 'vacaciones', fechas[5])).estado, 400);
 });
+await t('deshacer un rechazo no salta el cupo de salidas', async () => {
+  const meses = conTurno('B', '05');
+  const [a, b, c] = [0, 1, 2].map((i) => meses[i]);
+  const primera = (await solicitar(emp, 'salida', a)).datos;
+  const visto = async () => (await ver(adj)).equipo.solicitudes.find((x) => x.id === primera.id);
+  assert.equal((await responder(adj, await visto(), 'rechazada')).estado, 200);
+  assert.equal((await solicitar(emp, 'salida', b)).estado, 200);
+  assert.equal((await solicitar(emp, 'salida', c)).estado, 200);
+  assert.equal((await responder(adj, await visto(), '')).estado, 409);
+});
 await t('solo cancela quien lo pidió', async () => {
   const s = (await ver(emp)).mias.find((x) => x.id === 'solicitud-repetida-01');
   assert.equal((await pedir('POST', `/v1/solicitudes/${s.id}/cancelar`, { llave: adj.llave, cuerpo: {} })).estado, 404);

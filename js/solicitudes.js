@@ -6,7 +6,7 @@ import * as P from './personal.js';
 import { perfil, relevoEn } from './usuario.js';
 import { leer, escribir } from './almacen.js';
 
-const cache = () => ({ mias: [], equipo: null, cola: [], aplicadas: {}, avisos: [], ...leer(S.K_SOL, {}) });
+const cache = () => ({ mias: [], equipo: null, cola: [], avisos: [], ...leer(S.K_SOL, {}) });
 
 /** Cuenta aprobada en el servidor, o null */
 export function activa() {
@@ -15,8 +15,9 @@ export function activa() {
 }
 export const conectado = () => (S.hayServidor() ? S.conexion()?.yo || null : null);
 export const mias = () => {
-  const c = cache();
-  return [...c.mias, ...c.cola.filter((x) => !c.mias.some((m) => m.id === x.id)).map((x) => ({ ...x, estado: 'sin-enviar' }))];
+  const c = cache(), anuladas = new Set(c.cola.filter((x) => x.anular).map((x) => x.id));
+  return [...c.mias, ...c.cola.filter((x) => !c.mias.some((m) => m.id === x.id)).map((x) => ({ ...x, estado: 'sin-enviar' }))]
+    .filter((x) => !anuladas.has(x.id));
 };
 /** La solicitud que cuenta para un día: la que sigue viva o, si no, la rechazada */
 export const delDia = (fecha) => {
@@ -27,17 +28,19 @@ export const equipo = () => cache().equipo || { personas: [], solicitudes: [] };
 
 const avisar = () => globalThis.dispatchEvent?.(new Event('gsw-solicitudes'));
 
-/** Lo concedido pasa al calendario del móvil; si luego se anula o se deshace, se quita */
+/** Lo concedido pasa al calendario del móvil; si luego se anula o se deshace, vuelve lo que había antes.
+ *  Lo anterior se guarda dentro del propio cambio, así no se pierde aunque se vuelva a conectar el móvil. */
 function aplicar(c) {
   const p = perfil();
   if (p?.tipo !== 'relevos') return;
   for (const s of c.mias) {
-    const d = D.deIso(s.fecha), relevo = relevoEn(p, s.fecha);
+    const d = D.deIso(s.fecha), actual = P.cambios()[s.fecha];
     if (s.estado === 'aceptada' || s.estado === 'apuntada') {
-      if (!c.aplicadas[s.id]) { P.guardarCambio(relevo, d, { tipo: s.tipo, sol: s.id }); c.aplicadas[s.id] = true; }
-    } else if (c.aplicadas[s.id]) {
-      if (P.cambios()[s.fecha]?.sol === s.id) P.guardarCambio(relevo, d, null);
-      delete c.aplicadas[s.id];
+      if (actual?.sol === s.id) continue;
+      const antes = actual?.sol ? actual.antes : actual;
+      P.guardarCambio(relevoEn(p, s.fecha), d, { tipo: s.tipo, sol: s.id, ...(antes ? { antes } : {}) });
+    } else if (actual?.sol === s.id) {
+      P.guardarCambio(actual.antes?.relevo, d, actual.antes || null);
     }
   }
 }
@@ -47,16 +50,23 @@ async function ronda() {
   if (!con) return;
   const { llave } = con;
   const sigue = () => S.conexion()?.llave === llave;
-  for (const x of cache().cola) {
+  const reintentar = (e) => !e.estado || e.estado >= 500 || e.estado === 429 || e.estado === 401;
+  for (const { id, tipo, fecha } of cache().cola) {
     let error = null;
-    try { await S.pedir('POST', '/v1/solicitudes', { llave, cuerpo: x }); } catch (e) {
-      if (!e.estado || e.estado >= 500 || e.estado === 429 || e.estado === 401) throw e; // se reintenta otro día
+    try { await S.pedir('POST', '/v1/solicitudes', { llave, cuerpo: { id, tipo, fecha } }); } catch (e) {
+      if (reintentar(e)) throw e; // se reintenta otro día
       error = e.message;
     }
     if (!sigue()) return;
+    // anulada antes de saber si había llegado (o mientras se enviaba): se anula también en el servidor
+    const anular = !!cache().cola.find((y) => y.id === id)?.anular;
+    if (anular && !error) {
+      try { await S.pedir('POST', `/v1/solicitudes/${id}/cancelar`, { llave, cuerpo: {} }); } catch (e) { if (reintentar(e)) throw e; error = e.message; }
+      if (!sigue()) return;
+    }
     const c = cache();
-    c.cola = c.cola.filter((y) => y.id !== x.id);
-    if (error) c.avisos.push(`No se ha podido pedir el ${D.fechaCorta(D.deIso(x.fecha))}: ${error}`);
+    c.cola = c.cola.filter((y) => y.id !== id);
+    if (error) c.avisos.push(`No se ha podido ${anular ? 'anular' : 'pedir'} el ${D.fechaCorta(D.deIso(fecha))}: ${error}`);
     escribir(S.K_SOL, c);
   }
   const r = await S.pedir('GET', '/v1/solicitudes', { llave });
@@ -69,7 +79,6 @@ async function ronda() {
   c.mias = r.mias;
   c.equipo = r.equipo;
   aplicar(c);
-  c.aplicadas = Object.fromEntries(Object.entries(c.aplicadas).filter(([id]) => c.mias.some((s) => s.id === id)));
   if (JSON.stringify(c) !== antes) { escribir(S.K_SOL, c); avisar(); }
 }
 
@@ -106,11 +115,12 @@ export async function pedirDia(tipo, fecha) {
 }
 
 export async function anular(id) {
-  const c = cache();
-  if (c.cola.some((x) => x.id === id) && !c.mias.some((x) => x.id === id)) {
-    c.cola = c.cola.filter((x) => x.id !== id);
+  const c = cache(), enCola = c.cola.find((x) => x.id === id);
+  if (enCola && !c.mias.some((x) => x.id === id)) {
+    enCola.anular = true; // puede que ya haya llegado: lo resuelve la siguiente ronda
     escribir(S.K_SOL, c);
     avisar();
+    refrescar();
     return;
   }
   await S.pedir('POST', `/v1/solicitudes/${id}/cancelar`, { llave: activa()?.llave, cuerpo: {} });

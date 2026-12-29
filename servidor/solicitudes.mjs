@@ -36,6 +36,13 @@ export function crearSolicitudes({ db, ahora, fallo, anotar, cal = calendarios()
   const puede = (m, p) => m.estado === 'activa' && !!m.rol && m.id !== p.id && p.estado === 'activa' && p.relevo === m.relevo &&
     (m.rol === 'jefe' || (p.zona === m.zona && !p.rol));
 
+  /** ¿Cabe otra solicitud de ese tipo? Cuentan las vivas, así que se comprueba al pedir y al recuperar una rechazada. */
+  function exigirCupo(p, tipo, fecha) {
+    const cupo = cal[fecha.slice(0, 4)]?.dias_libres?.[p.relevo];
+    if (valor(tipo) && cupo !== undefined && libres(gastado(p.id, fecha.slice(0, 4))) + valor(tipo) > cupo) fallo(409, 'No quedan días libres ese año');
+    if (tipo === 'salida' && salidas(gastado(p.id, fecha.slice(0, 7))) >= MAX_SALIDAS) fallo(409, 'Ya hay 2 salidas ese mes');
+  }
+
   function nombreDe(s) {
     if (!s.resuelta_por) return s.resuelta_rol || '';
     const r = q('SELECT nombre FROM personas WHERE id = ?').get(s.resuelta_por);
@@ -46,7 +53,7 @@ export function crearSolicitudes({ db, ahora, fallo, anotar, cal = calendarios()
   function lista(p) {
     exigirActiva(p);
     const desde = diaMadrid.format(ahora() - 31 * DIA);
-    const mias = q('SELECT * FROM solicitudes WHERE persona = ? AND fecha >= ? ORDER BY fecha, creada').all(p.id, desde).map(publica);
+    const mias = q('SELECT * FROM solicitudes WHERE persona = ? ORDER BY fecha, creada').all(p.id).map(publica);
     if (!p.rol) return { mias, equipo: null };
     // El jefe de relevo ve todo su relevo; el adjunto, su zona
     const gente = q("SELECT id, nombre, zona, puesto, rol, relevo, estado FROM personas WHERE estado = 'activa' AND tipo = 'relevos' AND relevo = ? ORDER BY nombre COLLATE NOCASE")
@@ -86,10 +93,8 @@ export function crearSolicitudes({ db, ahora, fallo, anotar, cal = calendarios()
       if (fecha < hoy()) fallo(400, 'Ese día ya ha pasado');
       if (!'MTN'.includes(turno)) fallo(400, 'Ese día no tienes turno');
       if (q(`SELECT 1 FROM solicitudes WHERE persona = ? AND fecha = ? AND ${VIVAS}`).get(p.id, fecha)) fallo(409, 'Ya tienes una solicitud para ese día');
-      if (q("SELECT COUNT(*) n FROM solicitudes WHERE persona = ? AND estado = 'pendiente'").get(p.id).n >= MAX_PENDIENTES) fallo(429, 'Tienes demasiadas solicitudes sin responder');
-      const cupo = cal[anio].dias_libres?.[p.relevo];
-      if (valor(tipo) && cupo !== undefined && libres(gastado(p.id, anio)) + valor(tipo) > cupo) fallo(409, 'No te quedan días libres ese año');
-      if (tipo === 'salida' && salidas(gastado(p.id, fecha.slice(0, 7))) >= MAX_SALIDAS) fallo(409, 'Ya tienes 2 salidas ese mes');
+      if (q("SELECT COUNT(*) n FROM solicitudes WHERE persona = ? AND estado = 'pendiente'").get(p.id).n >= MAX_PENDIENTES) fallo(409, 'Tienes demasiadas solicitudes sin responder');
+      exigirCupo(p, tipo, fecha);
       // El jefe de relevo no tiene a nadie por encima en la app todavía: queda apuntado, sin aprobación
       const estado = p.rol === 'jefe' ? 'apuntada' : 'pendiente';
       q('INSERT INTO solicitudes (id, persona, tipo, fecha, estado, creada) VALUES (?, ?, ?, ?, ?, ?)').run(id, p.id, tipo, fecha, estado, ahora());
@@ -127,7 +132,10 @@ export function crearSolicitudes({ db, ahora, fallo, anotar, cal = calendarios()
       if (s.fecha < hoy()) fallo(409, 'Ese día ya ha pasado');
       if (decision ? s.estado !== 'pendiente' : !['aceptada', 'rechazada'].includes(s.estado)) fallo(409, 'Ya no se puede');
       // al deshacer un rechazo la solicitud vuelve a ocupar: no puede haber otra viva ese día
-      if (!decision && s.estado === 'rechazada' && q(`SELECT 1 FROM solicitudes WHERE persona = ? AND fecha = ? AND ${VIVAS}`).get(s.persona, s.fecha)) fallo(409, 'Ya ha pedido otra cosa ese día');
+      if (!decision && s.estado === 'rechazada') {
+        if (q(`SELECT 1 FROM solicitudes WHERE persona = ? AND fecha = ? AND ${VIVAS}`).get(s.persona, s.fecha)) fallo(409, 'Ya ha pedido otra cosa ese día');
+        exigirCupo(p, s.tipo, s.fecha);
+      }
       q('UPDATE solicitudes SET estado = ?, resuelta = ?, resuelta_por = ?, resuelta_rol = ?, revision = revision + 1 WHERE id = ?')
         .run(decision || 'pendiente', decision ? ahora() : null, decision ? m.id : null, decision ? rolDe(m) : null, id);
       anotar(decision ? `solicitud-${decision}` : 'solicitud-deshecha', s.persona, `${s.tipo} ${s.fecha} por ${m.id}`);

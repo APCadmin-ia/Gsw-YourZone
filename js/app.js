@@ -474,10 +474,13 @@ function detalleDia(f) {
     cont.append(caja);
     if (D.trabaja(oficial)) cont.append(VB.seccionBajaDia(f, refrescarCal, p));
     const rehacer = (msg) => { vibrar(); cerrarHoja(); toast(msg); pintarMeses(); pintarExtrasCal(); };
-    $('[data-q]', caja)?.addEventListener('click', () => { P.guardarCambio(mio, f, null); rehacer('Cambio quitado'); });
+    // se mira en el momento de tocar: la respuesta del mando puede haber llegado con la ventana abierta
+    const concedido = () => !!SO.activa() && !!P.cambio(mio, f)?.sol;
+    $('[data-q]', caja)?.addEventListener('click', () => { if (concedido()) { rehacer('Ese día ya lo tienes concedido'); return; } P.guardarCambio(mio, f, null); rehacer('Cambio quitado'); });
     $('.opciones-cambio', caja).onclick = (e) => {
       const b = e.target.closest('.opcion'); if (!b) return;
       const tipo = b.dataset.t;
+      if (concedido()) { toast('Ese día ya lo tienes concedido: anúlalo arriba'); return; }
       if (tipo === 'cambio') { $('.form-cambio', caja).hidden = false; const fc = $('.form-cambio', caja), hj = $('#hoja'); setTimeout(() => hj.scrollTo({ top: hj.scrollHeight, behavior: comportamiento() }), 50); return; }
       if (!D.trabaja(oficial)) { toast('Ese día no tienes turno'); return; }
       const anio = f.getFullYear();
@@ -496,6 +499,7 @@ function detalleDia(f) {
     };
     $('#cambio-ok', caja).onclick = () => {
       if (!nuevo) { toast('Elige el nuevo turno'); return; }
+      if (concedido()) { toast('Ese día ya lo tienes concedido: anúlalo arriba'); return; }
       P.guardarCambio(mio, f, { tipo: 'cambio', turno: nuevo, nota: $('#cambio-nota', caja).value.trim() });
       rehacer('Cambio de turno guardado');
     };

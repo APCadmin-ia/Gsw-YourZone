@@ -91,16 +91,20 @@ function listaSolicitudes(relevo, e) {
 /** Las personas a cargo: las del servidor si el móvil está conectado; si no, las de ejemplo */
 export const real = () => !!SO.conectado();
 export const empleados = () => (real() ? SO.equipo().personas : EMPLEADOS);
+/** Con servidor puede haber dos personas con el mismo nombre: se distinguen por su identificador */
+// (en una solicitud, `id` es el de la solicitud, no el de la persona: por eso se mira `tipo`)
+export const clave = (x) => x.persona || (x.tipo ? x.nombre : x.id || x.nombre);
+const persona = (s) => s.persona || s.nombre;
 
 /** Días libres y salidas que le quedan a una persona, contando lo aceptado. `mes` es 'AAAA-MM' */
-export function saldo(nombre, relevo, mes, e = estado()) {
+export function saldo(quien, relevo, mes, e = estado()) {
   if (real()) {
-    const x = empleados().find((p) => p.nombre === nombre), total = D.diasLibres(relevo, +mes.slice(0, 4)) ?? 0;
+    const x = empleados().find((p) => p.id === quien), total = D.diasLibres(relevo, +mes.slice(0, 4)) ?? 0;
     return { total, libres: Math.max(0, total - (x?.libres[mes.slice(0, 4)] || 0)), salidas: Math.max(0, MAX_SALIDAS - (x?.salidas[mes] || 0)) };
   }
-  const [libres, salidas] = GASTADO[nombre] || [0, 0];
+  const [libres, salidas] = GASTADO[quien] || [0, 0];
   const total = D.diasLibres(relevo, +mes.slice(0, 4)) ?? 0;
-  const aceptadas = listaSolicitudes(relevo, e).filter((s) => s.nombre === nombre && s.respuesta?.decision === 'aceptada');
+  const aceptadas = listaSolicitudes(relevo, e).filter((s) => s.nombre === quien && s.respuesta?.decision === 'aceptada');
   const gastados = (mes.slice(0, 4) === e.base.slice(0, 4) ? libres : 0) + aceptadas.filter((s) => s.tipo === 'libre' && s.fecha.startsWith(mes.slice(0, 4))).length;
   const usadas = (mes === e.base.slice(0, 7) ? salidas : 0) + aceptadas.filter((s) => s.tipo === 'salida' && s.fecha.startsWith(mes)).length;
   return { total, libres: Math.max(0, total - gastados), salidas: Math.max(0, MAX_SALIDAS - usadas) };
@@ -110,9 +114,9 @@ export function saldo(nombre, relevo, mes, e = estado()) {
 export function solicitudes(relevo, e = estado()) {
   if (real()) {
     return SO.equipo().solicitudes.map((s) => ({
-      id: s.id, nombre: s.nombre, zona: s.zona, tipo: s.tipo, fecha: s.fecha, revision: s.revision, puedo: s.puedo, apuntada: s.estado === 'apuntada',
+      id: s.id, persona: s.persona, nombre: s.nombre, zona: s.zona, tipo: s.tipo, fecha: s.fecha, revision: s.revision, puedo: s.puedo, apuntada: s.estado === 'apuntada',
       respuesta: s.estado === 'pendiente' ? null : { decision: s.estado === 'rechazada' ? 'rechazada' : 'aceptada', por: s.por },
-      dato: textoSaldo(s.tipo, saldo(s.nombre, relevo, s.fecha.slice(0, 7), e)),
+      dato: textoSaldo(s.tipo, saldo(persona(s), relevo, s.fecha.slice(0, 7), e)),
     }));
   }
   return listaSolicitudes(relevo, e).map((s) => {
