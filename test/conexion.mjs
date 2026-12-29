@@ -31,5 +31,8 @@ almacen.set('gsw2.perfil', perfilPrueba);
 const primero = S.recuperar('ABCDE-23456');
 await assert.rejects(S.recuperar('MALO'), /Espera/);
 await primero;
+const buena = S.conexion().llave;
+await assert.rejects(S.conectar('MALO'), /ya está conectado/);
+assert.equal(S.conexion().llave, buena);
 assert.ok(S.conexion().llave && S.conexion().yo);
 console.log('Conexión: 3 pruebas correctas.');

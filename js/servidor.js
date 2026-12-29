@@ -46,6 +46,7 @@ async function canje(ruta, codigo, cuerpo) {
   codigo = String(codigo).toUpperCase().replace(/[^0-9A-Z]/g, ''); // igual que lo lee el servidor
   if (!codigo) throw new Error('Escribe el código');
   const previo = conexion();
+  if (previo?.yo) throw new Error('Este móvil ya está conectado'); // p. ej. un formulario que seguía abierto
   // mientras haya un canje sin respuesta se usa SIEMPRE la misma llave, aunque se escriba mal el código
   const llave = previo?.porConfirmar ? previo.llave
     : btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
