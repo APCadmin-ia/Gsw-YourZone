@@ -138,6 +138,7 @@ const alta = async (datos) => {
 };
 const base = { tipo: 'relevos', zona: 'Hornos', relevo: 'B' };
 let emp, adj, jefe, otroAdj, fechas;
+const emp2 = () => ({ llave: movil() });
 const cal = JSON.parse((await import('node:fs')).readFileSync(new URL('../data/calendario_2027.json', import.meta.url)));
 const conTurno = (r, mes, si = true) => [...cal.relevos[r][mes]].map((c, i) => ('MTN'.includes(c) === si ? `2027-${mes}-${String(i + 1).padStart(2, '0')}` : null)).filter(Boolean);
 let idN = 0;
@@ -222,6 +223,43 @@ await t('sin aprobar no se puede pedir', async () => {
   const llave = movil();
   await pedir('POST', '/v1/alta', { cuerpo: { ...base, nombre: 'Nico Nuevo', llave, codigo: await invitar() } });
   assert.equal((await solicitar({ llave }, 'libre', fechas[0])).estado, 403);
+});
+// ---- Eventuales
+let ev;
+const turnos = async (p) => (await pedir('GET', '/v1/turnos', { llave: p.llave })).datos;
+const asignarT = (p, c) => pedir('POST', '/v1/turnos', { llave: p.llave, cuerpo: c });
+const contestar = (p, a, decision, version = a.version) => pedir('POST', `/v1/turnos/${a.id}/responder`, { llave: p.llave, cuerpo: { decision, version } });
+await t('el mando asigna en su zona y el eventual contesta', async () => {
+  await entrar();
+  ev = await alta({ nombre: 'Iván Eventual', tipo: 'eventual', zona: 'Hornos' });
+  const jefa = await alta({ ...base, nombre: 'Jara Jefa', zona: 'Colada continua', rol: 'jefe' });
+  assert.equal((await asignarT(emp2(), { persona: ev.id, fechas: ['2027-04-05'], turno: 'M', zona: 'Hornos' })).estado, 401);
+  assert.equal((await asignarT(adj, { persona: ev.id, fechas: ['2027-04-05'], turno: 'M', zona: 'Mantenimiento' })).estado, 403);
+  assert.equal((await asignarT(ev, { persona: ev.id, fechas: ['2027-04-05'], turno: 'M' })).estado, 403);
+  assert.equal((await asignarT(adj, { persona: ev.id, fechas: ['2027-04-05', '2027-04-06'], turno: 'M' })).datos.hechas, 2);
+  assert.equal((await asignarT(jefa, { persona: ev.id, fechas: ['2027-04-05'], turno: 'T', zona: 'Hornos' })).datos.hechas, 0);
+  const [a, b] = (await turnos(ev)).mias;
+  assert.equal(a.zona, 'Hornos'); assert.equal(a.estado, 'pendiente');
+  assert.equal((await contestar(adj, a, 'aceptada')).estado, 404);
+  assert.equal((await contestar(ev, a, 'aceptada', 99)).estado, 409);
+  assert.equal((await contestar(ev, a, 'aceptada')).estado, 200);
+  assert.equal((await contestar(ev, b, 'rechazada')).estado, 200);
+  const eq = (await turnos(adj)).equipo;
+  assert.deepEqual(eq.eventuales.find((x) => x.id === ev.id).ocupado, ['2027-04-05']);
+  assert.deepEqual(eq.asignaciones.map((x) => x.estado), ['aceptada', 'rechazada']);
+  assert.equal((await turnos(otroAdj)).equipo.asignaciones.length, 0);
+  assert.equal((await pedir('POST', `/v1/turnos/${a.id}/quitar`, { llave: otroAdj.llave, cuerpo: {} })).estado, 403);
+  assert.equal((await pedir('POST', `/v1/turnos/${a.id}/quitar`, { llave: jefa.llave, cuerpo: {} })).estado, 200);
+  assert.equal((await turnos(ev)).mias[0].estado, 'quitada');
+});
+await t('los días que el eventual no puede no se le asignan', async () => {
+  const d = (fecha, puedo) => pedir('POST', '/v1/disponibilidad', { llave: ev.llave, cuerpo: { fecha, puedo } });
+  assert.equal((await d('2027-04-09', false)).estado, 200);
+  assert.equal((await asignarT(adj, { persona: ev.id, fechas: ['2027-04-09'], turno: 'N' })).datos.hechas, 0);
+  await d('2027-04-09', true);
+  assert.equal((await asignarT(adj, { persona: ev.id, fechas: ['2027-04-09'], turno: 'N' })).datos.hechas, 1);
+  assert.equal((await d('2027-04-09', false)).estado, 409);
+  assert.equal((await d('2020-01-01', false)).estado, 400);
 });
 await t('la sesión del panel caduca', async () => { reloj += 3 * 36e5; assert.equal((await pedir('GET', '/v1/admin/resumen', { llave: admin })).estado, 401); });
 

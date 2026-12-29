@@ -3,10 +3,13 @@
 import * as S from './servidor.js';
 import * as D from './datos.js';
 import * as P from './personal.js';
+import * as E from './eventual.js';
+import { puestoPorId } from './puestos.js';
+import { fusionarAsignaciones } from './asignaciones.js';
 import { perfil, relevoEn } from './usuario.js';
 import { leer, escribir } from './almacen.js';
 
-const cache = () => ({ mias: [], equipo: null, cola: [], avisos: [], ...leer(S.K_SOL, {}) });
+const cache = () => ({ mias: [], equipo: null, cola: [], avisos: [], turnos: { mias: [], noPuedo: [], equipo: null }, ...leer(S.K_SOL, {}) });
 
 /** Cuenta aprobada en el servidor, o null */
 export function activa() {
@@ -25,6 +28,28 @@ export const delDia = (fecha) => {
   return l.find((x) => x.estado !== 'rechazada') || l.at(-1) || null;
 };
 export const equipo = () => cache().equipo || { personas: [], solicitudes: [] };
+
+export const turnos = () => cache().turnos;
+
+/** Los turnos que asigna el mando pasan a «Mis días» del eventual; si se quitan, salen */
+function aplicarTurnos(c) {
+  if (perfil()?.tipo !== 'eventual') return;
+  const antes = E.jornadas();
+  const llegan = c.turnos.mias.map((t) => ({
+    id: `srv-${t.id}`, eventualId: 'yo', fecha: t.fecha, turno: t.turno, zona: t.zona, version: t.version,
+    puestoId: t.puesto, puesto: puestoPorId(t.puesto)?.nombre || '', actualizado: new Date().toISOString(),
+    estado: t.estado === 'pendiente' || t.estado === 'aceptada' ? 'asignado' : 'cancelado',
+  })) // si ya había apuntado ese turno por su cuenta, se respeta lo suyo
+    .filter((a) => !antes.some((j) => j.fecha === a.fecha && j.turno === a.turno && j.asignacion !== a.id));
+  const { lista, avisos } = fusionarAsignaciones(antes, llegan, 'yo');
+  if (JSON.stringify(lista) !== JSON.stringify(antes)) E.guardarTodas(lista);
+  const nuevos = avisos.filter((a) => a.tipo === 'nuevo').length;
+  if (nuevos) c.avisos.push(nuevos === 1 ? 'Te han asignado un día' : `Te han asignado ${nuevos} días`);
+  // lo que él mismo ha rechazado no hace falta avisárselo
+  for (const a of avisos.filter((x) => x.tipo === 'cancelado')) {
+    if (c.turnos.mias.some((t) => t.fecha === a.fecha && t.turno === a.turno && t.estado === 'quitada')) c.avisos.push(`Te han quitado el turno del ${D.fechaCorta(D.deIso(a.fecha))}`);
+  }
+}
 
 const avisar = () => globalThis.dispatchEvent?.(new Event('gsw-solicitudes'));
 
@@ -70,6 +95,7 @@ async function ronda() {
     escribir(S.K_SOL, c);
   }
   const r = await S.pedir('GET', '/v1/solicitudes', { llave });
+  const turnosNuevos = await S.pedir('GET', '/v1/turnos', { llave });
   if (!sigue()) return;
   const c = cache(), antes = JSON.stringify(c);
   for (const s of r.mias) {
@@ -78,7 +104,9 @@ async function ronda() {
   }
   c.mias = r.mias;
   c.equipo = r.equipo;
+  c.turnos = turnosNuevos;
   aplicar(c);
+  aplicarTurnos(c);
   if (JSON.stringify(c) !== antes) { escribir(S.K_SOL, c); avisar(); }
 }
 
@@ -130,3 +158,13 @@ export async function anular(id) {
 export async function responder(id, decision, revision) {
   try { await S.pedir('POST', `/v1/solicitudes/${id}/responder`, { llave: activa()?.llave, cuerpo: { decision, revision } }); } finally { await refrescar(); }
 }
+
+// ---------- Turnos de eventuales ----------
+const conLlave = async (ruta, cuerpo) => {
+  if (!activa()) throw new Error('Tu móvil aún no está aprobado');
+  try { return await S.pedir('POST', ruta, { llave: activa().llave, cuerpo }); } finally { await refrescar(); }
+};
+export const asignarTurnos = async (persona, fechas, turno, zona, puesto) => (await conLlave('/v1/turnos', { persona, fechas, turno, zona, puesto })).hechas;
+export const quitarTurno = (id) => conLlave(`/v1/turnos/${id}/quitar`, {});
+export const responderTurno = (id, decision, version) => conLlave(`/v1/turnos/${id}/responder`, { decision, version });
+export const marcarDisponible = (fecha, puedo) => conLlave('/v1/disponibilidad', { fecha, puedo });

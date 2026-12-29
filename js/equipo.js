@@ -41,6 +41,12 @@ const esFecha = (k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && D.hayDatos(D.deIso(k));
 const conZona = (a) => (ZONAS_ADJUNTO.includes(a.zona) ? a : { ...a, puesto: '', zona: ZONAS_ADJUNTO.find((z) => String(a.por).includes(`Adjunto de ${z}`)) || ZONAS_ADJUNTO[0] });
 
 export function estado() {
+  const local = estadoLocal();
+  if (!real()) return local;
+  const del = (SO.turnos().equipo?.asignaciones || []).map((a) => ({ ...a, eventual: a.persona }));
+  return { ...local, asignaciones: del.filter((a) => a.estado !== 'rechazada'), noPueden: del.filter((a) => a.estado === 'rechazada') };
+}
+function estadoLocal() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(K)); } catch { /* se empieza de nuevo */ }
   const hoy = D.iso(diaBase());
@@ -54,7 +60,8 @@ export function estado() {
     notas: Array.isArray(o?.notas) ? o.notas.filter((n) => n && typeof n.texto === 'string') : [],
   };
 }
-const guardar = (e) => localStorage.setItem(K, JSON.stringify(e));
+// con servidor las asignaciones no se guardan aquí: no se pisan las de ejemplo
+const guardar = (e) => localStorage.setItem(K, JSON.stringify(real() ? { ...e, asignaciones: estadoLocal().asignaciones, noPueden: undefined } : e));
 
 // Datos de ejemplo de cada persona: días libres ya gastados en el año y salidas gastadas en el mes de los ejemplos
 const GASTADO = {
@@ -95,6 +102,8 @@ export const empleados = () => (real() ? SO.equipo().personas : EMPLEADOS);
 // (en una solicitud, `id` es el de la solicitud, no el de la persona: por eso se mira `tipo`)
 export const clave = (x) => x.persona || (x.tipo ? x.nombre : x.id || x.nombre);
 const persona = (s) => s.persona || s.nombre;
+
+export const eventuales = () => (real() ? SO.turnos().equipo?.eventuales || [] : EVENTUALES);
 
 /** Días libres y salidas que le quedan a una persona, contando lo aceptado. `mes` es 'AAAA-MM' */
 export function saldo(quien, relevo, mes, e = estado()) {
@@ -139,6 +148,7 @@ export function responder(id, decision, por, revision) {
 
 // ---------- Eventuales ----------
 function ocupado(ev, k, e) {
+  if (real()) return ev.ocupado.includes(k);
   return ev.ocupado.includes(Math.round((D.deIso(k) - D.deIso(e.base)) / 864e5)) || e.asignaciones.some((a) => a.eventual === ev.id && a.fecha === k);
 }
 /** De esas fechas, las que ese eventual tiene libres */
@@ -149,6 +159,7 @@ export const asignable = (k) => esFecha(k) && k >= D.iso(diaBase());
 
 /** Asigna a un eventual los días en que esté libre. Devuelve cuántos ha apuntado. */
 export function asignar(evId, fechas, turno, por, { zona, puesto = '' } = {}) {
+  if (real()) return SO.asignarTurnos(evId, fechas.filter(asignable), turno, zona, puesto);
   const ev = EVENTUALES.find((x) => x.id === evId);
   if (!ev || !['M', 'T', 'N'].includes(turno) || !ZONAS_ADJUNTO.includes(zona)) return 0;
   const e = estado();
@@ -158,6 +169,10 @@ export function asignar(evId, fechas, turno, por, { zona, puesto = '' } = {}) {
   return libres.length;
 }
 export function quitarAsignacion(evId, fecha) {
+  if (real()) {
+    const a = estado().asignaciones.find((x) => x.eventual === evId && x.fecha === fecha);
+    return a ? SO.quitarTurno(a.id) : Promise.resolve();
+  }
   const e = estado();
   e.asignaciones = e.asignaciones.filter((a) => !(a.eventual === evId && a.fecha === fecha));
   guardar(e);

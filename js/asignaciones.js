@@ -1,5 +1,5 @@
-// PREPARADO PARA UNA FUTURA ACTUALIZACIÓN (no se usa todavía en la app).
-// Interfaz del jefe para asignar días a los eventuales, con avisos de cambios.
+// Asignaciones del mando que llegan del servidor (solicitudes.js). Los roles de abajo son de un diseño
+// anterior; los permisos los decide servidor/turnos.mjs.
 //
 // Organización prevista:
 //  - Un encargado por cada relevo (A, B, C, D y E) asigna los días a los eventuales de su relevo.
@@ -51,7 +51,7 @@ export function fusionarAsignaciones(lista, asignaciones, eventualId) {
       Object.assign(out[i], { fecha: a.fecha, turno: a.turno, puesto: a.puesto || out[i].puesto, version: a.version, editado: a.actualizado });
     } else {
       avisos.push({ tipo: 'nuevo', fecha: a.fecha, turno: a.turno });
-      out.push({ id: 'j-' + a.id, asignacion: a.id, version: a.version, fecha: a.fecha, turno: a.turno, puesto: a.puesto || '', zona: a.zona || '', origen: 'asignado', creado: a.actualizado, editado: null });
+      out.push({ id: 'j-' + a.id, asignacion: a.id, version: a.version, fecha: a.fecha, turno: a.turno, puesto: a.puesto || '', zona: a.zona || '', origen: 'asignado', creado: a.actualizado, editado: null, ...(a.puestoId ? { puestoId: a.puestoId } : {}) });
     }
   }
   return { lista: out, avisos };

@@ -3,6 +3,7 @@
 import { ZONAS, ZONAS_ADJUNTO, RELEVOS, esTipo, esZona } from '../js/zonas.js';
 import { todoONada } from './base.mjs';
 import { crearSolicitudes } from './solicitudes.mjs';
+import { crearTurnos } from './turnos.mjs';
 import * as S from './seguridad.mjs';
 
 const DIA = 864e5;
@@ -33,6 +34,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
   const limiteCodigos = S.limitador(10, 15 * 6e4), limiteAdmin = S.limitador(5, 15 * 6e4), limiteAdminTotal = S.limitador(30, 15 * 6e4);
   const limiteGeneral = S.limitador(300, 6e4);
   const sol = crearSolicitudes({ db, ahora, fallo, anotar });
+  const tur = crearTurnos({ db, ahora, fallo, anotar });
 
   const persona = (id) => q('SELECT * FROM personas WHERE id = ?').get(id) || fallo(404, 'Esa persona no existe');
   const publica = (p) => ({ estado: p.estado, nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, rol: p.rol, cambioPendiente: !!p.cambio });
@@ -154,6 +156,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
         if (p.cambio) {
           const f = JSON.parse(p.cambio);
           if (f.relevo !== p.relevo || f.tipo !== p.tipo) sol.anularPendientes(id);
+          if (p.tipo === 'eventual' && f.tipo !== 'eventual') tur.anularFuturos(id);
           q('UPDATE personas SET nombre = ?, tipo = ?, zona = ?, relevo = ?, puesto = ?, rol = ?, rol_pedido = NULL, cambio = NULL WHERE id = ?').run(f.nombre, f.tipo, f.zona, f.relevo, f.puesto, f.rol, id);
         } else if (p.estado === 'pendiente') q("UPDATE personas SET estado = 'activa', rol = rol_pedido, rol_pedido = NULL WHERE id = ?").run(id);
         else fallo(409, 'No hay nada que aprobar');
@@ -210,6 +213,13 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
     }
     const s = ruta.match(/^\/v1\/solicitudes\/([\w-]{16,40})\/(cancelar|responder)$/);
     if (metodo === 'POST' && s) return s[2] === 'cancelar' ? sol.cancelar(quien(llave), s[1]) : sol.responder(quien(llave), s[1], cuerpo);
+    if (ruta === '/v1/turnos') {
+      if (metodo === 'GET') return tur.lista(quien(llave));
+      if (metodo === 'POST') return tur.asignar(quien(llave), cuerpo);
+    }
+    if (metodo === 'POST' && ruta === '/v1/disponibilidad') return tur.disponibilidad(quien(llave), cuerpo);
+    const t = ruta.match(/^\/v1\/turnos\/(\d{1,12})\/(quitar|responder)$/);
+    if (metodo === 'POST' && t) return t[2] === 'quitar' ? tur.quitar(quien(llave), +t[1]) : tur.responder(quien(llave), +t[1], cuerpo);
     if (metodo === 'POST' && ruta === '/v1/admin/entrar') return entrar(cuerpo, ip);
     if (ruta.startsWith('/v1/admin/')) {
       exigirAdmin(llave);
@@ -225,6 +235,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
   /** Borra lo que ya no hace falta guardar */
   function limpiar() {
     sol.limpiar();
+    tur.limpiar();
     q('DELETE FROM codigos WHERE caduca < ?').run(ahora() - 7 * DIA);
     q('DELETE FROM uso_dias WHERE dia < ?').run(dia(ahora() - 90 * DIA));
     q('DELETE FROM uso_secciones WHERE dia < ?').run(dia(ahora() - 90 * DIA));

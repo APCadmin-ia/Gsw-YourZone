@@ -29,6 +29,13 @@ export function abrirBase(ruta = ':memory:') {
       resuelta INTEGER, resuelta_por TEXT REFERENCES personas(id) ON DELETE SET NULL, resuelta_rol TEXT
     );
     CREATE INDEX IF NOT EXISTS solicitudes_persona ON solicitudes (persona, fecha);
+    CREATE TABLE IF NOT EXISTS turnos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, persona TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE, fecha TEXT NOT NULL,
+      turno TEXT NOT NULL, zona TEXT NOT NULL, puesto TEXT NOT NULL DEFAULT '', relevo TEXT NOT NULL, estado TEXT NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1, creada INTEGER NOT NULL, por TEXT REFERENCES personas(id) ON DELETE SET NULL, por_rol TEXT
+    );
+    CREATE INDEX IF NOT EXISTS turnos_persona ON turnos (persona, fecha);
+    CREATE TABLE IF NOT EXISTS no_disponible (persona TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE, fecha TEXT NOT NULL, PRIMARY KEY (persona, fecha));
     CREATE TABLE IF NOT EXISTS historial (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, accion TEXT NOT NULL, persona TEXT, detalle TEXT NOT NULL DEFAULT '');
   `);
   return db;

@@ -36,6 +36,54 @@ export function seccionPedir(f, trabaja, repintar) {
   return v;
 }
 
+// ---------- Eventual: turnos que le asignan y días que no puede ----------
+const TURNO = { M: 'Mañana', T: 'Tarde', N: 'Noche' };
+const porContestar = () => SO.turnos().mias.filter((t) => t.estado === 'pendiente' && t.fecha >= D.iso(D.hoy()));
+const botones = (t) => `<button type="button" class="mini principal" data-turno="${t.id}" data-d="aceptada">De acuerdo</button><button type="button" class="mini" data-turno="${t.id}" data-d="rechazada">No puedo</button>`;
+
+/** Contesta o cambia la disponibilidad según el botón tocado */
+async function atender(b, despues) {
+  b.disabled = true; vibrar();
+  try {
+    if (b.dataset.turno) {
+      const t = SO.turnos().mias.find((x) => String(x.id) === b.dataset.turno);
+      if (!t) return;
+      await SO.responderTurno(t.id, b.dataset.d, t.version);
+      toast(b.dataset.d === 'aceptada' ? 'Anotado: de acuerdo' : 'Avisado: no puedes');
+    } else {
+      await SO.marcarDisponible(b.dataset.dia, b.dataset.puedo === 'si');
+      toast('Anotado');
+    }
+    despues?.();
+  } catch (e) { toast(e.message); b.disabled = false; }
+}
+
+/** Sección de la ventana de un día para un eventual */
+export function seccionTurno(f, repintar) {
+  if (!SO.activa()) return null;
+  const fecha = D.iso(f);
+  if (fecha < D.iso(D.hoy())) return null;
+  const t = SO.turnos().mias.find((x) => x.fecha === fecha && (x.estado === 'pendiente' || x.estado === 'aceptada'));
+  const noPuedo = SO.turnos().noPuedo.includes(fecha);
+  const v = h(`<div class="mis-cambios"><div class="seccion-titulo">Mi mando</div>${t
+    ? `<div class="cambio-actual"><span class="ci-ico turno ${t.turno}">${t.turno}</span><span class="fila-texto"><b>Turno asignado: ${TURNO[t.turno].toLowerCase()}</b><small>${esc(t.zona)}${t.estado === 'aceptada' ? ' · de acuerdo' : ''}</small></span></div><div class="nota-acciones">${t.estado === 'pendiente' ? botones(t) : `<button type="button" class="mini" data-turno="${t.id}" data-d="rechazada">Al final no puedo</button>`}</div>`
+    : `<button type="button" class="boton secundario pequeno" data-dia="${fecha}" data-puedo="${noPuedo ? 'si' : 'no'}">${noPuedo ? 'Sí puedo trabajar este día' : 'No puedo trabajar este día'}</button>`}</div>`);
+  v.onclick = (e) => { const b = e.target.closest('button'); if (b) atender(b, repintar); };
+  return v;
+}
+
+/** Cuadro «Por contestar» bajo el calendario del eventual */
+export function panelTurnos() {
+  if (!SO.activa()) return null;
+  const lista = porContestar();
+  const det = h(`<details class="grupo" id="g-turnos" data-id="cal-turnos" ${lista.length ? 'open' : ''}>
+    <summary><span class="ico">${IC.maletin}</span><span><b>Días asignados por contestar</b><small>${lista.length ? `${lista.length} por contestar` : 'Ninguno'}</small></span><svg class="flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="grupo-cuerpo"><div class="lista-cambios">${lista.length ? lista.map((t) => `<div class="cambio-item"><span class="ci-ico turno ${t.turno}">${t.turno}</span>
+      <span class="fila-texto"><b>${cap1(D.fechaLarga(D.deIso(t.fecha)))}</b><small>${TURNO[t.turno]} · ${esc(t.zona)}</small></span></div><div class="nota-acciones">${botones(t)}</div>`).join('') : '<div class="grupo-vacio">Cuando te asignen un día saldrá aquí.</div>'}</div></div></details>`);
+  det.onclick = (e) => { const b = e.target.closest('button'); if (b) atender(b); };
+  return det;
+}
+
 /** Cuadro «Mis solicitudes» bajo el calendario */
 export function panelSolicitudes() {
   if (!SO.activa()) return null;

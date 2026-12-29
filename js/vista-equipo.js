@@ -16,7 +16,8 @@ const corta = (k) => { const d = D.deIso(k); return `${D.DIAS[d.getDay()].slice(
 const fila = (titulo, sub, extra = '') => `<div class="fila"><span class="fila-texto"><b>${esc(titulo)}</b><small>${esc(sub)}</small></span>${extra}</div>`;
 const etq = (texto, clase = '') => `<span class="eq-etq ${clase}">${esc(texto)}</span>`;
 const turnoEtq = (t) => `<span class="pildora turno ${t}">${D.NOMBRE_TURNO[t]}</span>`;
-const nombreEv = (id) => Q.EVENTUALES.find((x) => x.id === id)?.nombre || '';
+const nombreEv = (id) => Q.eventuales().find((x) => x.id === id)?.nombre || '';
+const RESPUESTA = { pendiente: 'sin contestar', aceptada: 'de acuerdo' };
 const nombrePuesto = (a) => puestoPorId(a.puesto)?.nombre || 'Puesto sin concretar';
 const flecha = '<svg class="flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
@@ -123,7 +124,7 @@ function pintarHoy(c) {
 
   // Eventuales que vienen ese día: primero los del turno del relevo
   const deDia = Q.deMiAlcance(m, e.asignaciones.filter((a) => a.fecha === dia)).sort((a, b) => TURNOS.indexOf(a.turno) - TURNOS.indexOf(b.turno));
-  const filas = (l) => l.map((a) => fila(nombreEv(a.eventual), `${nombrePuesto(a)} · ${a.zona}`, turnoEtq(a.turno))).join('');
+  const filas = (l) => l.map((a) => fila(nombreEv(a.eventual), `${nombrePuesto(a)} · ${a.zona}${a.estado ? ` · ${RESPUESTA[a.estado]}` : ''}`, turnoEtq(a.turno))).join('');
   const propios = deDia.filter((a) => a.turno === turno), otros = deDia.filter((a) => a.turno !== turno);
   const ev = grupo('eventuales', IC.maletin, `Eventuales ${dia === D.iso(D.hoy()) ? 'hoy' : 'ese día'}`, deDia.length ? plural(deDia.length, 'asignado', 'asignados') : 'Ninguno',
     `${propios.length ? filas(propios) : `<p class="ayuda">${D.trabaja(turno) ? 'Ninguno en tu turno.' : 'Tu relevo no trabaja ese día.'}</p>`}
@@ -379,7 +380,7 @@ function pintarListaEventuales(c, lista) {
   const cuando = vista.sel.size ? 'en los días seleccionados' : hoy === D.iso(D.hoy()) ? 'hoy' : `el ${D.fechaCorta(D.deIso(hoy))}`;
   const mes = D.MESES[+vista.mes.slice(5) - 1];
   $('summary small', lista).textContent = `Disponibilidad ${cuando}`;
-  $('.grupo-cuerpo', lista).innerHTML = `<div class="eq-evs">${Q.EVENTUALES.map((ev) => {
+  $('.grupo-cuerpo', lista).innerHTML = `<div class="eq-evs">${Q.eventuales().map((ev) => {
     const d = disponible(ev, dias, e), t = Q.trabajoEventual(ev.id, vista.mes, e);
     return `<div class="eq-ev"><span class="eq-punto ${d.clase}" aria-hidden="true"></span><span class="fila-texto"><b>${esc(ev.nombre)}</b><small>${d.texto}</small>
       <small>${cap1(mes)}: ${plural(t.asignados, 'día asignado', 'días asignados')}, ${plural(t.hechos, 'ya trabajado', 'ya trabajados')}</small></span></div>`;
@@ -444,18 +445,20 @@ function hojaAsignar(c, fechas) {
   let zona = m.rol === 'adjunto' ? m.zona : (vista.zonaEv || Q.ZONAS_ADJUNTO[0]);
   let elegido = null;
   const hechas = Q.deMiAlcance(m, e.asignaciones.filter((a) => fechas.includes(a.fecha))).sort((x, y) => x.fecha.localeCompare(y.fecha) || TURNOS.indexOf(x.turno) - TURNOS.indexOf(y.turno));
+  const noPueden = (e.noPueden || []).filter((a) => fechas.includes(a.fecha));
   const titulo = fechas.length === 1 ? larga(fechas[0]) : `${fechas.length} días`;
   const sub = fechas.length === 1 ? `Relevo ${m.relevo}: ${D.NOMBRE_TURNO[turnoRelevo].toLowerCase()}` : fechas.map(corta).join(' · ');
 
   const v = h(`<div class="form-hoja"><h3>${esc(titulo)}</h3><div class="sub">${esc(sub)}</div>
-    ${hechas.length ? `<span class="etiqueta-mini">Asignados</span><div class="tarjeta">${hechas.map((a) => fila(nombreEv(a.eventual), `${fechas.length > 1 ? corta(a.fecha) + ' · ' : ''}${D.NOMBRE_TURNO[a.turno]} · ${nombrePuesto(a)}${m.rol === 'jefe' ? ` · ${a.zona}` : ''}`,
+    ${hechas.length ? `<span class="etiqueta-mini">Asignados</span><div class="tarjeta">${hechas.map((a) => fila(nombreEv(a.eventual), `${fechas.length > 1 ? corta(a.fecha) + ' · ' : ''}${D.NOMBRE_TURNO[a.turno]} · ${nombrePuesto(a)}${m.rol === 'jefe' ? ` · ${a.zona}` : ''}${a.estado ? ` · ${RESPUESTA[a.estado]}` : ''}`,
     `<button type="button" class="chip" data-q="${esc(a.eventual)}" data-f="${a.fecha}">Quitar</button>`)).join('')}</div>` : ''}
+    ${noPueden.length ? `<span class="etiqueta-mini">Han dicho que no pueden</span><div class="tarjeta">${noPueden.map((a) => fila(nombreEv(a.eventual), `${corta(a.fecha)} · ${D.NOMBRE_TURNO[a.turno]} · ${a.zona}`)).join('')}</div>` : ''}
     ${libres.length ? `<span class="etiqueta-mini">Turno</span>
     <div class="eq-chips" data-turnos>${TURNOS.map((t) => `<button type="button" class="chip" data-t="${t}">${D.NOMBRE_TURNO[t]}</button>`).join('')}</div>
     ${m.rol === 'jefe' ? `<label><span class="etiqueta-mini">Zona</span><select class="campo" id="eq-z">${Q.ZONAS_ADJUNTO.map((z) => `<option ${z === zona ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select></label>` : ''}
     <label><span class="etiqueta-mini">Puesto${m.rol === 'adjunto' ? ` en ${esc(zona)}` : ''}</span><select class="campo" id="eq-p"></select></label>
     <span class="etiqueta-mini">Eventual</span>
-    <div class="eq-evs" role="radiogroup" aria-label="Eventual">${Q.EVENTUALES.map((ev) => {
+    <div class="eq-evs" role="radiogroup" aria-label="Eventual">${Q.eventuales().map((ev) => {
     const { clase, texto, n } = disponible(ev, libres, e);
     return `<button type="button" role="radio" aria-checked="false" data-ev="${ev.id}" ${n ? '' : 'disabled'}><span class="eq-punto ${clase}" aria-hidden="true"></span><span class="fila-texto"><b>${esc(ev.nombre)}</b><small>${texto}</small></span></button>`;
   }).join('')}</div>
@@ -477,13 +480,19 @@ function hojaAsignar(c, fechas) {
   puestos(); marcar();
   $('#eq-z', v)?.addEventListener('change', (ev) => { zona = ev.target.value; vista.zonaEv = zona; puestos(); });
   $('#eq-p', v)?.addEventListener('change', (ev) => { vista.puesto = ev.target.value; });
-  v.onclick = (ev) => {
-    const b = ev.target.closest('button'); if (!b) return;
+  v.onclick = async (ev) => {
+    const b = ev.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.t) { turno = b.dataset.t; vista.turno = turno; vibrar(5); marcar(); }
     else if (b.dataset.ev) { elegido = b.dataset.ev; vibrar(5); marcar(); }
-    else if (b.dataset.q) { Q.quitarAsignacion(b.dataset.q, b.dataset.f); toast('Quitado'); repintar(); hojaAsignar(c, fechas); }
+    else if (b.dataset.q) {
+      b.disabled = true;
+      try { await Q.quitarAsignacion(b.dataset.q, b.dataset.f); toast('Quitado'); } catch (err) { toast(err.message); }
+      repintar(); hojaAsignar(c, fechas);
+    }
     else if (b.id === 'eq-ok') {
-      const n = Q.asignar(elegido, libres, turno, por, { zona, puesto: $('#eq-p', v).value });
+      b.disabled = true;
+      let n;
+      try { n = await Q.asignar(elegido, libres, turno, por, { zona, puesto: $('#eq-p', v).value }); } catch (err) { toast(err.message); b.disabled = false; return; }
       vista.sel.clear(); cerrarHoja(); vibrar(); toast(n === 1 ? '1 día asignado' : `${n} días asignados`); repintar();
     } else if (b.hasAttribute('data-cerrar')) cerrarHoja();
   };

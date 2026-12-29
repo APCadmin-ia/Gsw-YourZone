@@ -30,7 +30,7 @@ import { cargarPuestos } from './puestos.js';
 import * as Q from './equipo.js';
 import * as SV from './servidor.js';
 import * as SO from './solicitudes.js';
-import { seccionPedir, panelSolicitudes } from './vista-solicitudes.js';
+import { seccionPedir, panelSolicitudes, seccionTurno, panelTurnos } from './vista-solicitudes.js';
 import { tarjetaConexion, AVISO as AVISO_CONEXION } from './vista-conexion.js';
 import { pintarEquipo } from './vista-equipo.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1, seg, activarSeg, centrarChip, bajarA, comportamiento, rueda } from './ui.js';
@@ -324,7 +324,7 @@ function pintarExtrasCal() {
   const p = perfil();
   if (p?.tipo === 'relevos') cont.append(...[panelSolicitudes(), panelDiasLibres(p.relevo), VB.panelBajas(refrescarCal, p)].filter(Boolean));
   if (p?.tipo === 'oficina') cont.append(...VO.panelesOficina(refrescarCal), VB.panelBajas(refrescarCal, p));
-  if (p?.tipo === 'eventual') cont.append(...VE.panelesEventual(refrescarCal));
+  if (p?.tipo === 'eventual') cont.append(...[panelTurnos(), ...VE.panelesEventual(refrescarCal)].filter(Boolean));
   cont.append(panelNotas());
   abiertos.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
 }
@@ -414,9 +414,12 @@ function alCambiarSolicitudes() {
     const y = panel.scrollTop;
     pintarMeses();
     const p = perfil();
-    for (const [id, nuevo] of [['g-solicitudes', panelSolicitudes], ['g-libres', () => (p?.tipo === 'relevos' ? panelDiasLibres(p.relevo) : null)]]) {
-      const viejo = document.getElementById(id), n = viejo && nuevo();
-      if (n) { n.open = viejo.open; viejo.replaceWith(n); }
+    const eventual = p?.tipo === 'eventual' ? VE.panelesEventual(refrescarCal) : [];
+    for (const [id, nuevo] of [['g-solicitudes', panelSolicitudes], ['g-libres', () => (p?.tipo === 'relevos' ? panelDiasLibres(p.relevo) : null)],
+      ['g-turnos', panelTurnos], ['g-contador', () => eventual[0]], ['g-proximos', () => eventual[1]]]) {
+      const viejo = document.getElementById(id), n = nuevo();
+      if (n && viejo) { n.open = viejo.open || n.open; viejo.replaceWith(n); }
+      else if (n) $('#cal-extras')?.prepend(n); // aún no estaba: el alta se acaba de aprobar
     }
     requestAnimationFrame(() => requestAnimationFrame(() => { panel.scrollTop = y; }));
   }
@@ -458,7 +461,11 @@ function detalleDia(f) {
 
   if (p?.tipo === 'oficina') $('.sub', cont).after(VO.seccionDia(f, refrescarCal));
   if (p?.tipo === 'oficina') $('[data-id="dia-mio"]', cont).after(VB.seccionBajaDia(f, refrescarCal, p));
-  if (p?.tipo === 'eventual') $('.sub', cont).after(VE.seccionDia(f, refrescarCal, p));
+  if (p?.tipo === 'eventual') {
+    $('.sub', cont).after(VE.seccionDia(f, refrescarCal, p));
+    const mando = seccionTurno(f, () => { pintarMeses(); pintarExtrasCal(); detalleDia(f); });
+    if (mando) $('.sub', cont).after(mando);
+  }
   if (mio && oficial) {
     const pedir = seccionPedir(f, D.trabaja(oficial), () => { pintarMeses(); pintarExtrasCal(); detalleDia(f); });
     if (pedir) cont.append(pedir);
@@ -1358,7 +1365,11 @@ async function iniciar() {
   if (vistaPrevia) marcaVistaPrevia();
   irA(Math.max(0, PANELES.indexOf(localStorage.getItem('gsw.sec') || 'calendario')), false);
   if (!perfil()) { localStorage.setItem('gsw2.versionVista', VERSION); pantallaRegistro(); }
-  else if (!vistaPrevia) { pingDiario(); window.addEventListener('gsw-solicitudes', alCambiarSolicitudes); SV.sincronizar(); setTimeout(mostrarAvisos, 700); setTimeout(() => { if (!mostrarNovedades()) recordarCopia(); }, 1600); }
+  else if (!vistaPrevia) { pingDiario(); window.addEventListener('gsw-solicitudes', alCambiarSolicitudes);
+    // al aprobarse (o perderse) la cuenta cambian las pantallas, aunque no haya nada que traer todavía
+    let aprobada = !!SO.activa();
+    window.addEventListener('gsw-conexion', () => { if (aprobada !== !!SO.activa()) { aprobada = !aprobada; pintarCalendario(); pintarEquipo(); } });
+    SV.sincronizar(); setTimeout(mostrarAvisos, 700); setTimeout(() => { if (!mostrarNovedades()) recordarCopia(); }, 1600); }
   registrarSW();
 }
 iniciar();

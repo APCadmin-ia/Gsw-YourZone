@@ -82,6 +82,27 @@ await SO.refrescar();
 assert.equal(SO.delDia(d3), null);
 assert.equal(P.cambios()[d3], undefined);
 
+// el turno que asigna el mando llega a «Mis días» del eventual, y sale si se quita
+db.prepare("UPDATE personas SET tipo = 'eventual', relevo = NULL WHERE id = 'p1'").run();
+almacen.set('gsw2.perfil', JSON.stringify({ nombre: 'Eva Prueba', tipo: 'eventual', zona: 'Hornos' }));
+const E = await import(pathToFileURL(join(raiz, 'js/eventual.js')));
+E.guardarTodas([{ fecha: '2027-04-07', turno: 'M', origen: 'propio' }]);
+const poner = (fecha) => db.prepare("INSERT INTO turnos (persona, fecha, turno, zona, relevo, estado, creada) VALUES ('p1', ?, 'M', 'Hornos', 'B', 'pendiente', 0)").run(fecha);
+poner('2027-04-06'); poner('2027-04-07');
+await SO.refrescar();
+assert.equal(E.jornadas().length, 2);
+assert.equal(E.jornadas().filter((j) => j.origen === 'asignado').length, 1);
+assert.equal(SO.recogerAvisos().filter((a) => a.startsWith('Te han asignado')).length, 1);
+await SO.refrescar();
+assert.equal(SO.recogerAvisos().length, 0); // no vuelve a avisar
+const t = SO.turnos().mias.find((x) => x.fecha === '2027-04-06');
+await SO.responderTurno(t.id, 'aceptada', t.version);
+assert.equal(E.jornadas().length, 2);
+db.prepare("UPDATE turnos SET estado = 'quitada', version = version + 1 WHERE fecha = '2027-04-06'").run();
+await SO.refrescar();
+assert.deepEqual(E.jornadas().map((j) => j.fecha), ['2027-04-07']);
+assert.match(SO.recogerAvisos()[0], /quitado/);
+
 srv.close();
 await rm(raiz, { recursive: true, force: true });
-console.log('Solicitudes: 4 pruebas correctas.');
+console.log('Solicitudes y turnos: 5 pruebas correctas.');
