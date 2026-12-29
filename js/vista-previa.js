@@ -18,11 +18,13 @@ export const PERFILES_PRUEBA = {
 /** Bases de datos del móvil (IndexedDB): aparte en cada vista */
 export const nombreBD = (n) => (vistaPrevia ? `${n}-vp-${vistaPrevia}` : n);
 
-// Aspecto, ayuda ya vista y lo que ha cargado el administrador se comparten con tu app
-const COMUNES = new Set(['gsw.tema', 'gsw.texto', 'gsw2.admin', 'gsw2.ayudaVista']);
+// Aspecto y ayuda ya vista se comparten con tu app
+const COMUNES = new Set(['gsw.tema', 'gsw.texto', 'gsw2.ayudaVista']);
+// Lo que ha cargado el administrador se ve en las vistas, pero desde ellas no se puede cambiar ni borrar
+const SOLO_LECTURA = new Set(['gsw2.admin']);
 /** Clave real donde se guarda `k` en la vista `v`. «Mi equipo» es común a las vistas de adjunto y jefe (para probar las notas) */
 export function claveDe(k, v) {
-  if (!v || COMUNES.has(k)) return k;
+  if (!v || COMUNES.has(k) || SOLO_LECTURA.has(k)) return k;
   return k === 'gsw2.equipo' ? 'vp.equipo' : `vp.${v}.${k}`;
 }
 
@@ -31,8 +33,9 @@ if (vistaPrevia && typeof Storage !== 'undefined') {
   const { getItem, setItem, removeItem, clear, key } = P;
   const real = (s, k) => (s === globalThis.localStorage ? claveDe(String(k), vistaPrevia) : k);
   P.getItem = function (k) { return getItem.call(this, real(this, k)); };
-  P.setItem = function (k, v) { setItem.call(this, real(this, k), v); };
-  P.removeItem = function (k) { removeItem.call(this, real(this, k)); };
+  const protegida = (s, k) => s === globalThis.localStorage && SOLO_LECTURA.has(String(k));
+  P.setItem = function (k, v) { if (!protegida(this, k)) setItem.call(this, real(this, k), v); };
+  P.removeItem = function (k) { if (!protegida(this, k)) removeItem.call(this, real(this, k)); };
   // «borrar todo» dentro de una vista borra solo esa vista
   P.clear = function () {
     if (this !== globalThis.localStorage) { clear.call(this); return; }
