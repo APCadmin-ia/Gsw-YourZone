@@ -34,6 +34,8 @@ export function diaBase(hoy = D.hoy()) {
 }
 
 const esFecha = (k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && D.hayDatos(D.deIso(k));
+// Las asignaciones de la 3.4 no tenían zona: se toma la del adjunto que la hizo o, si fue el jefe, la primera
+const conZona = (a) => (ZONAS_ADJUNTO.includes(a.zona) ? a : { ...a, puesto: '', zona: ZONAS_ADJUNTO.find((z) => String(a.por).includes(`Adjunto de ${z}`)) || ZONAS_ADJUNTO[0] });
 
 export function estado() {
   let o = null;
@@ -45,7 +47,7 @@ export function estado() {
   return {
     base: vale ? o.base : hoy,
     respuestas: (vale && o.respuestas) || {},
-    asignaciones: Array.isArray(o?.asignaciones) ? o.asignaciones.filter((a) => a && esFecha(a.fecha) && ZONAS_ADJUNTO.includes(a.zona)) : [],
+    asignaciones: Array.isArray(o?.asignaciones) ? o.asignaciones.filter((a) => a && esFecha(a.fecha) && !a.rechazada).map(conZona) : [],
     notas: Array.isArray(o?.notas) ? o.notas.filter((n) => n && typeof n.texto === 'string') : [],
   };
 }

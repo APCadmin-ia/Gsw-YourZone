@@ -79,6 +79,13 @@ t('lo asignado no se pierde al renovar los ejemplos', () => {
   assert.equal(Q.estado().asignaciones.length, 4);
   assert.equal(Q.estado().base, D.iso(Q.diaBase()));
 });
+t('lo asignado en la 3.4 (sin zona) no se pierde', () => {
+  const antes = localStorage.getItem('gsw2.equipo');
+  const fecha = D.iso(Q.diaBase());
+  localStorage.setItem('gsw2.equipo', JSON.stringify({ base: fecha, asignaciones: [{ eventual: 'ev1', fecha, turno: 'M', por: 'Yo (Adjunto de Hornos)', rechazada: false }, { eventual: 'ev2', fecha, turno: 'T', por: 'Yo (Jefe de relevo)' }] }));
+  assert.deepEqual(Q.estado().asignaciones.map((a) => a.zona), ['Hornos', 'Colada continua']);
+  localStorage.setItem('gsw2.equipo', antes);
+});
 t('solo es mando quien tiene mando', () => {
   assert.equal(Q.quienMira({ nombre: 'X', relevo: 'A', mando: null }), null);
   assert.equal(Q.quienMira({ nombre: 'X', relevo: 'A', zona: 'Hornos', mando: { rol: 'jefe' } }).rol, 'jefe');
