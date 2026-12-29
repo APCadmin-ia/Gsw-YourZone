@@ -1,8 +1,9 @@
 // «Mi equipo» (mandos). Todavía no hay conexión entre móviles: la gente es INVENTADA y lo que se
 // acepta, rechaza, asigna o anota se guarda solo aquí (gsw2.equipo).
 import * as D from './datos.js';
+import { ZONAS_ADJUNTO } from './zonas.js';
 
-export const ZONAS_ADJUNTO = ['Colada continua', 'Hornos', 'Control de calidad', 'Parque de chatarra', 'Mantenimiento'];
+export { ZONAS_ADJUNTO };
 export const ROLES_MANDO = { jefe: 'Jefe de relevo', adjunto: 'Adjunto (maestro)' };
 export const nombreMando = (m) => (m.rol === 'jefe' ? 'Jefe de relevo' : `Adjunto de ${m.zona}`);
 export const MAX_NOTA = 300;

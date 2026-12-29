@@ -28,6 +28,8 @@ import { camposEconomicos } from './campos-economicos.js';
 import * as X from './economico.js';
 import { cargarPuestos } from './puestos.js';
 import * as Q from './equipo.js';
+import * as SV from './servidor.js';
+import { tarjetaConexion } from './vista-conexion.js';
 import { pintarEquipo } from './vista-equipo.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1, seg, activarSeg, centrarChip, bajarA, comportamiento, rueda } from './ui.js';
 
@@ -67,6 +69,7 @@ function irA(i, animar = true) {
   titulo.style.opacity = 0;
   setTimeout(() => { titulo.textContent = document.querySelectorAll('.panel')[actual].dataset.titulo; titulo.style.opacity = 1; }, 120);
   localStorage.setItem('gsw.sec', PANELES[actual]);
+  SV.contarSeccion(PANELES[actual]);
   if (PANELES[actual] === 'equipo') pintarEquipo();
   if (PANELES[actual] === 'nomina') pintarNomina();
   if (PANELES[actual] === 'contactos') pintarContactos();
@@ -804,7 +807,9 @@ function pintarAjustes() {
       <button class="boton" id="sug-enviar" style="margin-top:.75rem" disabled>Enviar</button></div>`);
   const version = h(`<p class="version" data-id="aj-version"><img class="logo logo-claro" src="img/logo_azul.png" alt=""><img class="logo logo-oscuro" src="img/logo_blanco.png" alt="">GSW YourZone · versión ${VERSION}</p>`);
   gestoAdmin(version, opcionesAdmin);
+  const conCard = tarjetaConexion();
   panel.append(
+    ...(conCard ? [plegable('aj-conexion', IC.usuario, 'Conexión', SV.conexion() ? 'Tu móvil y el administrador' : 'Conectar con un código', conCard)] : []),
     plegable('aj-perfil', IC.usuario, 'Mi perfil', [p?.nombre, TIPOS[p?.tipo]?.corto].filter(Boolean).join(' · ') || 'Nombre, zona y puesto', perfilCard),
     tarjetaNominaAjustes(),
     plegable('aj-datos', IC.descargar, 'Mis datos', 'Copia de seguridad en Excel', datosCard),
@@ -885,6 +890,8 @@ function pantallaRegistro() {
         <div class="r-eventual" hidden><label class="etiqueta" for="r-inicio">¿Cuándo empezaste en la fábrica? <small>(opcional)</small></label>
         <input type="date" class="campo" id="r-inicio" min="1970-01-01">
         <p class="ayuda">El puesto y el escalón los apuntas en cada día que trabajes. Si has tenido varios contratos, ponlos luego en «Mi nómina».</p></div>
+        ${SV.hayServidor() ? `<label class="etiqueta" for="r-codigo">Código de invitación <small>(si te lo han dado)</small></label>
+        <input class="campo" id="r-codigo" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">` : ''}
       </div>
       <div class="pie"><button class="boton" id="r-ok" disabled>Empezar</button></div>
     </div>`);
@@ -931,6 +938,9 @@ function pantallaRegistro() {
     if (lec.irpf) eco0 = X.ponerDato(eco0, 'irpf', lec.irpf);
     X.guardarUsuario(eco0);
     if (inicio && inicio <= D.iso(D.hoy())) ER.guardarConfig({ contratos: [{ desde: inicio, hasta: '' }] });
+    const codigo = $('#r-codigo', v)?.value.trim();
+    // si el código falla, la app queda igual de útil y se puede volver a probar en Ajustes
+    if (codigo) SV.conectar(codigo).then(() => toast('Conectado. Falta que te aprueben.'), (err) => toast(`${err.message}. Puedes repetirlo en Ajustes.`)).finally(pintarAjustes);
     v.style.transition = 'opacity .3s'; v.style.opacity = 0;
     setTimeout(() => v.remove(), 300);
     empezarDeCero(esInstalada() ? null : () => setTimeout(ofrecerInstalacion, 500));
@@ -1320,7 +1330,7 @@ async function iniciar() {
   if (vistaPrevia) marcaVistaPrevia();
   irA(Math.max(0, PANELES.indexOf(localStorage.getItem('gsw.sec') || 'calendario')), false);
   if (!perfil()) { localStorage.setItem('gsw2.versionVista', VERSION); pantallaRegistro(); }
-  else if (!vistaPrevia) { pingDiario(); setTimeout(mostrarAvisos, 700); setTimeout(() => { if (!mostrarNovedades()) recordarCopia(); }, 1600); }
+  else if (!vistaPrevia) { pingDiario(); SV.sincronizar(); setTimeout(mostrarAvisos, 700); setTimeout(() => { if (!mostrarNovedades()) recordarCopia(); }, 1600); }
   registrarSW();
 }
 iniciar();

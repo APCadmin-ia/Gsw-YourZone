@@ -8,6 +8,8 @@ import * as C from './contactos.js';
 import * as P from './personal.js';
 import { CLAVE_ADMIN_SHA256, VERSION } from './config.js';
 import { VISTAS } from './vista-previa.js';
+import { hayServidor } from './servidor.js';
+import { panel } from './vista-panel.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, vibrar, ICO, IC } from './ui.js';
 
 const MAX_DOC = 8 * 1024 * 1024;
@@ -62,7 +64,7 @@ export function cerrarAdmin() {
 
 function apartado(id, titulo, sub, html) {
   const d = h(`<details class="grupo ajuste" data-admin="${id}" ${abiertos.has(id) ? 'open' : ''}>
-    <summary><span class="ico">${IC[{ cal: 'contador', eco: 'lista', con: 'usuario', doc: 'hoja', pub: 'cargar', est: 'estrella', vista: 'usuario' }[id]]}</span><span><b>${titulo}</b><small>${esc(sub)}</small></span>${ICO.flecha}</summary>
+    <summary><span class="ico">${IC[{ cal: 'contador', eco: 'lista', con: 'usuario', doc: 'hoja', pub: 'cargar', est: 'estrella', vista: 'usuario', pan: 'usuario' }[id]]}</span><span><b>${titulo}</b><small>${esc(sub)}</small></span>${ICO.flecha}</summary>
     <div class="grupo-cuerpo">${html}</div></details>`);
   d.addEventListener('toggle', () => { if (d.open) abiertos.add(id); else abiertos.delete(id); });
   return d;
@@ -83,7 +85,7 @@ function pintar() {
   const c = A.cambios();
   cuerpo.append(
     h('<div class="aviso-suave"><span>Lo que cargues aquí se ve <b>solo en este móvil</b>. Para que llegue a todos, crea el paquete (abajo) y envíalo para publicarlo.</span></div>'),
-    secVistas(), secCalendario(c), secEconomico(c), secContactos(c), secDocumentos(), secPublicar(c), secEstado(),
+    ...(hayServidor() ? [secPanel()] : []), secVistas(), secCalendario(c), secEconomico(c), secContactos(c), secDocumentos(), secPublicar(c), secEstado(),
   );
   cuerpo.scrollTop = arriba;
 }
@@ -106,6 +108,15 @@ const alElegir = (nodo, sel, fn) => {
     try { await fn(file); } catch (err) { console.error(err); toast(err.message || 'No se ha podido usar ese archivo'); }
   };
 };
+
+// ---------------- Personas y uso (servidor)
+function secPanel() {
+  const d = apartado('pan', 'Personas y uso', 'Altas por aprobar y quién usa la app', '');
+  const poner = () => { if (d.open && !d.querySelector('.panel-servidor')) $('.grupo-cuerpo', d).append(panel()); };
+  d.addEventListener('toggle', poner);
+  poner();
+  return d;
+}
 
 // ---------------- La app como cada tipo de persona
 function secVistas() {

@@ -8,7 +8,7 @@ const ARCHIVOS = [
   'js/ui.js', 'js/zonas.js', 'js/oficina.js', 'js/eventual.js', 'js/pdf.js', 'js/equipo.js', 'js/vista-equipo.js', 'js/vista-previa.js', 'js/informe.js', 'js/eventual-reglas.js', 'js/eventual-nomina.js', 'js/eventual-contratos.js', 'js/vista-oficina.js', 'js/vista-eventual.js', 'js/vista-bajas.js', 'js/bajas.js', 'js/convenio.js',
   'js/copia.js', 'js/excel.js', 'js/recorrido.js', 'js/ayuda.js', 'js/agente-personal.js', 'js/economico.js', 'js/nomina-pdf.js', 'js/vista-nomina.js', 'js/puestos.js', 'js/campos-economicos.js',
   'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs',
-  'js/almacen.js', 'js/agente-datos.js', 'js/contactos.js', 'js/vista-contactos.js', 'js/admin.js', 'js/admin-datos.js', 'js/sugerencias.js', 'js/sugerencias-envio.js', 'js/vista-sugerencias.js',
+  'js/almacen.js', 'js/agente-datos.js', 'js/contactos.js', 'js/vista-contactos.js', 'js/admin.js', 'js/admin-datos.js', 'js/servidor.js', 'js/vista-conexion.js', 'js/vista-panel.js', 'js/sugerencias.js', 'js/sugerencias-envio.js', 'js/vista-sugerencias.js',
   'data/calendario_2027.json', 'data/convenio.json', 'data/economico.json', 'data/puestos.json', 'data/indice.json', 'data/contactos.json', 'data/documentos.json',
   'img/logo_azul.png', 'img/logo_blanco.png',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',

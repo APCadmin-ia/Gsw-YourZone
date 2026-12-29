@@ -17,6 +17,10 @@ export const TIPOS = {
   oficina: { nombre: 'Horario de oficina', corto: 'H. oficina', desc: 'De lunes a viernes, jornada partida de 8 a 17 h (según tu zona)' },
   eventual: { nombre: 'Eventual', corto: 'Eventual', desc: 'Trabajas los días que te asignan' },
 };
+// Zonas que tienen adjunto (también las usa el servidor para validar los permisos)
+export const ZONAS_ADJUNTO = ['Colada continua', 'Hornos', 'Control de calidad', 'Parque de chatarra', 'Mantenimiento'];
+export const RELEVOS = ['A', 'B', 'C', 'D', 'E'];
+
 export const esTipo = (t) => Object.prototype.hasOwnProperty.call(TIPOS, t);
 export const esZona = (z) => ZONAS.includes(z);
 

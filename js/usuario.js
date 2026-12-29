@@ -75,6 +75,7 @@ export function guardarPerfil(datos) {
   localStorage.setItem(K, JSON.stringify(p));
   if (!previo) localStorage.setItem(K_PING, hoyIso());
   enviar(previo ? 'actualizar' : 'registro', p);
+  globalThis.dispatchEvent?.(new Event('gsw-perfil'));
   return p;
 }
 

@@ -1,0 +1,243 @@
+// Servidor de GSW YourZone: alta con código, aprobación, uso y panel del administrador.
+// Los permisos se deciden SIEMPRE aquí; lo que diga el móvil es solo una petición.
+import { ZONAS, ZONAS_ADJUNTO, RELEVOS, esTipo, esZona } from '../js/zonas.js';
+import { todoONada } from './base.mjs';
+import * as S from './seguridad.mjs';
+
+const DIA = 864e5;
+export const SECCIONES = ['calendario', 'equipo', 'nomina', 'agente', 'documentacion', 'contactos', 'sugerencias', 'ajustes'];
+const MAX_CUERPO = 16 * 1024;
+const SESION_ADMIN = 2 * 36e5;
+
+class Fallo extends Error { constructor(estado, mensaje) { super(mensaje); this.estado = estado; } }
+const fallo = (e, m) => { throw new Fallo(e, m); };
+
+const texto = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const dia = (t) => new Date(t).toISOString().slice(0, 10);
+
+/** Datos de trabajo válidos, o fallo. El mando solo existe a relevos, y el adjunto solo en sus zonas. */
+export function ficha(d) {
+  const nombre = texto(d?.nombre, 80), tipo = d?.tipo, zona = d?.zona;
+  if (nombre.length < 3 || !esTipo(tipo) || !esZona(zona)) fallo(400, 'Faltan datos o no son válidos');
+  const relevo = tipo === 'relevos' ? d.relevo : null;
+  if (tipo === 'relevos' && !RELEVOS.includes(relevo)) fallo(400, 'Falta el relevo');
+  const rol = d.rol ?? null;
+  if (rol !== null && !(tipo === 'relevos' && (rol === 'jefe' || (rol === 'adjunto' && ZONAS_ADJUNTO.includes(zona))))) fallo(400, 'Ese puesto de mando no es posible');
+  return { nombre, tipo, zona, relevo, rol, puesto: texto(d.puesto, 60) };
+}
+
+export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
+  const q = (sql) => db.prepare(sql);
+  const anotar = (accion, persona = null, detalle = '') => q('INSERT INTO historial (fecha, accion, persona, detalle) VALUES (?, ?, ?, ?)').run(ahora(), accion, persona, detalle);
+  const limiteCodigos = S.limitador(10, 15 * 6e4), limiteAdmin = S.limitador(5, 15 * 6e4), limiteAdminTotal = S.limitador(30, 15 * 6e4);
+  const limiteGeneral = S.limitador(300, 6e4);
+
+  const persona = (id) => q('SELECT * FROM personas WHERE id = ?').get(id) || fallo(404, 'Esa persona no existe');
+  const publica = (p) => ({ estado: p.estado, nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, rol: p.rol, cambioPendiente: !!p.cambio });
+  function abrirSesion(id) {
+    const llave = S.nuevaLlave();
+    q('INSERT INTO sesiones (hash, persona, creada) VALUES (?, ?, ?)').run(S.huella(llave), id, ahora());
+    return llave;
+  }
+  /** Gasta un código de un solo uso. Debe llamarse dentro de todoONada. */
+  function gastar(codigo, clase) {
+    const h = S.huella(S.normalizarCodigo(codigo));
+    const c = q('SELECT * FROM codigos WHERE hash = ? AND clase = ?').get(h, clase);
+    if (!c || c.usado || c.caduca < ahora()) fallo(403, 'El código no vale o ha caducado');
+    q('UPDATE codigos SET usado = ? WHERE hash = ?').run(ahora(), h);
+    return c;
+  }
+  function nuevoCodigo(clase, { personaId = null, nota = '', dias }) {
+    const codigo = S.nuevoCodigo();
+    q('INSERT INTO codigos (hash, clase, persona, nota, creado, caduca) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(S.huella(S.normalizarCodigo(codigo)), clase, personaId, texto(nota, 60), ahora(), ahora() + dias * DIA);
+    return { codigo, caduca: ahora() + dias * DIA };
+  }
+
+  // ---------------- Personas
+  function alta(cuerpo, ip) {
+    if (!limiteCodigos(ip, ahora())) fallo(429, 'Demasiados intentos. Prueba dentro de un rato.');
+    const f = ficha(cuerpo);
+    return todoONada(db, () => {
+      gastar(cuerpo.codigo, 'invitacion');
+      const id = S.nuevoId();
+      q('INSERT INTO personas (id, nombre, tipo, zona, relevo, puesto, rol_pedido, alta) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(id, f.nombre, f.tipo, f.zona, f.relevo, f.puesto, f.rol, ahora());
+      anotar('alta', id);
+      return { llave: abrirSesion(id), yo: publica(persona(id)) };
+    });
+  }
+  function recuperar(cuerpo, ip) {
+    if (!limiteCodigos(ip, ahora())) fallo(429, 'Demasiados intentos. Prueba dentro de un rato.');
+    return todoONada(db, () => {
+      const c = gastar(cuerpo.codigo, 'recuperacion');
+      const p = persona(c.persona);
+      if (p.estado === 'bloqueada') fallo(403, 'Esta cuenta está bloqueada');
+      q('DELETE FROM sesiones WHERE persona = ?').run(p.id); // el móvil antiguo deja de valer
+      anotar('recuperacion', p.id);
+      return { llave: abrirSesion(p.id), yo: publica(p) };
+    });
+  }
+  /** Cambio de nombre, tipo, zona, relevo o mando. Lo aprueba el administrador; mientras, se pierde el mando. */
+  function pedirCambio(p, cuerpo) {
+    const f = ficha(cuerpo);
+    const igual = f.nombre === p.nombre && f.tipo === p.tipo && f.zona === p.zona && f.relevo === p.relevo && f.rol === (p.estado === 'pendiente' ? p.rol_pedido : p.rol);
+    if (p.estado === 'pendiente') {
+      q('UPDATE personas SET nombre = ?, tipo = ?, zona = ?, relevo = ?, puesto = ?, rol_pedido = ? WHERE id = ?').run(f.nombre, f.tipo, f.zona, f.relevo, f.puesto, f.rol, p.id);
+    } else if (igual) {
+      q('UPDATE personas SET puesto = ?, cambio = NULL WHERE id = ?').run(f.puesto, p.id);
+    } else {
+      const pierdeMando = p.rol && (f.rol !== p.rol || f.zona !== p.zona || f.relevo !== p.relevo);
+      q('UPDATE personas SET cambio = ?, rol = ? WHERE id = ?').run(JSON.stringify(f), pierdeMando ? null : p.rol, p.id);
+      anotar('pide-cambio', p.id);
+    }
+    return publica(persona(p.id));
+  }
+  function uso(p, cuerpo) {
+    const hoy = dia(ahora());
+    q('UPDATE personas SET ultimo_uso = ?, version = ?, plataforma = ?, instalada = ? WHERE id = ?')
+      .run(ahora(), texto(cuerpo.version, 16), texto(cuerpo.plataforma, 16), cuerpo.instalada === true ? 1 : 0, p.id);
+    q('INSERT OR IGNORE INTO uso_dias (persona, dia) VALUES (?, ?)').run(p.id, hoy);
+    // las secciones se cuentan en total, sin decir de quién son
+    for (const s of SECCIONES) {
+      const n = Math.min(50, Math.floor(Number(cuerpo.secciones?.[s]) || 0));
+      if (n > 0) q('INSERT INTO uso_secciones (dia, seccion, n) VALUES (?, ?, ?) ON CONFLICT (dia, seccion) DO UPDATE SET n = n + excluded.n').run(hoy, s, n);
+    }
+    return publica(persona(p.id));
+  }
+
+  // ---------------- Administrador
+  function entrar(cuerpo, ip) {
+    if (!limiteAdmin(ip, ahora()) || !limiteAdminTotal('todos', ahora())) fallo(429, 'Demasiados intentos. Espera 15 minutos.');
+    const a = q('SELECT * FROM admin WHERE id = 1').get();
+    if (!a) fallo(503, 'El administrador aún no está configurado en el servidor');
+    const claveBien = S.claveCorrecta(String(cuerpo.clave ?? '').slice(0, 200), a.clave);
+    const paso = S.comprobarTotp(a.secreto, cuerpo.codigo, ahora(), a.ultimo_paso);
+    if (!claveBien || paso === null) { anotar('admin-fallo'); fallo(403, 'Contraseña o código incorrectos'); }
+    q('UPDATE admin SET ultimo_paso = ? WHERE id = 1').run(paso);
+    const llave = S.nuevaLlave();
+    q('DELETE FROM admin_sesiones WHERE caduca < ?').run(ahora());
+    q('INSERT INTO admin_sesiones (hash, caduca) VALUES (?, ?)').run(S.huella(llave), ahora() + SESION_ADMIN);
+    anotar('admin-entra');
+    return { llave, caduca: ahora() + SESION_ADMIN };
+  }
+  function resumen() {
+    const hace = (d) => dia(ahora() - d * DIA);
+    const activos = (d) => q('SELECT COUNT(DISTINCT persona) n FROM uso_dias WHERE dia > ?').get(hace(d)).n;
+    return {
+      personas: q(`SELECT p.id, p.nombre, p.tipo, p.zona, p.relevo, p.puesto, p.rol, p.rol_pedido AS rolPedido, p.estado, p.cambio, p.alta, p.ultimo_uso AS ultimoUso, p.version, p.plataforma, p.instalada,
+        (SELECT COUNT(*) FROM uso_dias u WHERE u.persona = p.id AND u.dia > ?) AS dias30 FROM personas p ORDER BY p.nombre COLLATE NOCASE`).all(hace(30))
+        .map((p) => ({ ...p, cambio: p.cambio ? JSON.parse(p.cambio) : null, instalada: !!p.instalada })),
+      invitaciones: q("SELECT nota, caduca FROM codigos WHERE clase = 'invitacion' AND usado IS NULL AND caduca > ? ORDER BY creado DESC").all(ahora()),
+      activos7: activos(7), activos30: activos(30),
+      secciones: q('SELECT seccion, SUM(n) n FROM uso_secciones WHERE dia > ? GROUP BY seccion ORDER BY n DESC').all(hace(30)),
+    };
+  }
+  function accionPersona(id, accion) {
+    return todoONada(db, () => {
+      const p = persona(id);
+      if (accion === 'aprobar') {
+        if (p.cambio) {
+          const f = JSON.parse(p.cambio);
+          q('UPDATE personas SET nombre = ?, tipo = ?, zona = ?, relevo = ?, puesto = ?, rol = ?, rol_pedido = NULL, cambio = NULL WHERE id = ?').run(f.nombre, f.tipo, f.zona, f.relevo, f.puesto, f.rol, id);
+        } else if (p.estado === 'pendiente') q("UPDATE personas SET estado = 'activa', rol = rol_pedido, rol_pedido = NULL WHERE id = ?").run(id);
+        else fallo(409, 'No hay nada que aprobar');
+      } else if (accion === 'rechazar') {
+        if (p.cambio) q('UPDATE personas SET cambio = NULL WHERE id = ?').run(id);
+        else if (p.estado === 'pendiente') q('DELETE FROM personas WHERE id = ?').run(id);
+        else fallo(409, 'No hay nada que rechazar');
+      } else if (accion === 'bloquear') {
+        q("UPDATE personas SET estado = 'bloqueada', rol = NULL, cambio = NULL WHERE id = ?").run(id);
+        q('DELETE FROM sesiones WHERE persona = ?').run(id);
+        q('DELETE FROM codigos WHERE persona = ?').run(id);
+      } else if (accion === 'desbloquear') {
+        if (p.estado !== 'bloqueada') fallo(409, 'No está bloqueada');
+        q("UPDATE personas SET estado = 'activa' WHERE id = ?").run(id); // vuelve sin mando y necesita código de recuperación
+      } else if (accion === 'quitar-mando') q('UPDATE personas SET rol = NULL, rol_pedido = NULL WHERE id = ?').run(id);
+      else if (accion === 'recuperacion') {
+        if (p.estado === 'bloqueada') fallo(409, 'Primero hay que desbloquearla');
+        q("DELETE FROM codigos WHERE persona = ? AND clase = 'recuperacion'").run(id);
+        anotar('codigo-recuperacion', id);
+        return nuevoCodigo('recuperacion', { personaId: id, dias: 2 });
+      } else if (accion === 'borrar') q('DELETE FROM personas WHERE id = ?').run(id);
+      else fallo(404, 'Acción desconocida');
+      // tras borrar no se guarda quién era
+      anotar(accion, accion === 'borrar' ? null : id);
+      return { hecho: true };
+    });
+  }
+
+  // ---------------- Peticiones
+  function quien(llave) {
+    const p = llave && q('SELECT p.* FROM sesiones s JOIN personas p ON p.id = s.persona WHERE s.hash = ?').get(S.huella(llave));
+    if (!p || p.estado === 'bloqueada') fallo(401, 'Hay que volver a conectar este móvil');
+    return p;
+  }
+  function exigirAdmin(llave) {
+    const a = llave && q('SELECT caduca FROM admin_sesiones WHERE hash = ?').get(S.huella(llave));
+    if (!a || a.caduca < ahora()) fallo(401, 'La sesión ha caducado');
+  }
+
+  function atender(metodo, ruta, llave, cuerpo, ip) {
+    if (metodo === 'GET' && ruta === '/v1/salud') return { bien: true };
+    if (metodo === 'POST' && ruta === '/v1/alta') return alta(cuerpo, ip);
+    if (metodo === 'POST' && ruta === '/v1/recuperar') return recuperar(cuerpo, ip);
+    if (metodo === 'GET' && ruta === '/v1/yo') return publica(quien(llave));
+    if (metodo === 'POST' && ruta === '/v1/yo/cambios') return pedirCambio(quien(llave), cuerpo);
+    if (metodo === 'POST' && ruta === '/v1/uso') return uso(quien(llave), cuerpo);
+    if (metodo === 'DELETE' && ruta === '/v1/yo') { const p = quien(llave); q('DELETE FROM personas WHERE id = ?').run(p.id); anotar('se-borra'); return { hecho: true }; }
+    if (metodo === 'POST' && ruta === '/v1/admin/entrar') return entrar(cuerpo, ip);
+    if (ruta.startsWith('/v1/admin/')) {
+      exigirAdmin(llave);
+      if (metodo === 'GET' && ruta === '/v1/admin/resumen') return resumen();
+      if (metodo === 'POST' && ruta === '/v1/admin/invitaciones') { anotar('invitacion'); return nuevoCodigo('invitacion', { nota: cuerpo.nota, dias: 14 }); }
+      if (metodo === 'POST' && ruta === '/v1/admin/salir') { q('DELETE FROM admin_sesiones WHERE hash = ?').run(S.huella(llave)); return { hecho: true }; }
+      const m = ruta.match(/^\/v1\/admin\/personas\/([\w-]{1,40})\/([a-z-]{1,20})$/);
+      if (metodo === 'POST' && m) return accionPersona(m[1], m[2]);
+    }
+    return fallo(404, 'No existe');
+  }
+
+  /** Borra lo que ya no hace falta guardar */
+  function limpiar() {
+    q('DELETE FROM codigos WHERE caduca < ?').run(ahora() - 7 * DIA);
+    q('DELETE FROM uso_dias WHERE dia < ?').run(dia(ahora() - 90 * DIA));
+    q('DELETE FROM uso_secciones WHERE dia < ?').run(dia(ahora() - 90 * DIA));
+    q('DELETE FROM historial WHERE fecha < ?').run(ahora() - 365 * DIA);
+  }
+
+  async function manejar(req, res) {
+    const origen = req.headers.origin;
+    const cab = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin' };
+    if (origen && origenes.includes(origen)) cab['Access-Control-Allow-Origin'] = origen;
+    const responder = (estado, datos) => { res.writeHead(estado, cab); res.end(datos === undefined ? '' : JSON.stringify(datos)); };
+    try {
+      if (origen && !origenes.includes(origen)) return responder(403, { error: 'Origen no permitido' });
+      if (req.method === 'OPTIONS') {
+        Object.assign(cab, { 'Access-Control-Allow-Methods': 'GET, POST, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' });
+        return responder(204);
+      }
+      // La dirección real solo se cree si la pone el túnel, que entra desde la propia máquina
+      const local = /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
+      const ip = (local && req.headers['cf-connecting-ip']) || req.socket.remoteAddress || '?';
+      if (!limiteGeneral(ip, ahora())) fallo(429, 'Demasiadas peticiones');
+      let cuerpo = {};
+      if (req.method === 'POST') {
+        if (!String(req.headers['content-type']).startsWith('application/json')) fallo(415, 'Formato no válido');
+        const trozos = [];
+        let tam = 0;
+        for await (const t of req) { tam += t.length; if (tam > MAX_CUERPO) fallo(413, 'Demasiado grande'); trozos.push(t); }
+        try { cuerpo = JSON.parse(Buffer.concat(trozos).toString('utf8') || '{}'); } catch { fallo(400, 'Formato no válido'); }
+        if (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) fallo(400, 'Formato no válido');
+      }
+      const llave = /^Bearer ([\w-]{20,100})$/.exec(req.headers.authorization || '')?.[1];
+      const ruta = new URL(req.url, 'http://x').pathname;
+      return responder(200, atender(req.method, ruta, llave, cuerpo, ip));
+    } catch (e) {
+      if (e instanceof Fallo) return responder(e.estado, { error: e.message });
+      console.error(e);
+      return responder(500, { error: 'Error del servidor' });
+    }
+  }
+  return { manejar, limpiar };
+}

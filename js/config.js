@@ -5,6 +5,10 @@ export const VERSION = '3.6.0';
 // Mientras esté vacía, la app funciona igual pero no envía nada.
 export const URL_REGISTRO = 'https://script.google.com/macros/s/AKfycbxIGJf6MSIkgjElwHisPJZY3thUxn66W2biFlsPY0KACkN80mF4_Lr82qLLAmJxQ0_AMQ/exec';
 
+// Servidor propio (cuentas, aprobación y panel). VACÍO = sin conexión: la app no cambia. Al ponerlo, añadir la
+// misma dirección a connect-src en index.html. Ver servidor/LEEME.md.
+export const URL_SERVIDOR = '';
+
 // Buzón de las sugerencias de mejora. VACÍO = envío sin activar: el botón Enviar guarda un borrador y no manda nada.
 // Para activarlo: pegar apps-script/Code.gs en Google, ejecutar prepararSugerencias, publicar versión nueva de la
 // implementación y poner aquí URL_REGISTRO (el día de mañana, el buzón de la fábrica).

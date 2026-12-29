@@ -1,0 +1,35 @@
+// Base de datos (SQLite, incluida en Node). Un solo archivo: fácil de copiar y de mudar.
+import { DatabaseSync } from 'node:sqlite';
+
+export function abrirBase(ruta = ':memory:') {
+  const db = new DatabaseSync(ruta);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+    PRAGMA busy_timeout = 5000;
+    CREATE TABLE IF NOT EXISTS personas (
+      id TEXT PRIMARY KEY, nombre TEXT NOT NULL, tipo TEXT NOT NULL, zona TEXT NOT NULL, relevo TEXT, puesto TEXT NOT NULL DEFAULT '',
+      rol TEXT, rol_pedido TEXT, estado TEXT NOT NULL DEFAULT 'pendiente', cambio TEXT,
+      alta INTEGER NOT NULL, ultimo_uso INTEGER, version TEXT, plataforma TEXT, instalada INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS sesiones (
+      hash TEXT PRIMARY KEY, persona TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE, creada INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS codigos (
+      hash TEXT PRIMARY KEY, clase TEXT NOT NULL, persona TEXT REFERENCES personas(id) ON DELETE CASCADE,
+      nota TEXT NOT NULL DEFAULT '', creado INTEGER NOT NULL, caduca INTEGER NOT NULL, usado INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS uso_dias (persona TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE, dia TEXT NOT NULL, PRIMARY KEY (persona, dia));
+    CREATE TABLE IF NOT EXISTS uso_secciones (dia TEXT NOT NULL, seccion TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (dia, seccion));
+    CREATE TABLE IF NOT EXISTS admin (id INTEGER PRIMARY KEY CHECK (id = 1), clave TEXT NOT NULL, secreto TEXT NOT NULL, ultimo_paso INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS admin_sesiones (hash TEXT PRIMARY KEY, caduca INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS historial (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, accion TEXT NOT NULL, persona TEXT, detalle TEXT NOT NULL DEFAULT '');
+  `);
+  return db;
+}
+
+/** Varias escrituras que se hacen todas o ninguna */
+export function todoONada(db, fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
