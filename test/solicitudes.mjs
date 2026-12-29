@@ -102,6 +102,18 @@ db.prepare("UPDATE turnos SET estado = 'quitada', version = version + 1 WHERE fe
 await SO.refrescar();
 assert.deepEqual(E.jornadas().map((j) => j.fecha), ['2027-04-07']);
 assert.match(SO.recogerAvisos()[0], /quitado/);
+// quitar y volver a asignar el mismo turno entre dos sincronizaciones no lo hace desaparecer
+poner('2027-04-12');
+await SO.refrescar();
+db.prepare("UPDATE turnos SET estado = 'quitada', version = version + 1 WHERE fecha = '2027-04-12'").run();
+poner('2027-04-12');
+await SO.refrescar();
+assert.equal(E.jornadas().filter((j) => j.fecha === '2027-04-12').length, 1);
+// con 16 horas ya apuntadas no se añade un tercer turno
+E.guardarTodas([...E.jornadas(), { fecha: '2027-04-14', turno: 'T', origen: 'propio' }, { fecha: '2027-04-14', turno: 'N', origen: 'propio' }]);
+poner('2027-04-14');
+await SO.refrescar();
+assert.equal(E.jornadas().filter((j) => j.fecha === '2027-04-14').length, 2);
 
 srv.close();
 await rm(raiz, { recursive: true, force: true });

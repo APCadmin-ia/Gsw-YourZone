@@ -9,7 +9,7 @@ import { fusionarAsignaciones } from './asignaciones.js';
 import { perfil, relevoEn } from './usuario.js';
 import { leer, escribir } from './almacen.js';
 
-const cache = () => ({ mias: [], equipo: null, cola: [], avisos: [], turnos: { mias: [], noPuedo: [], equipo: null }, ...leer(S.K_SOL, {}) });
+const cache = () => ({ mias: [], equipo: null, cola: [], avisos: [], choques: [], turnos: { mias: [], noPuedo: [], equipo: null }, ...leer(S.K_SOL, {}) });
 
 /** Cuenta aprobada en el servidor, o null */
 export function activa() {
@@ -40,8 +40,23 @@ function aplicarTurnos(c) {
     puestoId: t.puesto, puesto: puestoPorId(t.puesto)?.nombre || '', actualizado: new Date().toISOString(),
     estado: t.estado === 'pendiente' || t.estado === 'aceptada' ? 'asignado' : 'cancelado',
   })) // si ya había apuntado ese turno por su cuenta, se respeta lo suyo
-    .filter((a) => !antes.some((j) => j.fecha === a.fecha && j.turno === a.turno && j.asignacion !== a.id));
-  const { lista, avisos } = fusionarAsignaciones(antes, llegan, 'yo');
+    .filter((a) => !antes.some((j) => j.fecha === a.fecha && j.turno === a.turno && !j.asignacion))
+    // primero lo que se quita: así cabe lo que se ha vuelto a asignar ese mismo día
+    .sort((a, b) => (a.estado === 'cancelado' ? 0 : 1) - (b.estado === 'cancelado' ? 0 : 1));
+  // no se pasa del máximo de horas del día: lo que no cabe se avisa una vez y no se apunta
+  const caben = [], choques = [];
+  let provisional = fusionarAsignaciones(antes, llegan.filter((a) => a.estado === 'cancelado'), 'yo').lista;
+  for (const a of llegan) {
+    if (a.estado !== 'cancelado' && !provisional.some((j) => j.asignacion === a.id)) {
+      const horas = provisional.filter((j) => j.fecha === a.fecha && !j.anulado).reduce((s, j) => s + j.horas + j.extra, 0);
+      if (horas + 8 > E.HORAS_MAX_DIA) { choques.push(a); continue; }
+      provisional = [...provisional, { asignacion: a.id, fecha: a.fecha, horas: 8, extra: 0 }];
+    }
+    caben.push(a);
+  }
+  for (const a of choques.filter((x) => !c.choques.includes(x.id))) c.avisos.push(`El turno del ${D.fechaCorta(D.deIso(a.fecha))} no cabe en tus días: pasarías de ${E.HORAS_MAX_DIA} horas`);
+  c.choques = choques.map((a) => a.id);
+  const { lista, avisos } = fusionarAsignaciones(antes, caben, 'yo');
   if (JSON.stringify(lista) !== JSON.stringify(antes)) E.guardarTodas(lista);
   const nuevos = avisos.filter((a) => a.tipo === 'nuevo').length;
   if (nuevos) c.avisos.push(nuevos === 1 ? 'Te han asignado un día' : `Te han asignado ${nuevos} días`);

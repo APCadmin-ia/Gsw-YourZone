@@ -370,7 +370,7 @@ function pintarEventuales(c) {
 function disponible(ev, dias, e) {
   const n = Q.diasLibresDe(ev, dias, e).length;
   if (n === dias.length) return { clase: 'si', texto: 'Disponible', n };
-  return { clase: n ? 'parte' : 'no', texto: n ? `Libre ${n} de ${dias.length} días` : dias.length === 1 ? 'Ya tiene turno' : 'No disponible', n };
+  return { clase: n ? 'parte' : 'no', texto: n ? `Libre ${n} de ${dias.length} días` : dias.length === 1 && !Q.real() ? 'Ya tiene turno' : 'No disponible', n };
 }
 
 /** Todos los eventuales: si pueden (hoy, o los días seleccionados) y los días que llevan en el mes que se ve */
@@ -451,7 +451,7 @@ function hojaAsignar(c, fechas) {
 
   const v = h(`<div class="form-hoja"><h3>${esc(titulo)}</h3><div class="sub">${esc(sub)}</div>
     ${hechas.length ? `<span class="etiqueta-mini">Asignados</span><div class="tarjeta">${hechas.map((a) => fila(nombreEv(a.eventual), `${fechas.length > 1 ? corta(a.fecha) + ' · ' : ''}${D.NOMBRE_TURNO[a.turno]} · ${nombrePuesto(a)}${m.rol === 'jefe' ? ` · ${a.zona}` : ''}${a.estado ? ` · ${RESPUESTA[a.estado]}` : ''}`,
-    `<button type="button" class="chip" data-q="${esc(a.eventual)}" data-f="${a.fecha}">Quitar</button>`)).join('')}</div>` : ''}
+    `<button type="button" class="chip" data-q="${esc(a.eventual)}" data-f="${a.fecha}" data-id="${esc(a.id ?? '')}">Quitar</button>`)).join('')}</div>` : ''}
     ${noPueden.length ? `<span class="etiqueta-mini">Han dicho que no pueden</span><div class="tarjeta">${noPueden.map((a) => fila(nombreEv(a.eventual), `${corta(a.fecha)} · ${D.NOMBRE_TURNO[a.turno]} · ${a.zona}`)).join('')}</div>` : ''}
     ${libres.length ? `<span class="etiqueta-mini">Turno</span>
     <div class="eq-chips" data-turnos>${TURNOS.map((t) => `<button type="button" class="chip" data-t="${t}">${D.NOMBRE_TURNO[t]}</button>`).join('')}</div>
@@ -486,7 +486,7 @@ function hojaAsignar(c, fechas) {
     else if (b.dataset.ev) { elegido = b.dataset.ev; vibrar(5); marcar(); }
     else if (b.dataset.q) {
       b.disabled = true;
-      try { await Q.quitarAsignacion(b.dataset.q, b.dataset.f); toast('Quitado'); } catch (err) { toast(err.message); }
+      try { await Q.quitarAsignacion(b.dataset.q, b.dataset.f, b.dataset.id); toast('Quitado'); } catch (err) { toast(err.message); }
       repintar(); hojaAsignar(c, fechas);
     }
     else if (b.id === 'eq-ok') {

@@ -415,8 +415,8 @@ function alCambiarSolicitudes() {
     pintarMeses();
     const p = perfil();
     const eventual = p?.tipo === 'eventual' ? VE.panelesEventual(refrescarCal) : [];
-    for (const [id, nuevo] of [['g-solicitudes', panelSolicitudes], ['g-libres', () => (p?.tipo === 'relevos' ? panelDiasLibres(p.relevo) : null)],
-      ['g-turnos', panelTurnos], ['g-contador', () => eventual[0]], ['g-proximos', () => eventual[1]]]) {
+    for (const [id, nuevo] of [['g-solicitudes', () => (p?.tipo === 'relevos' ? panelSolicitudes() : null)], ['g-libres', () => (p?.tipo === 'relevos' ? panelDiasLibres(p.relevo) : null)],
+      ['g-turnos', () => (p?.tipo === 'eventual' ? panelTurnos() : null)], ['g-contador', () => eventual[0]], ['g-proximos', () => eventual[1]]]) {
       const viejo = document.getElementById(id), n = nuevo();
       if (n && viejo) { n.open = viejo.open || n.open; viejo.replaceWith(n); }
       else if (n) $('#cal-extras')?.prepend(n); // aún no estaba: el alta se acaba de aprobar

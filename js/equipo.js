@@ -168,11 +168,9 @@ export function asignar(evId, fechas, turno, por, { zona, puesto = '' } = {}) {
   guardar(e);
   return libres.length;
 }
-export function quitarAsignacion(evId, fecha) {
-  if (real()) {
-    const a = estado().asignaciones.find((x) => x.eventual === evId && x.fecha === fecha);
-    return a ? SO.quitarTurno(a.id) : Promise.resolve();
-  }
+export function quitarAsignacion(evId, fecha, id) {
+  // con servidor se quita exactamente el turno que se estaba viendo, no el que haya ahora ese día
+  if (real()) return id ? SO.quitarTurno(id) : Promise.resolve();
   const e = estado();
   e.asignaciones = e.asignaciones.filter((a) => !(a.eventual === evId && a.fecha === fecha));
   guardar(e);
