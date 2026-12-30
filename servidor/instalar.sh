@@ -19,7 +19,10 @@ principal() {
   [ -n "$R" ] || [ "$(id -u)" = 0 ] || { echo 'Ejecútalo como administrador: sudo bash ...'; exit 1; }
   [ "$(uname -m)" = x86_64 ] || { echo 'Este instalador es para servidores de 64 bits (x86_64).'; exit 1; }
   for c in curl tar sha256sum systemctl runuser ss; do command -v "$c" >/dev/null || { echo "Falta «$c» en el servidor. No se ha cambiado nada."; exit 1; }; done
-  if ! systemctl is-active --quiet gsw-prueba.service && ss -ltnH | awk '{print $4}' | grep -q ':18900$'; then
+  local ESCUCHA
+  ESCUCHA="$(ss -ltnH)" || { echo 'No se ha podido ver qué puertos están ocupados. No se ha cambiado nada.'; exit 1; }
+  ESCUCHA="$(awk '{print $4}' <<<"$ESCUCHA")"
+  if ! systemctl is-active --quiet gsw-prueba.service && grep -q ':18900$' <<<"$ESCUCHA"; then
     echo 'Otro programa ya usa el puerto 18900. No se ha cambiado nada.'; exit 1
   fi
 
@@ -34,7 +37,7 @@ principal() {
         echo 'Este servidor no tiene una dirección pública propia. No se ha cambiado nada.'; exit 1 ;;
     esac
     NOMBRE="${IP//./-}.sslip.io"
-    if ! systemctl is-active --quiet gsw-web.service && ss -ltnH | awk '{print $4}' | grep -Eq ':(80|443)$'; then
+    if ! systemctl is-active --quiet gsw-web.service && grep -Eq ':(80|443)$' <<<"$ESCUCHA"; then
       echo 'Otro programa del servidor ya usa el puerto 80 o el 443. No se ha cambiado nada.'; exit 1
     fi
   fi
@@ -142,10 +145,14 @@ ORDEN
 printf 'Se borrará la prueba de GSW YourZone CON SUS DATOS. Escribe BORRAR para seguir: '
 read -r r; [ "$r" = BORRAR ] || { echo 'No se ha borrado nada.'; exit 0; }
 systemctl disable --now gsw-tunel.service gsw-prueba.service
-if [ -e /etc/systemd/system/gsw-web.service ]; then systemctl disable --now gsw-web.service; fi
-# solo las reglas del cortafuegos que puso este instalador
-for p in $(cat /opt/gsw-yourzone/puertos-abiertos 2>/dev/null); do ufw delete allow "$p/tcp"; done
-rm -f /etc/systemd/system/gsw-tunel.service /etc/systemd/system/gsw-prueba.service /etc/systemd/system/gsw-web.service
+if grep -q 'GSW YourZone' /etc/systemd/system/gsw-web.service 2>/dev/null; then
+  systemctl disable --now gsw-web.service; rm -f /etc/systemd/system/gsw-web.service
+fi
+# solo las reglas del cortafuegos que siguen llevando nuestro nombre
+for p in $(cat /opt/gsw-yourzone/puertos-abiertos 2>/dev/null); do
+  if LC_ALL=C ufw status | grep -Eq "^$p/tcp +ALLOW.*# GSW YourZone"; then ufw delete allow "$p/tcp"; fi
+done
+rm -f /etc/systemd/system/gsw-tunel.service /etc/systemd/system/gsw-prueba.service
 systemctl daemon-reload
 rm -rf /opt/gsw-yourzone /var/lib/gsw-yourzone
 userdel gsw-yourzone
@@ -197,6 +204,18 @@ ORDEN
   if [ -n "$d" ]; then echo "LISTO. Abre en el móvil:  $d"; else echo 'Instalado. La dirección tarda un poco: escribe  gsw-direccion  en un minuto.'; fi
   echo 'Para volver a verla:  gsw-direccion      Para quitarlo todo:  sudo gsw-quitar'
 }
+# Para el servidor web y cierra lo que se haya abierto ahora (nada de lo que ya estaba)
+deshacer_fija() {
+  [ ! -f "$APP/direccion-fija" ] || return 0
+  systemctl disable --now --quiet gsw-web.service 2>/dev/null || true
+  local p
+  for p in $NUEVOS; do
+    if LC_ALL=C ufw status | grep -Eq "^$p/tcp +ALLOW.*# GSW YourZone"; then ufw delete allow "$p/tcp" >/dev/null || true; fi
+    sed -i "/^$p\$/d" "$APP/puertos-abiertos"
+  done
+  NUEVOS=''
+}
+
 # Usa las variables de «principal». Si no consigue el certificado, lo deja todo como estaba.
 direccion_fija() {
   echo '5/5 Poniendo la dirección fija (pide el certificado; puede tardar unos minutos)...'
@@ -242,22 +261,24 @@ $CERRADO
 WantedBy=multi-user.target
 UNIDAD
   # si el servidor tiene cortafuegos propio, se abren solo estos dos puertos y se apunta cuáles
-  local nuevos='' p
+  local p
+  NUEVOS=''
+  trap 'deshacer_fija; rm -rf "$TMP"; exit 1' INT TERM HUP
   if command -v ufw >/dev/null && LC_ALL=C ufw status | grep -q '^Status: active'; then
     for p in 80 443; do
       LC_ALL=C ufw status | grep -Eq "^$p(/tcp)? +ALLOW" && continue
-      ufw allow "$p/tcp" comment 'GSW YourZone' >/dev/null && { nuevos="$nuevos $p"; echo "$p" >> "$APP/puertos-abiertos"; }
+      # se apunta antes de abrir: así nunca queda abierto sin saber que fue cosa nuestra
+      NUEVOS="$NUEVOS $p"; echo "$p" >> "$APP/puertos-abiertos"
+      ufw allow "$p/tcp" comment 'GSW YourZone' >/dev/null || echo "    No se ha podido abrir el puerto $p en el cortafuegos."
     done
   fi
-  systemctl daemon-reload
-  systemctl enable --quiet gsw-web.service
-  systemctl restart gsw-web.service
-
   local bien=0
-  for _ in $(seq 1 60); do
-    curl -fsS -m 5 -o /dev/null "https://$NOMBRE/v1/salud" 2>/dev/null && { bien=1; break; }
-    sleep 3
-  done
+  if systemctl daemon-reload && systemctl enable --quiet gsw-web.service && systemctl restart gsw-web.service; then
+    for _ in $(seq 1 60); do
+      curl -fsS -m 5 -o /dev/null "https://$NOMBRE/v1/salud" 2>/dev/null && { bien=1; break; }
+      sleep 3
+    done
+  fi
   echo
   if [ "$bien" = 1 ]; then
     echo "https://$NOMBRE" > "$APP/direccion-fija"
@@ -271,8 +292,7 @@ UNIDAD
   if [ -f "$APP/direccion-fija" ]; then
     echo 'Se deja en marcha para que lo siga intentando. Manda captura de esto.'
   else
-    systemctl disable --now --quiet gsw-web.service 2>/dev/null || true
-    for p in $nuevos; do ufw delete allow "$p/tcp" >/dev/null; sed -i "/^$p\$/d" "$APP/puertos-abiertos"; done
+    deshacer_fija
     echo 'Se ha dejado como estaba. Manda captura de esto.'
   fi
   return 1
