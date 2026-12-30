@@ -291,6 +291,27 @@ await t('las sugerencias llegan al panel con fotos y su estado vuelve a quien la
   assert.equal(estado.datos.estados[0].estado, 'aprobada');
   assert.equal((await enviar(otroAdj, { tipo: 'estado_sugerencias', consultas: [{ id: s.id }] })).datos.estados.length, 0);
 });
+await t('la app de prueba solo entrega sus archivos y queda conectada a este servidor', async () => {
+  const { crearEstatico } = await import('../servidor/estatico.mjs');
+  const { fileURLToPath } = await import('node:url');
+  const web = createServer(crearEstatico(fileURLToPath(new URL('..', import.meta.url)), 'abc1234'));
+  await new Promise((ok) => web.listen(0, '127.0.0.1', ok));
+  const ver = async (ruta) => { const r = await fetch(`http://127.0.0.1:${web.address().port}${ruta}`); return { estado: r.status, texto: await r.text() }; };
+  assert.equal((await ver('/')).estado, 200);
+  assert.match((await ver('/js/config.js')).texto, /URL_SERVIDOR = globalThis\.location\?\.origin;[^]*/);
+  assert.match((await ver('/js/config.js')).texto, /URL_REGISTRO = '';/);
+  assert.match((await ver('/sw.js')).texto, /-prueba-abc1234'/);
+  for (const r of ['/servidor/app.mjs', '/.ai/ESTADO.md', '/test/servidor.mjs', '/js/../servidor/app.mjs', '/js/%2e%2e/servidor/app.mjs', '/js%2f..%2f.git/config', '/package.json', '/js/']) assert.equal((await ver(r)).estado, 404, r);
+  // todo lo que la app guarda para funcionar sin conexión tiene que estar permitido
+  const lista = (await ver('/sw.js')).texto.match(/const ARCHIVOS = \[([^\]]+)\]/)[1].match(/'[^']+'/g).map((x) => x.slice(1, -1));
+  for (const f of lista) assert.equal((await ver('/' + f.replace(/^\.\//, ''))).estado, 200, f);
+  web.close();
+});
+await t('desde su propia dirección se puede hablar con el servidor, y desde otra no', async () => {
+  const host = new URL(URL0).host;
+  assert.equal((await pedir('GET', '/v1/salud', { origen: `https://${host}` })).estado, 200);
+  assert.equal((await pedir('GET', '/v1/salud', { origen: 'https://otra.web' })).estado, 403);
+});
 await t('la sesión del panel caduca', async () => { reloj += 3 * 36e5; assert.equal((await pedir('GET', '/v1/admin/resumen', { llave: admin })).estado, 401); });
 
 srv.close();

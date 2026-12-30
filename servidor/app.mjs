@@ -259,10 +259,12 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
   async function manejar(req, res) {
     const origen = req.headers.origin;
     const cab = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin' };
-    if (origen && origenes.includes(origen)) cab['Access-Control-Allow-Origin'] = origen;
+    // la app servida por este mismo servidor (instalación de prueba) siempre puede hablar con él
+    const permitido = !!origen && (origenes.includes(origen) || origen === `https://${req.headers.host}`);
+    if (permitido) cab['Access-Control-Allow-Origin'] = origen;
     const responder = (estado, datos) => { res.writeHead(estado, cab); res.end(datos === undefined ? '' : JSON.stringify(datos)); };
     try {
-      if (origen && !origenes.includes(origen)) return responder(403, { error: 'Origen no permitido' });
+      if (origen && !permitido) return responder(403, { error: 'Origen no permitido' });
       if (req.method === 'OPTIONS') {
         Object.assign(cab, { 'Access-Control-Allow-Methods': 'GET, POST, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' });
         return responder(204);
