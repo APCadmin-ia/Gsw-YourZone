@@ -174,18 +174,27 @@ como test -f "$D/copias/gsw-$f.db" || { echo 'No hay copia de ese día. No se ha
 printf 'Se perderá lo posterior a esa copia (también bloqueos y bajas de personas). Escribe RESTAURAR para seguir: '
 read -r r; [ "$r" = RESTAURAR ] || { echo 'No se ha cambiado nada.'; exit 0; }
 # antes de tocar nada se comprueba que la copia está entera
-como /opt/gsw-yourzone/node/bin/node --no-warnings -e "const {DatabaseSync}=require('node:sqlite');const d=new DatabaseSync(process.argv[1],{readOnly:true});if(d.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')process.exit(1);d.prepare('SELECT COUNT(*) FROM personas').get()" "$D/copias/gsw-$f.db" \
+como /opt/gsw-yourzone/node/bin/node --no-warnings -e "const {DatabaseSync}=require('node:sqlite');const d=new DatabaseSync(process.argv[1],{readOnly:true});if(d.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')process.exit(1);d.prepare('SELECT COUNT(*) FROM personas').get()" "$D/copias/gsw-$f.db" 2>/dev/null \
   || { echo 'Esa copia está dañada. No se ha cambiado nada.'; exit 1; }
 systemctl stop gsw-prueba.service || { echo 'No se ha podido parar el programa. No se ha cambiado nada.'; exit 1; }
 # lo que había se guarda aparte, por si hiciera falta
 previo="$D/antes-de-restaurar-$(date +%Y%m%d-%H%M%S)"
-if como mkdir -m 700 "$previo" && como sh -c 'cp -p "$1"/gsw.db* "$2"/' x "$D" "$previo" && como cp "$D/copias/gsw-$f.db" "$D/gsw.db.nueva"; then
-  como rm -f "$D/gsw.db-wal" "$D/gsw.db-shm" && como mv "$D/gsw.db.nueva" "$D/gsw.db" \
-    && echo "Hecho. Los datos de antes están en $previo" || echo "Algo ha fallado. Los datos de antes están en $previo: manda captura de esto."
+# los móviles que ya no tenían acceso no lo recuperan: solo siguen los que están conectados ahora
+LIMPIAR="const {DatabaseSync}=require('node:sqlite');const [n,a]=process.argv.slice(1);const d=new DatabaseSync(n);d.exec('DELETE FROM admin_sesiones; DELETE FROM codigos');try{d.prepare('ATTACH ? AS antes').run(a);d.exec('DELETE FROM sesiones WHERE hash NOT IN (SELECT hash FROM antes.sesiones)')}catch(e){d.exec('DELETE FROM sesiones')}d.close()"
+fallo=1
+if como mkdir -m 700 "$previo" && como sh -c 'cp -p "$1"/gsw.db* "$2"/' x "$D" "$previo" && como cp "$D/copias/gsw-$f.db" "$D/gsw.db.nueva" \
+  && como /opt/gsw-yourzone/node/bin/node --no-warnings -e "$LIMPIAR" "$D/gsw.db.nueva" "$previo/gsw.db"; then
+  if como rm -f "$D/gsw.db-wal" "$D/gsw.db-shm" && como mv "$D/gsw.db.nueva" "$D/gsw.db"; then
+    fallo=0; echo "Hecho. Los datos de antes están en $previo"
+  else
+    como sh -c 'cp -p "$2"/gsw.db* "$1"/' x "$D" "$previo"
+    echo "Algo ha fallado y se ha vuelto a lo que había. Manda captura de esto."
+  fi
 else
   echo 'No se ha podido. Los datos siguen como estaban.'
 fi
 systemctl start gsw-prueba.service
+exit "$fallo"
 ORDEN
   chmod 755 "$ORD/gsw-direccion" "$ORD/gsw-quitar" "$ORD/gsw-restaurar"
 
