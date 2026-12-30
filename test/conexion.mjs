@@ -36,3 +36,14 @@ await assert.rejects(S.conectar('MALO'), /ya está conectado/);
 assert.equal(S.conexion().llave, buena);
 assert.ok(S.conexion().llave && S.conexion().yo);
 console.log('Conexión: 3 pruebas correctas.');
+
+// La copia sin conexión de la app no toca lo que se pide al servidor, aunque esté en la misma dirección
+const { readFileSync } = await import('node:fs');
+const manejadores = {};
+new Function('self', 'location', 'caches', 'fetch', readFileSync(new URL('../sw.js', import.meta.url), 'utf8'))(
+  { addEventListener: (n, f) => { manejadores[n] = f; } }, { origin: 'https://prueba.example' },
+  { match: async () => undefined, open: async () => ({ put() {} }) }, async () => ({ ok: false }));
+const atendida = (ruta) => { let si = false; manejadores.fetch({ request: { method: 'GET', url: 'https://prueba.example' + ruta }, respondWith: () => { si = true; } }); return si; };
+for (const ruta of ['/v1/salud', '/v1/solicitudes', '/v1/admin/resumen']) assert.equal(atendida(ruta), false, ruta);
+assert.equal(atendida('/js/app.js'), true);
+console.log('Copia sin conexión: el servidor queda fuera.');

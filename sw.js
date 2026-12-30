@@ -32,6 +32,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // Lo que se pide al servidor nunca se guarda (en la prueba vive en la misma dirección que la app)
+  if (url.pathname.startsWith('/v1/')) return;
   // Datos del calendario: primero red (para tener siempre la última versión), si no hay conexión, caché
   if (url.pathname.includes('/data/')) {
     // Solo se guardan respuestas correctas; si el servidor falla, se usa lo guardado
