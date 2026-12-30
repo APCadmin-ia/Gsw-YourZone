@@ -260,7 +260,8 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
     const origen = req.headers.origin;
     const cab = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin' };
     // la app servida por este mismo servidor (instalación de prueba) siempre puede hablar con él
-    const permitido = !!origen && (origenes.includes(origen) || origen === `https://${req.headers.host}`);
+    // `Sec-Fetch-Site` lo pone el navegador y una web ajena no puede falsearlo; vale aunque el túnel cambie el Host
+    const permitido = !!origen && (origenes.includes(origen) || origen === `https://${req.headers.host}` || req.headers['sec-fetch-site'] === 'same-origin');
     if (permitido) cab['Access-Control-Allow-Origin'] = origen;
     const responder = (estado, datos) => { res.writeHead(estado, cab); res.end(datos === undefined ? '' : JSON.stringify(datos)); };
     try {
