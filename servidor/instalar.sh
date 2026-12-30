@@ -257,6 +257,8 @@ UNIDAD
     done
   fi
   local bien=0
+  # si se corta a medias (Ctrl+C o se cierra la consola), no se deja el servidor web puesto
+  trap '[ -f "$APP/direccion-fija" ] || systemctl disable --now --quiet gsw-web.service; rm -rf "$TMP"; exit 1' INT TERM HUP
   if systemctl daemon-reload && systemctl enable --quiet gsw-web.service && systemctl restart gsw-web.service; then
     for _ in $(seq 1 60); do
       curl -fsS -m 5 -o /dev/null "https://$NOMBRE/v1/salud" 2>/dev/null && { bien=1; break; }

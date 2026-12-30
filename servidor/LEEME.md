@@ -23,6 +23,13 @@ inventadas. Crea el usuario `gsw-yourzone`, `/opt/gsw-yourzone`, `/var/lib/gsw-y
 `gsw-prueba` y `gsw-tunel` y las órdenes `gsw-direccion` y `gsw-quitar`. Para actualizar, poner el nuevo commit en
 `REF` y volver a ejecutarlo (conserva datos y dirección).
 
+### Dirección fija (`sudo bash instalar.sh fija`)
+La dirección gratuita de Cloudflare puede no llegar a publicarse (pasó el 30-dic: el túnel conecta y el nombre no existe).
+Con `fija`, el servidor atiende en `https://<IP-con-guiones>.sslip.io` con un servidor web propio (Caddy, usuario
+`gsw-yourzone`, servicio `gsw-web`) y certificado gratuito de Let's Encrypt. No cambia al reiniciar. **Abre los puertos
+80 y 443** y se niega a seguir si otro programa los usa. Si no consigue el certificado, deja todo como estaba.
+Depende de un tercero (sslip.io): vale para pruebas, no para el uso real. `gsw-quitar` no borra reglas del cortafuegos.
+
 ## Para usarlo de verdad (pendiente, con el visto bueno del propietario)
 - Dominio propio con túnel propio, `URL_SERVIDOR` en `js/config.js`, `connect-src` en `index.html` y subir `VERSION`.
 - Copia diaria cifrada fuera del servidor, probando que se recupera.
