@@ -34,7 +34,7 @@ export function exportar(db) {
     volcar(db, archivo);
     const copia = new DatabaseSync(archivo);
     // el último VACUUM evita que lo borrado siga escrito dentro del archivo
-    copia.exec('PRAGMA journal_mode = DELETE; DELETE FROM admin; DELETE FROM admin_sesiones; DELETE FROM codigos; DELETE FROM ajustes; DELETE FROM avisos; VACUUM;');
+    copia.exec('PRAGMA journal_mode = DELETE; DELETE FROM admin; DELETE FROM admin_sesiones; DELETE FROM sesiones; DELETE FROM codigos; DELETE FROM ajustes; DELETE FROM avisos; VACUUM;');
     copia.close();
     return readFileSync(archivo);
   } finally { rmSync(carpeta, { recursive: true, force: true }); }

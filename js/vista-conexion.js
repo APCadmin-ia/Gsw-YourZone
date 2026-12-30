@@ -39,7 +39,8 @@ export function tarjetaConexion() {
     const aviso = { avisos: [AV.activar, 'Avisos activados'], probar: [AV.probar, 'Enviado: sonará en unos segundos'], 'sin-avisos': [AV.desactivar, 'Avisos quitados'] }[b.dataset.a];
     if (aviso) {
       b.disabled = true;
-      try { await aviso[0](); toast(aviso[1]); } catch (err) { toast(err.message || 'No se han podido activar'); }
+      // los errores del navegador vienen en inglés: se dicen en claro
+      try { await aviso[0](); toast(aviso[1]); } catch (err) { toast(err instanceof DOMException || !err.message ? 'Este navegador no ha podido activar los avisos' : err.message); }
       pintar(); return;
     }
     const codigo = card.querySelector('input').value.trim();

@@ -32,14 +32,19 @@ export async function activar() {
 }
 
 export async function desactivar() {
-  escribir(K, false);
   const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-  if (!sub) return;
-  await S.pedir('POST', '/v1/avisos/quitar', { llave: S.conexion()?.llave, cuerpo: { endpoint: sub.endpoint } }).catch(() => {});
-  await sub.unsubscribe();
+  if (sub) {
+    const enServidor = await S.pedir('POST', '/v1/avisos/quitar', { llave: S.conexion()?.llave, cuerpo: { endpoint: sub.endpoint } }).then(() => true, () => false);
+    // basta con que se dé de baja en uno de los dos sitios para que no lleguen
+    if (!(await sub.unsubscribe().catch(() => false)) && !enServidor) throw new Error('No se han podido quitar. Prueba con conexión.');
+  }
+  escribir(K, false);
 }
 
-export const probar = () => S.pedir('POST', '/v1/avisos/probar', { llave: S.conexion()?.llave, cuerpo: {} });
+export async function probar() {
+  const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  await S.pedir('POST', '/v1/avisos/probar', { llave: S.conexion()?.llave, cuerpo: { endpoint: sub?.endpoint || '' } });
+}
 
 // Una vez cada vez que se abre la app se vuelve a apuntar el móvil (por si cambió de cuenta o de servidor)
 let hecho = null;

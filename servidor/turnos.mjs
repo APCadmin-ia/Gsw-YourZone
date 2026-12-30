@@ -89,7 +89,8 @@ export function crearTurnos({ db, ahora, fallo, anotar, avisar }) {
       if (a.fecha < hoy()) fallo(409, 'Ese día ya ha pasado');
       q('UPDATE turnos SET estado = ?, version = version + 1 WHERE id = ?').run(c.decision, a.id);
       anotar(`turno-${c.decision}`, p.id, a.fecha);
-      if (a.por) avisar([a.por], c.decision === 'aceptada' ? 'Turno confirmado' : 'Turno rechazado', `${p.nombre} ${c.decision === 'aceptada' ? 'está de acuerdo' : 'no puede'} el ${cuando(a.fecha)}`);
+      const m = a.por && q("SELECT * FROM personas WHERE id = ? AND estado = 'activa' AND rol IS NOT NULL").get(a.por);
+      if (m && enAlcance(m, a)) avisar([m.id], c.decision === 'aceptada' ? 'Turno confirmado' : 'Turno rechazado', `${p.nombre} ${c.decision === 'aceptada' ? 'está de acuerdo' : 'no puede'} el ${cuando(a.fecha)}`);
       return publica(buscar(a.id));
     });
   }

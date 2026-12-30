@@ -146,6 +146,9 @@ export function crearSolicitudes({ db, ahora, fallo, anotar, cal, avisar }) {
       if (c.revision !== s.revision) fallo(409, 'Alguien se ha adelantado. Revísala otra vez.');
       if (s.fecha < hoy()) fallo(409, 'Ese día ya ha pasado');
       if (decision ? s.estado !== 'pendiente' : !['aceptada', 'rechazada'].includes(s.estado)) fallo(409, 'Ya no se puede');
+      // si se ha publicado otro calendario y ese día ya no se trabaja, no se puede conceder
+      const turnoHoy = cal.de(s.fecha.slice(0, 4))?.relevos?.[p.relevo]?.[s.fecha.slice(5, 7)]?.[+s.fecha.slice(8) - 1];
+      if (decision === 'aceptada' && !'MTN'.includes(turnoHoy || '-')) fallo(409, 'Con el calendario actual ese día no tiene turno');
       // al deshacer un rechazo la solicitud vuelve a ocupar: no puede haber otra viva ese día
       if (!decision && s.estado === 'rechazada') {
         if (q(`SELECT 1 FROM solicitudes WHERE persona = ? AND fecha = ? AND ${VIVAS}`).get(s.persona, s.fecha)) fallo(409, 'Ya ha pedido otra cosa ese día');

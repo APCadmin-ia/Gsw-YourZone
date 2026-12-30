@@ -120,7 +120,7 @@ await t('una petición rechazada no avisa y un móvil que ya no existe se olvida
   assert.equal((await pide(obr, '2027-01-01')).estado >= 400, true); await tic();
   assert.equal(enviados.length, antes);
   respuesta = 410;
-  assert.equal((await pedir('POST', '/v1/avisos/probar', { llave: obr, cuerpo: {} })).estado, 200); await tic();
+  assert.equal((await pedir('POST', '/v1/avisos/probar', { llave: obr, cuerpo: { endpoint: mObr.datos.endpoint } })).estado, 502);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM avisos WHERE persona = 'obr'").get().n, 0);
   respuesta = 201;
 });

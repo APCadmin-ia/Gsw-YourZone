@@ -11,7 +11,7 @@ copias de seguridad. Los permisos se deciden siempre aquí.
 
 ## Copias
 El servidor hace una al día en `/var/lib/gsw-yourzone/copias` y guarda 14. Para volver a una: `sudo gsw-restaurar`.
-Desde el panel («Bajar una copia») se descarga otra **sin** contraseña del panel, códigos ni claves; tiene datos de
+Desde el panel («Bajar una copia») se descarga otra **sin** contraseña del panel, códigos, claves ni móviles conectados (al usarla, cada persona necesita un código de recuperación); tiene datos de
 personas, guárdala con cuidado. Para usarla: parar `gsw-prueba`, ponerla como `gsw.db` (borrando `gsw.db-wal` y
 `-shm`, con dueño `gsw-yourzone`), arrancar y volver a ejecutar el instalador para poner la contraseña del panel.
 Las copias del servidor no protegen si se pierde el servidor: para eso, baja una de vez en cuando.

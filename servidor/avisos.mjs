@@ -73,33 +73,35 @@ export function crearAvisos({ db, ahora, fallo, enviar = enviarPush }) {
   const quitar = (p, c) => { q('DELETE FROM avisos WHERE persona = ? AND endpoint = ?').run(p.id, String(c.endpoint)); return { hecho: true }; };
   const olvidar = (persona) => q('DELETE FROM avisos WHERE persona = ?').run(persona);
 
+  /** Entrega a un móvil. Devuelve si el servicio de avisos lo ha aceptado. */
+  async function entregar(d, titulo, texto) {
+    try {
+      const estado = await enviar(d.endpoint, {
+        TTL: '172800', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
+        Authorization: firmaVapid(claves(), d.endpoint, d.origen, ahora()),
+      }, cifrar(JSON.stringify({ titulo, texto }), d.p256dh, d.auth));
+      // el móvil ya no quiere avisos o la app se ha borrado
+      if (estado === 404 || estado === 410) q('DELETE FROM avisos WHERE endpoint = ?').run(d.endpoint);
+      else if (estado >= 300) console.warn(`Aviso no entregado (${estado}) a ${new URL(d.endpoint).hostname}`);
+      return estado < 300;
+    } catch (e) { console.warn(`Aviso no enviado: ${e.message}`); return false; }
+  }
+
   /** Manda el aviso a todos los móviles de esas personas. No hace esperar a nadie ni falla. */
   async function mandar(personas, titulo, texto) {
     const envios = [];
     for (const id of new Set(personas)) {
-      for (const d of q("SELECT a.* FROM avisos a JOIN personas p ON p.id = a.persona WHERE a.persona = ? AND p.estado != 'bloqueada'").all(id)) {
-        envios.push((async () => {
-          try {
-            const estado = await enviar(d.endpoint, {
-              TTL: '172800', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
-              Authorization: firmaVapid(claves(), d.endpoint, d.origen, ahora()),
-            }, cifrar(JSON.stringify({ titulo, texto }), d.p256dh, d.auth));
-            // el móvil ya no quiere avisos o la app se ha borrado
-            if (estado === 404 || estado === 410) q('DELETE FROM avisos WHERE endpoint = ?').run(d.endpoint);
-            else if (estado >= 300) console.warn(`Aviso no entregado (${estado}) a ${new URL(d.endpoint).hostname}`);
-          } catch (e) { console.warn(`Aviso no enviado: ${e.message}`); }
-        })());
-      }
+      for (const d of q("SELECT a.* FROM avisos a JOIN personas p ON p.id = a.persona WHERE a.persona = ? AND p.estado != 'bloqueada'").all(id)) envios.push(entregar(d, titulo, texto));
     }
     await Promise.all(envios);
   }
 
-  function probar(p) {
-    if (!q('SELECT 1 FROM avisos WHERE persona = ?').get(p.id)) fallo(409, 'Activa primero los avisos');
+  /** Aviso de prueba al móvil que lo pide, diciendo la verdad de si ha salido */
+  function probar(p, c) {
+    const d = q('SELECT * FROM avisos WHERE persona = ? AND endpoint = ?').get(p.id, String(c.endpoint)) || fallo(409, 'Activa primero los avisos');
     if (ahora() - (limite.get(p.id) || 0) < 20000) fallo(429, 'Espera unos segundos');
     limite.set(p.id, ahora());
-    mandar([p.id], 'GSW YourZone', 'Los avisos funcionan en este móvil.');
-    return { hecho: true };
+    return entregar(d, 'GSW YourZone', 'Los avisos funcionan en este móvil.').then((bien) => (bien ? { hecho: true } : fallo(502, 'El servicio de avisos no lo ha aceptado')));
   }
 
   return { clave: () => ({ clave: claves().publica }), apuntar, quitar, olvidar, mandar, probar };

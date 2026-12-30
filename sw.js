@@ -39,7 +39,7 @@ self.addEventListener('fetch', (e) => {
     // Solo se guardan respuestas correctas; si el servidor falla, se usa lo guardado
     e.respondWith(fetch(e.request).then((r) => {
       if (!r.ok) return caches.match(e.request, { ignoreSearch: true }).then((g) => g || r);
-      const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); return r;
+      const c = r.clone(); e.waitUntil?.(caches.open(CACHE).then((x) => x.put(e.request, c))); return r;
     }).catch(() => caches.match(e.request, { ignoreSearch: true })));
     return;
   }

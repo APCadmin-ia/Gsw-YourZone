@@ -452,7 +452,7 @@ label.etiqueta { display: block; font-size: .85rem; color: var(--texto-2); margi
 
 /* Celdas del calendario de oficina */
 .dia.of-lab { background: var(--of-lab); color: var(--texto); }
-.dia.of-dado { box-shadow: inset 0 0 0 2px #19A58A; }
+.dia.of-lab.of-dado { background: #19A58A; color: #fff; }
 .leyenda i.of-lab { background: var(--of-lab); box-shadow: inset 0 0 0 1px var(--borde); }
 .leyenda i.Hx { width: auto; height: auto; font-style: normal; font-size: .62rem; font-weight: 900; padding: .05rem .2rem; background: var(--t-H); color: #fff; border-radius: .3rem; }
 .dia .marca.m-horas { left: auto; right: .12rem; top: auto; bottom: .12rem; background: var(--t-H); color: #fff; box-shadow: none; }

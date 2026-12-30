@@ -247,7 +247,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now(), enviar, 
     if (metodo === 'GET' && ruta === '/v1/avisos/clave') { quien(llave); return avi.clave(); }
     if (metodo === 'POST' && ruta === '/v1/avisos') return avi.apuntar(quien(llave), cuerpo, origen);
     if (metodo === 'POST' && ruta === '/v1/avisos/quitar') return avi.quitar(quien(llave), cuerpo);
-    if (metodo === 'POST' && ruta === '/v1/avisos/probar') return avi.probar(quien(llave));
+    if (metodo === 'POST' && ruta === '/v1/avisos/probar') return avi.probar(quien(llave), cuerpo);
     if (metodo === 'POST' && ruta === '/v1/disponibilidad') return tur.disponibilidad(quien(llave), cuerpo);
     const t = ruta.match(/^\/v1\/turnos\/(\d{1,12})\/(quitar|responder)$/);
     if (metodo === 'POST' && t) return t[2] === 'quitar' ? tur.quitar(quien(llave), +t[1]) : tur.responder(quien(llave), +t[1], cuerpo);
@@ -323,9 +323,9 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now(), enviar, 
       const https = /^https:\/\/[a-z0-9.-]+$/i;
       const firmante = [origen, `https://${req.headers.host}`, 'https://apcadmin-ia.github.io'].find((o) => https.test(o || ''));
       porAvisar = [];
-      const datos = atender(req.method, ruta, llave, cuerpo, ip, firmante);
+      const resultado = atender(req.method, ruta, llave, cuerpo, ip, firmante);
       for (const a of porAvisar.splice(0)) avi.mandar(...a).catch((e) => console.warn(e.message));
-      return responder(200, datos);
+      return responder(200, await resultado);
     } catch (e) {
       if (e instanceof Fallo) return responder(e.estado, { error: e.message });
       console.error(e);
