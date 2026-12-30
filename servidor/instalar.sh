@@ -9,7 +9,7 @@
 set -euo pipefail
 
 principal() {
-  local REF='cbd920afa42b2e64d16696d1ed3bc8c8633a7989'
+  local REF='d7e418d7cefd2a204f9d19d87d5e984805121051'
   local NODE_V='v22.24.0' NODE_SHA='041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463'
   local TUNEL_V='2026.12.2' TUNEL_SHA='758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2'
   local WEB_V='2.11.9' WEB_SHA='5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb'
