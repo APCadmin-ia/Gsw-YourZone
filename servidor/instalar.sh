@@ -28,6 +28,12 @@ principal() {
     fi
   fi
 
+  # además, cada archivo suelto que exista tiene que llevar nuestro nombre dentro
+  local f
+  for f in "$UNID/gsw-prueba.service" "$UNID/gsw-tunel.service" "$ORD/gsw-direccion" "$ORD/gsw-quitar"; do
+    [ ! -e "$f" ] || grep -q 'GSW YourZone' "$f" || { echo "El archivo $f no es de este instalador. No se ha cambiado nada."; exit 1; }
+  done
+
   echo '1/5 Descargando (Node y el túnel de Cloudflare, de sus páginas oficiales)...'
   TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
   curl -fsSL -o "$TMP/node.tar.gz" "https://nodejs.org/dist/$NODE_V/node-$NODE_V-linux-x64.tar.gz"
@@ -96,6 +102,7 @@ UNIDAD
 
   cat > "$ORD/gsw-direccion" <<'ORDEN'
 #!/bin/sh
+# GSW YourZone
 # solo la del arranque actual: una dirección vieja ya no sirve
 systemctl is-active --quiet gsw-tunel.service || { echo 'El túnel está parado: sudo systemctl start gsw-tunel' >&2; exit 1; }
 n=$(systemctl show -p InvocationID --value gsw-tunel.service)
@@ -104,6 +111,7 @@ d=$(journalctl _SYSTEMD_INVOCATION_ID="$n" --no-pager 2>/dev/null | grep -o 'htt
 ORDEN
   cat > "$ORD/gsw-quitar" <<'ORDEN'
 #!/bin/sh
+# GSW YourZone
 [ "$(id -u)" = 0 ] || { echo 'Ejecútalo como administrador: sudo gsw-quitar'; exit 1; }
 printf 'Se borrará la prueba de GSW YourZone CON SUS DATOS. Escribe BORRAR para seguir: '
 read -r r; [ "$r" = BORRAR ] || { echo 'No se ha borrado nada.'; exit 0; }
@@ -118,9 +126,14 @@ ORDEN
   chmod 755 "$ORD/gsw-direccion" "$ORD/gsw-quitar"
 
   echo '3/5 Contraseña del panel (la escribes aquí, no se ve al teclear)...'
-  local HAY_ADMIN="const {DatabaseSync}=require('node:sqlite');try{process.exit(new DatabaseSync(process.argv[1],{readOnly:true}).prepare('SELECT 1 FROM admin').get()?0:1)}catch{process.exit(1)}"
-  if runuser -u "$U" -- "$APP/node/bin/node" --no-warnings -e "$HAY_ADMIN" "$DATOS/gsw.db"; then
+  # 0 = ya hay contraseña · 1 = no la hay · otro = no se ha podido saber (y entonces no se toca nada)
+  local HAY_ADMIN="const f=process.argv[1];if(!require('node:fs').existsSync(f))process.exit(1);const {DatabaseSync}=require('node:sqlite');try{const db=new DatabaseSync(f,{readOnly:true});db.exec('PRAGMA busy_timeout=5000');process.exit(db.prepare('SELECT 1 FROM admin').get()?0:1)}catch(e){process.exit(/no such table/.test(e.message)?1:2)}"
+  local hay=0
+  runuser -u "$U" -- "$APP/node/bin/node" --no-warnings -e "$HAY_ADMIN" "$DATOS/gsw.db" || hay=$?
+  if [ "$hay" = 0 ]; then
     echo '    Ya estaba puesta: no se cambia.'
+  elif [ "$hay" != 1 ]; then
+    echo 'No se han podido leer los datos guardados. No se cambia la contraseña. Avisa antes de seguir.'; exit 1
   else
     local intentos=0
     # se lee siempre del teclado, aunque este archivo haya llegado por una tubería
