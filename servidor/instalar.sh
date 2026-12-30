@@ -46,14 +46,14 @@ principal() {
   local MARCA="$APP/.instalado-por-gsw"
   if [ ! -f "$MARCA" ]; then
     if [ -e "$APP" ] || [ -e "$DATOS" ] || [ -e "$UNID/gsw-prueba.service" ] || [ -e "$UNID/gsw-tunel.service" ] \
-      || [ -e "$UNID/gsw-web.service" ] || [ -e "$ORD/gsw-direccion" ] || [ -e "$ORD/gsw-quitar" ] || id "$U" >/dev/null 2>&1; then
+      || [ -e "$UNID/gsw-web.service" ] || [ -e "$ORD/gsw-direccion" ] || [ -e "$ORD/gsw-quitar" ] || [ -e "$ORD/gsw-restaurar" ] || id "$U" >/dev/null 2>&1; then
       echo 'En el servidor ya hay algo con el nombre gsw que no ha puesto este instalador. No se ha cambiado nada.'; exit 1
     fi
   fi
 
   # además, cada archivo suelto que exista tiene que llevar nuestro nombre dentro
   local f
-  for f in "$UNID/gsw-prueba.service" "$UNID/gsw-tunel.service" "$UNID/gsw-web.service" "$ORD/gsw-direccion" "$ORD/gsw-quitar"; do
+  for f in "$UNID/gsw-prueba.service" "$UNID/gsw-tunel.service" "$UNID/gsw-web.service" "$ORD/gsw-direccion" "$ORD/gsw-quitar" "$ORD/gsw-restaurar"; do
     [ ! -e "$f" ] || grep -q 'GSW YourZone' "$f" || { echo "El archivo $f no es de este instalador. No se ha cambiado nada."; exit 1; }
   done
 
@@ -156,10 +156,36 @@ rm -f /etc/systemd/system/gsw-tunel.service /etc/systemd/system/gsw-prueba.servi
 systemctl daemon-reload
 rm -rf /opt/gsw-yourzone /var/lib/gsw-yourzone
 userdel gsw-yourzone
-rm -f /usr/local/bin/gsw-direccion /usr/local/bin/gsw-quitar
+rm -f /usr/local/bin/gsw-direccion /usr/local/bin/gsw-quitar /usr/local/bin/gsw-restaurar
 echo 'Quitado. El resto del servidor no se ha tocado.'
 ORDEN
-  chmod 755 "$ORD/gsw-direccion" "$ORD/gsw-quitar"
+  cat > "$ORD/gsw-restaurar" <<'ORDEN'
+#!/bin/sh
+# GSW YourZone · vuelve a los datos de una copia diaria
+[ "$(id -u)" = 0 ] || { echo 'Ejecútalo como administrador: sudo gsw-restaurar'; exit 1; }
+D=/var/lib/gsw-yourzone
+como() { runuser -u gsw-yourzone -- "$@"; }
+echo 'Copias guardadas:'
+como ls "$D/copias" | sed -n 's/^gsw-\(....-..-..\)\.db$/  \1/p'
+printf 'Escribe la fecha de la copia (como sale arriba): '
+read -r f
+case "$f" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) echo 'No se ha cambiado nada.'; exit 0 ;; esac
+como test -f "$D/copias/gsw-$f.db" || { echo 'No hay copia de ese día. No se ha cambiado nada.'; exit 1; }
+printf 'Se perderá lo apuntado después de esa copia. Escribe RESTAURAR para seguir: '
+read -r r; [ "$r" = RESTAURAR ] || { echo 'No se ha cambiado nada.'; exit 0; }
+systemctl stop gsw-prueba.service
+# lo que había se guarda aparte, por si hiciera falta
+previo="$D/antes-de-restaurar-$(date +%Y%m%d-%H%M%S)"
+if como mkdir -m 700 "$previo" && como sh -c 'cp -p "$1"/gsw.db* "$2"/' x "$D" "$previo" && como cp "$D/copias/gsw-$f.db" "$D/gsw.db.nueva"; then
+  como rm -f "$D/gsw.db-wal" "$D/gsw.db-shm"
+  como mv "$D/gsw.db.nueva" "$D/gsw.db"
+  echo "Hecho. Los datos de antes están en $previo"
+else
+  echo 'No se ha podido. Los datos siguen como estaban.'
+fi
+systemctl start gsw-prueba.service
+ORDEN
+  chmod 755 "$ORD/gsw-direccion" "$ORD/gsw-quitar" "$ORD/gsw-restaurar"
 
   echo '3/5 Contraseña del panel (la escribes aquí, no se ve al teclear)...'
   # 0 = ya hay contraseña · 1 = no la hay · otro = no se ha podido saber (y entonces no se toca nada)

@@ -5,6 +5,9 @@ import { todoONada } from './base.mjs';
 import { crearSolicitudes } from './solicitudes.mjs';
 import { crearTurnos } from './turnos.mjs';
 import { crearMensajes, MAX_SUG } from './mensajes.mjs';
+import { crearAvisos } from './avisos.mjs';
+import { crearCalendarios } from './calendarios.mjs';
+import { exportar, listaCopias } from './copias.mjs';
 import * as S from './seguridad.mjs';
 
 const DIA = 864e5;
@@ -29,14 +32,19 @@ export function ficha(d) {
   return { nombre, tipo, zona, relevo, rol, puesto: texto(d.puesto, 60) };
 }
 
-export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
+export function crearApp({ db, origenes = [], ahora = () => Date.now(), enviar, carpetaCopias = null }) {
   const q = (sql) => db.prepare(sql);
   const anotar = (accion, persona = null, detalle = '') => q('INSERT INTO historial (fecha, accion, persona, detalle) VALUES (?, ?, ?, ?)').run(ahora(), accion, persona, detalle);
   const limiteCodigos = S.limitador(10, 15 * 6e4), limiteAdmin = S.limitador(5, 15 * 6e4), limiteAdminTotal = S.limitador(30, 15 * 6e4);
   const limiteGeneral = S.limitador(300, 6e4);
-  const sol = crearSolicitudes({ db, ahora, fallo, anotar });
-  const tur = crearTurnos({ db, ahora, fallo, anotar });
-  const men = crearMensajes({ db, ahora, fallo, anotar });
+  const avi = crearAvisos({ db, ahora, fallo, enviar });
+  // los avisos se apuntan mientras se atiende y solo salen si todo ha ido bien
+  let porAvisar = [];
+  const avisar = (personas, titulo, texto) => porAvisar.push([personas, titulo, texto]);
+  const cal = crearCalendarios({ db, ahora, fallo, anotar });
+  const sol = crearSolicitudes({ db, ahora, fallo, anotar, cal, avisar });
+  const tur = crearTurnos({ db, ahora, fallo, anotar, avisar });
+  const men = crearMensajes({ db, ahora, fallo, anotar, avisar });
 
   const persona = (id) => q('SELECT * FROM personas WHERE id = ?').get(id) || fallo(404, 'Esa persona no existe');
   const publica = (p) => ({ id: p.id, estado: p.estado, nombre: p.nombre, tipo: p.tipo, zona: p.zona, relevo: p.relevo, puesto: p.puesto, rol: p.rol, cambioPendiente: !!p.cambio });
@@ -90,6 +98,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
       const p = persona(c.persona);
       if (p.estado === 'bloqueada') fallo(403, 'Esta cuenta está bloqueada');
       q('DELETE FROM sesiones WHERE persona = ?').run(p.id); // el móvil antiguo deja de valer
+      avi.olvidar(p.id);
       anotar('recuperacion', p.id);
       abrirSesion(p.id, llave);
       return { yo: publica(p) };
@@ -147,6 +156,9 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
         .map((p) => ({ ...p, cambio: p.cambio ? JSON.parse(p.cambio) : null, instalada: !!p.instalada })),
       invitaciones: q("SELECT nota, caduca FROM codigos WHERE clase = 'invitacion' AND usado IS NULL AND caduca > ? ORDER BY creado DESC").all(ahora()),
       activos7: activos(7), activos30: activos(30),
+      apuntadas: sol.apuntadas(),
+      calendarios: cal.lista(),
+      ultimaCopia: carpetaCopias ? listaCopias(carpetaCopias).at(-1)?.slice(4, 14) || null : null,
       sugerencias: men.resumen(),
       totalSugerencias: men.total(),
       secciones: q('SELECT seccion, SUM(n) n FROM uso_secciones WHERE dia > ? GROUP BY seccion ORDER BY n DESC').all(hace(30)),
@@ -162,8 +174,11 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
           if (f.relevo !== p.relevo || f.tipo !== p.tipo) sol.anularPendientes(id);
           if (p.tipo === 'eventual' && f.tipo !== 'eventual') tur.anularFuturos(id);
           q('UPDATE personas SET nombre = ?, tipo = ?, zona = ?, relevo = ?, puesto = ?, rol = ?, rol_pedido = NULL, cambio = NULL WHERE id = ?').run(f.nombre, f.tipo, f.zona, f.relevo, f.puesto, f.rol, id);
-        } else if (p.estado === 'pendiente') q("UPDATE personas SET estado = 'activa', rol = rol_pedido, rol_pedido = NULL WHERE id = ?").run(id);
-        else fallo(409, 'No hay nada que aprobar');
+          avisar([id], 'Cambio aprobado', 'Tus datos nuevos ya están aprobados.');
+        } else if (p.estado === 'pendiente') {
+          q("UPDATE personas SET estado = 'activa', rol = rol_pedido, rol_pedido = NULL WHERE id = ?").run(id);
+          avisar([id], 'Alta aprobada', 'Ya puedes usar la app conectada.');
+        } else fallo(409, 'No hay nada que aprobar');
       } else if (accion === 'rechazar') {
         if (p.cambio) q('UPDATE personas SET cambio = NULL WHERE id = ?').run(id);
         else if (p.estado === 'pendiente') q('DELETE FROM personas WHERE id = ?').run(id);
@@ -172,6 +187,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
         q("UPDATE personas SET estado = 'bloqueada', rol = NULL, cambio = NULL WHERE id = ?").run(id);
         q('DELETE FROM sesiones WHERE persona = ?').run(id);
         q('DELETE FROM codigos WHERE persona = ?').run(id);
+        avi.olvidar(id);
       } else if (accion === 'desbloquear') {
         if (p.estado !== 'bloqueada') fallo(409, 'No está bloqueada');
         q("UPDATE personas SET estado = 'activa' WHERE id = ?").run(id); // vuelve sin mando y necesita código de recuperación
@@ -203,7 +219,7 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
     if (!a || a.caduca < ahora()) fallo(401, 'La sesión ha caducado');
   }
 
-  function atender(metodo, ruta, llave, cuerpo, ip) {
+  function atender(metodo, ruta, llave, cuerpo, ip, origen) {
     if (metodo === 'GET' && ruta === '/v1/salud') return { bien: true };
     if (metodo === 'POST' && ruta === '/v1/alta') return alta(cuerpo, ip);
     if (metodo === 'POST' && ruta === '/v1/recuperar') return recuperar(cuerpo, ip);
@@ -228,6 +244,10 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
     const nb = ruta.match(/^\/v1\/notas\/([\w-]{16,40})\/borrar$/);
     if (metodo === 'POST' && nb) return men.borrarNota(quien(llave), nb[1]);
     if (metodo === 'POST' && ruta === '/v1/sugerencias') return men.sugerencia(quien(llave), cuerpo);
+    if (metodo === 'GET' && ruta === '/v1/avisos/clave') { quien(llave); return avi.clave(); }
+    if (metodo === 'POST' && ruta === '/v1/avisos') return avi.apuntar(quien(llave), cuerpo, origen);
+    if (metodo === 'POST' && ruta === '/v1/avisos/quitar') return avi.quitar(quien(llave), cuerpo);
+    if (metodo === 'POST' && ruta === '/v1/avisos/probar') return avi.probar(quien(llave));
     if (metodo === 'POST' && ruta === '/v1/disponibilidad') return tur.disponibilidad(quien(llave), cuerpo);
     const t = ruta.match(/^\/v1\/turnos\/(\d{1,12})\/(quitar|responder)$/);
     if (metodo === 'POST' && t) return t[2] === 'quitar' ? tur.quitar(quien(llave), +t[1]) : tur.responder(quien(llave), +t[1], cuerpo);
@@ -236,6 +256,9 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
       exigirAdmin(llave);
       if (metodo === 'GET' && ruta === '/v1/admin/resumen') return resumen();
       if (metodo === 'POST' && ruta === '/v1/admin/invitaciones') { anotar('invitacion'); return nuevoCodigo('invitacion', { nota: cuerpo.nota, dias: 14 }); }
+      if (metodo === 'POST' && ruta === '/v1/admin/calendarios') return cal.publicar(cuerpo);
+      const ca = ruta.match(/^\/v1\/admin\/calendarios\/(\d{4})\/retirar$/);
+      if (metodo === 'POST' && ca) return cal.retirar(ca[1]);
       if (metodo === 'POST' && ruta === '/v1/admin/salir') { q('DELETE FROM admin_sesiones WHERE hash = ?').run(S.huella(llave)); return { hecho: true }; }
       const sg = ruta.match(/^\/v1\/admin\/sugerencias\/([\w-]{16,40})$/);
       if (sg) return metodo === 'GET' ? men.fotos(sg[1]) : men.marcar(sg[1], cuerpo);
@@ -288,12 +311,26 @@ export function crearApp({ db, origenes = [], ahora = () => Date.now() }) {
       }
       const llave = /^Bearer ([\w-]{20,100})$/.exec(req.headers.authorization || '')?.[1];
       const ruta = new URL(req.url, 'http://x').pathname;
-      return responder(200, atender(req.method, ruta, llave, cuerpo, ip));
+      // la copia para bajar es un archivo, no una respuesta normal
+      if (req.method === 'GET' && ruta === '/v1/admin/copia') {
+        exigirAdmin(llave);
+        const archivo = exportar(db);
+        anotar('copia-descargada');
+        res.writeHead(200, { ...cab, 'Content-Type': 'application/octet-stream' });
+        return res.end(archivo);
+      }
+      // quién firma los avisos: la propia dirección del servidor
+      const https = /^https:\/\/[a-z0-9.-]+$/i;
+      const firmante = [origen, `https://${req.headers.host}`, 'https://apcadmin-ia.github.io'].find((o) => https.test(o || ''));
+      porAvisar = [];
+      const datos = atender(req.method, ruta, llave, cuerpo, ip, firmante);
+      for (const a of porAvisar.splice(0)) avi.mandar(...a).catch((e) => console.warn(e.message));
+      return responder(200, datos);
     } catch (e) {
       if (e instanceof Fallo) return responder(e.estado, { error: e.message });
       console.error(e);
       return responder(500, { error: 'Error del servidor' });
     }
   }
-  return { manejar, limpiar };
+  return { manejar, limpiar, calendarios: cal };
 }

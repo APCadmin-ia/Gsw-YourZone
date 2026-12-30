@@ -43,6 +43,12 @@ export function abrirBase(ruta = ':memory:') {
       id TEXT PRIMARY KEY, persona TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE, fecha TEXT NOT NULL, categoria TEXT NOT NULL,
       titulo TEXT NOT NULL, situacion TEXT NOT NULL, propuesta TEXT NOT NULL, fotos TEXT NOT NULL, nfotos INTEGER NOT NULL, estado TEXT NOT NULL, creada INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS avisos (
+      endpoint TEXT PRIMARY KEY, persona TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE, p256dh TEXT NOT NULL, auth TEXT NOT NULL,
+      origen TEXT NOT NULL, creada INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS calendarios (anio INTEGER PRIMARY KEY, datos TEXT NOT NULL, publicado INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS historial (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, accion TEXT NOT NULL, persona TEXT, detalle TEXT NOT NULL DEFAULT '');
   `);
   return db;

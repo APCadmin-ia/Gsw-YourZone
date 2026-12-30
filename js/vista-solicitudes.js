@@ -14,14 +14,14 @@ async function anular(b, id) {
 }
 
 /** Sección de la ventana de un día. `repintar` vuelve a abrirla. Devuelve null si no toca. */
-export function seccionPedir(f, trabaja, repintar) {
+export function seccionPedir(f, trabaja, repintar, titulo = 'Pedir al mando') {
   if (!SO.activa()) return null;
   const fecha = D.iso(f), s = SO.delDia(fecha), pasado = fecha < D.iso(D.hoy());
   const puedePedir = !pasado && trabaja && !(s && viva(s));
   if (!s && !puedePedir) return null;
-  const v = h(`<div class="mis-cambios"><div class="seccion-titulo">Pedir al mando</div>
+  const v = h(`<div class="mis-cambios"><div class="seccion-titulo">${titulo}</div>
     ${s ? `<div class="cambio-actual"><span class="ci-ico m-${s.tipo}">${IC[s.tipo]}</span><span class="fila-texto"><b>${NOMBRE[s.tipo]}</b><small>${esc(texto(s))}</small></span>${!pasado && viva(s) ? '<button type="button" class="mini" data-anular>Anular</button>' : ''}</div>` : ''}
-    ${puedePedir ? `<div class="opciones-cambio">${Object.entries(NOMBRE).map(([k, n]) => `<button type="button" class="opcion" data-pedir="${k}"><span class="ci-ico m-${k}">${IC[k]}</span><b>${n}</b><small>Pedirlo</small></button>`).join('')}</div>` : ''}</div>`);
+    ${puedePedir ? `<div class="opciones-cambio">${Object.entries(NOMBRE).map(([k, n]) => `<button type="button" class="opcion" data-pedir="${k}"><span class="ci-ico m-${k}">${IC[k]}</span><b>${n}</b><small>${titulo === 'Pedir al mando' ? 'Pedirlo' : 'Apuntarlo'}</small></button>`).join('')}</div>` : ''}</div>`);
   v.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.anular !== undefined) { if (await anular(b, s.id)) repintar(); return; }
@@ -29,7 +29,7 @@ export function seccionPedir(f, trabaja, repintar) {
     try {
       const enviada = await SO.pedirDia(b.dataset.pedir, fecha);
       const aviso = SO.recogerAvisos();
-      toast(aviso[0] || (enviada ? 'Solicitud enviada' : 'Guardada: se enviará cuando haya conexión'));
+      toast(aviso[0] || (enviada ? (SO.delDia(fecha)?.estado === 'apuntada' ? 'Apuntada' : 'Solicitud enviada') : 'Guardada: se enviará cuando haya conexión'));
       repintar();
     } catch (err) { toast(err.message); b.disabled = false; }
   };

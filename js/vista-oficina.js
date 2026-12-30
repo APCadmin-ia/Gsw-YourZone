@@ -4,6 +4,8 @@ import * as O from './oficina.js';
 import { $, h, esc, toast, abrirHoja, cerrarHoja, IC, ICO, vibrar, cap1 } from './ui.js';
 import { perfil } from './usuario.js';
 import * as B from './bajas.js';
+import * as SO from './solicitudes.js';
+import { NOMBRE as NOMBRE_SOL } from './vista-solicitudes.js';
 import { HORAS_EXTRA, VACACIONES_OFICINA, LIMITES } from './config.js';
 
 const anioActual = () => (D.ANIOS.includes(D.hoy().getFullYear()) ? D.hoy().getFullYear() : D.ANIOS[0]);
@@ -16,6 +18,8 @@ function estadoDia(d, vac, horas) {
   const baja = B.enBaja(d);
   if (baja && O.laborable(d)) return { clase: 'of-lab en-baja', letra: '', texto: 'De baja', baja: true };
   if (vac.includes(D.iso(d))) return { clase: 'turno V', letra: 'V', texto: 'Vacaciones' };
+  const s = O.laborable(d) && SO.activa() ? SO.delDia(D.iso(d)) : null;
+  if (s && (s.estado === 'apuntada' || s.estado === 'aceptada')) return { clase: 'of-lab of-dado', letra: s.tipo === 'libre' ? 'D' : s.tipo === 'medio' ? '½' : 'S', texto: NOMBRE_SOL[s.tipo] };
   if (O.laborable(d)) return { clase: 'of-lab', letra: '', texto: `Laborable · ${O.horarioDia(d, perfil()).texto}` };
   return { clase: 'turno L', letra: '', texto: D.festivo(d) ? D.TIPO_FESTIVO[D.festivo(d)] : 'Fin de semana' };
 }

@@ -8,7 +8,7 @@ const ARCHIVOS = [
   'js/ui.js', 'js/zonas.js', 'js/oficina.js', 'js/eventual.js', 'js/pdf.js', 'js/equipo.js', 'js/vista-equipo.js', 'js/vista-previa.js', 'js/informe.js', 'js/eventual-reglas.js', 'js/eventual-nomina.js', 'js/eventual-contratos.js', 'js/vista-oficina.js', 'js/vista-eventual.js', 'js/vista-bajas.js', 'js/bajas.js', 'js/convenio.js',
   'js/copia.js', 'js/excel.js', 'js/recorrido.js', 'js/ayuda.js', 'js/agente-personal.js', 'js/economico.js', 'js/nomina-pdf.js', 'js/vista-nomina.js', 'js/puestos.js', 'js/campos-economicos.js',
   'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs',
-  'js/almacen.js', 'js/agente-datos.js', 'js/contactos.js', 'js/vista-contactos.js', 'js/admin.js', 'js/admin-datos.js', 'js/servidor.js', 'js/vista-conexion.js', 'js/solicitudes.js', 'js/asignaciones.js', 'js/vista-solicitudes.js', 'js/vista-panel.js', 'js/sugerencias.js', 'js/sugerencias-envio.js', 'js/vista-sugerencias.js',
+  'js/almacen.js', 'js/agente-datos.js', 'js/contactos.js', 'js/vista-contactos.js', 'js/admin.js', 'js/admin-datos.js', 'js/servidor.js', 'js/vista-conexion.js', 'js/solicitudes.js', 'js/asignaciones.js', 'js/vista-solicitudes.js', 'js/vista-panel.js', 'js/avisos.js', 'js/sugerencias.js', 'js/sugerencias-envio.js', 'js/vista-sugerencias.js',
   'data/calendario_2027.json', 'data/convenio.json', 'data/economico.json', 'data/puestos.json', 'data/indice.json', 'data/contactos.json', 'data/documentos.json',
   'img/logo_azul.png', 'img/logo_blanco.png',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
@@ -46,6 +46,21 @@ self.addEventListener('fetch', (e) => {
   // Resto: caché primero, actualizando en segundo plano
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((cached) => {
     const red = fetch(e.request).then((r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); } return r; }).catch(() => cached);
+    e.waitUntil?.(red.then(() => {}, () => {}));
     return cached || red;
   }));
+});
+
+// Avisos que llegan del servidor
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data.json(); } catch { /* aviso sin texto */ }
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(d.titulo || 'GSW YourZone', { body: d.texto || '', icon: 'icons/icon-192.png', badge: 'icons/favicon-32.png', vibrate: [200, 100, 200] }),
+    self.clients.matchAll({ type: 'window' }).then((cs) => cs.forEach((c) => c.postMessage('sincronizar'))),
+  ]));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => (cs[0] ? cs[0].focus() : self.clients.openWindow('./'))));
 });

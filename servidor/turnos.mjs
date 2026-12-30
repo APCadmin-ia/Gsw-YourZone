@@ -8,7 +8,9 @@ const VIVAS = "estado IN ('pendiente', 'aceptada')";
 const diaMadrid = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' });
 const esFecha = (f) => typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(Date.parse(f)) && new Date(Date.parse(f)).toISOString().slice(0, 10) === f;
 
-export function crearTurnos({ db, ahora, fallo, anotar }) {
+const cuando = (f) => new Date(Date.parse(f)).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+export function crearTurnos({ db, ahora, fallo, anotar, avisar }) {
   const q = (sql) => db.prepare(sql);
   const hoy = () => diaMadrid.format(ahora());
   const enUnAnio = () => diaMadrid.format(ahora() + 500 * DIA);
@@ -53,7 +55,10 @@ export function crearTurnos({ db, ahora, fallo, anotar }) {
           .run(e.id, fecha, c.turno, zona, puesto, m.relevo, 'pendiente', ahora(), m.id, m.rol === 'jefe' ? 'Jefe de relevo' : 'Adjunto');
         hechas++;
       }
-      if (hechas) anotar('turno-asignado', e.id, `${hechas} día(s) por ${m.id}`);
+      if (hechas) {
+        anotar('turno-asignado', e.id, `${hechas} día(s) por ${m.id}`);
+        avisar([e.id], 'Días asignados', hechas === 1 ? 'Te han asignado un día. Contesta en la app.' : `Te han asignado ${hechas} días. Contesta en la app.`);
+      }
       return { hechas };
     });
   }
@@ -67,6 +72,7 @@ export function crearTurnos({ db, ahora, fallo, anotar }) {
       if (a.estado !== 'quitada') {
         q("UPDATE turnos SET estado = 'quitada', version = version + 1 WHERE id = ?").run(a.id);
         anotar('turno-quitado', a.persona, `${a.fecha} por ${m.id}`);
+        if (a.estado !== 'rechazada') avisar([a.persona], 'Turno quitado', `Ya no tienes el turno del ${cuando(a.fecha)}`);
       }
       return { hecho: true };
     });
@@ -83,6 +89,7 @@ export function crearTurnos({ db, ahora, fallo, anotar }) {
       if (a.fecha < hoy()) fallo(409, 'Ese día ya ha pasado');
       q('UPDATE turnos SET estado = ?, version = version + 1 WHERE id = ?').run(c.decision, a.id);
       anotar(`turno-${c.decision}`, p.id, a.fecha);
+      if (a.por) avisar([a.por], c.decision === 'aceptada' ? 'Turno confirmado' : 'Turno rechazado', `${p.nombre} ${c.decision === 'aceptada' ? 'está de acuerdo' : 'no puede'} el ${cuando(a.fecha)}`);
       return publica(buscar(a.id));
     });
   }
@@ -92,6 +99,7 @@ export function crearTurnos({ db, ahora, fallo, anotar }) {
     exigirActiva(p);
     if (p.tipo !== 'eventual') fallo(403, 'Solo para eventuales');
     const fecha = valida(c.fecha);
+    if (typeof c.puedo !== 'boolean') fallo(400, 'Formato no válido');
     if (c.puedo === false) {
       if (q(`SELECT 1 FROM turnos WHERE persona = ? AND fecha = ? AND ${VIVAS}`).get(p.id, fecha)) fallo(409, 'Ese día ya tienes turno: contesta «No puedo» en él');
       q('INSERT OR IGNORE INTO no_disponible (persona, fecha) VALUES (?, ?)').run(p.id, fecha);

@@ -1,5 +1,6 @@
 // Tarjeta «Conexión» de Ajustes: conectar con el código de invitación y ver si ya está aprobada.
 import * as S from './servidor.js';
+import * as AV from './avisos.js';
 import { h, esc, toast } from './ui.js';
 
 export const AVISO = 'Se enviarán tu nombre, tipo, zona, relevo, puesto, si eres mando, cuándo usas la app, qué secciones abres (se cuentan en total), el tipo de móvil, la versión y los días libres y salidas que pidas.';
@@ -9,6 +10,13 @@ const ESTADOS = {
   activa: ['Conectado', 'Tu móvil está reconocido'],
 };
 
+function botonesAvisos() {
+  if (!AV.soportados() || AV.faltaInstalar()) return /iPhone|iPad/.test(navigator.userAgent) ? '<p class="ayuda">Para recibir avisos, añade la app a la pantalla de inicio.</p>' : '';
+  return AV.activos()
+    ? '<div class="fila"><button type="button" class="boton secundario pequeno" data-a="probar">Probar aviso</button><button type="button" class="boton secundario pequeno" data-a="sin-avisos">Quitar avisos</button></div>'
+    : '<button type="button" class="boton pequeno" data-a="avisos">Activar avisos en este móvil</button>';
+}
+
 export function tarjetaConexion() {
   if (!S.hayServidor()) return null;
   const card = h('<div class="tarjeta" data-id="aj-conexion"></div>');
@@ -16,7 +24,7 @@ export function tarjetaConexion() {
     const c = S.conexion();
     if (c?.yo) {
       const [t, d] = ESTADOS[c.yo.estado] || ['Conexión', ''];
-      card.innerHTML = `<h2>Conexión</h2><div class="fila"><span class="fila-texto"><b>${t}</b><small>${esc(c.yo.cambioPendiente ? 'Hay un cambio de tus datos pendiente de aprobar' : d)}</small></span></div>${S.noCoincide() ? '<p class="ayuda">Los datos de este móvil no coinciden con los aprobados.</p><button type="button" class="boton secundario pequeno" data-a="enviar">Pedir que se usen los de este móvil</button>' : ''}`;
+      card.innerHTML = `<h2>Conexión</h2><div class="fila"><span class="fila-texto"><b>${t}</b><small>${esc(c.yo.cambioPendiente ? 'Hay un cambio de tus datos pendiente de aprobar' : d)}</small></span></div>${S.noCoincide() ? '<p class="ayuda">Los datos de este móvil no coinciden con los aprobados.</p><button type="button" class="boton secundario pequeno" data-a="enviar">Pedir que se usen los de este móvil</button>' : ''}${botonesAvisos()}`;
       return;
     }
     card.innerHTML = `<h2>Conexión</h2><p class="ayuda">Escribe el código que te ha dado el administrador. ${AVISO} Tus nóminas y notas no salen del móvil.</p>
@@ -28,6 +36,12 @@ export function tarjetaConexion() {
     const b = e.target.closest('[data-a]');
     if (!b) return;
     if (b.dataset.a === 'enviar') { b.disabled = true; await S.enviarMisDatos(); pintar(); return; }
+    const aviso = { avisos: [AV.activar, 'Avisos activados'], probar: [AV.probar, 'Enviado: sonará en unos segundos'], 'sin-avisos': [AV.desactivar, 'Avisos quitados'] }[b.dataset.a];
+    if (aviso) {
+      b.disabled = true;
+      try { await aviso[0](); toast(aviso[1]); } catch (err) { toast(err.message || 'No se han podido activar'); }
+      pintar(); return;
+    }
     const codigo = card.querySelector('input').value.trim();
     if (!codigo) { toast('Escribe el código'); return; }
     b.disabled = true;

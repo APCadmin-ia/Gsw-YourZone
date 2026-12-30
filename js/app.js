@@ -323,7 +323,7 @@ function pintarExtrasCal() {
   cont.innerHTML = '';
   const p = perfil();
   if (p?.tipo === 'relevos') cont.append(...[panelSolicitudes(), panelDiasLibres(p.relevo), VB.panelBajas(refrescarCal, p)].filter(Boolean));
-  if (p?.tipo === 'oficina') cont.append(...VO.panelesOficina(refrescarCal), VB.panelBajas(refrescarCal, p));
+  if (p?.tipo === 'oficina') cont.append(...[panelSolicitudes(), ...VO.panelesOficina(refrescarCal), VB.panelBajas(refrescarCal, p)].filter(Boolean));
   if (p?.tipo === 'eventual') cont.append(...[panelTurnos(), ...VE.panelesEventual(refrescarCal)].filter(Boolean));
   cont.append(panelNotas());
   abiertos.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
@@ -461,6 +461,10 @@ function detalleDia(f) {
 
   if (p?.tipo === 'oficina') $('.sub', cont).after(VO.seccionDia(f, refrescarCal));
   if (p?.tipo === 'oficina') $('[data-id="dia-mio"]', cont).after(VB.seccionBajaDia(f, refrescarCal, p));
+  if (p?.tipo === 'oficina') {
+    const pedir = seccionPedir(f, O.laborable(f) && !O.esVacacion(f) && !B.enBaja(f), () => { pintarMeses(); pintarExtrasCal(); detalleDia(f); }, 'Pedir día');
+    if (pedir) $('[data-id="dia-mio"]', cont).after(pedir);
+  }
   if (p?.tipo === 'eventual') {
     $('.sub', cont).after(VE.seccionDia(f, refrescarCal, p));
     const mando = seccionTurno(f, () => { pintarMeses(); pintarExtrasCal(); detalleDia(f); });

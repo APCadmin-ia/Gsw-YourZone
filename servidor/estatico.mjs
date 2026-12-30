@@ -25,7 +25,7 @@ export function preparar(ruta, texto, marca) {
   return texto;
 }
 
-export function crearEstatico(raiz, marca = '') {
+export function crearEstatico(raiz, marca = '', calendarios = null) {
   return async (req, res) => {
     const responder = (estado, cuerpo, tipo = 'text/plain; charset=utf-8') => {
       res.writeHead(estado, { 'Content-Type': tipo, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
@@ -35,6 +35,15 @@ export function crearEstatico(raiz, marca = '') {
       if (req.method !== 'GET' && req.method !== 'HEAD') return responder(405, 'No permitido');
       const ruta = decodeURIComponent(new URL(req.url, 'http://x').pathname).slice(1) || 'index.html';
       if (!PERMITIDO.test(ruta) || ruta.split('/').some((p) => !p || p.startsWith('.'))) return responder(404, 'No existe');
+      // los calendarios publicados desde el panel mandan sobre los que vienen con la app
+      const anio = /^data\/calendario_(\d{4})\.json$/.exec(ruta)?.[1];
+      const publicado = anio && calendarios?.publicado(anio);
+      if (publicado) return responder(200, publicado, TIPOS['.json']);
+      if (ruta === 'data/indice.json' && calendarios) {
+        const indice = JSON.parse(await readFile(join(raiz, ruta), 'utf8'));
+        const anios = calendarios.anios();
+        return responder(200, JSON.stringify({ ...indice, calendarios: anios }), TIPOS['.json']);
+      }
       let cuerpo = await readFile(join(raiz, ruta));
       if (ruta === 'js/config.js' || ruta === 'sw.js') cuerpo = preparar(ruta, cuerpo.toString('utf8'), marca);
       return responder(200, cuerpo, TIPOS[extname(ruta)] || 'application/octet-stream');

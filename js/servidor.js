@@ -98,10 +98,13 @@ export function contarSeccion(s) {
 }
 
 let enCurso = null;
+let otraRonda = false;
 /** Envía cambios de la ficha y el uso, y trae el estado. Si no hay conexión, se reintenta otro día. */
 export function sincronizar() {
   if (!hayServidor() || !conexion()?.yo) return Promise.resolve(null);
-  enCurso ||= (async () => {
+  // la ficha cambiada mientras se enviaba sale en otra ronda, sin esperar a la próxima apertura
+  if (enCurso) { otraRonda = true; return enCurso; }
+  enCurso = (async () => {
     const c = conexion(), p = perfil(), llave = c.llave;
     if (!p) return null;
     let yo = c.yo, enviada = c.firma;
@@ -124,7 +127,12 @@ export function sincronizar() {
       else console.warn(e.message);
     }
     return conexion();
-  })().finally(() => { enCurso = null; });
+  })().finally(() => {
+    enCurso = null;
+    const c = conexion(), p = perfil();
+    if (otraRonda && c?.yo && p && firma(p) !== c.firma && navigator.onLine !== false) { otraRonda = false; return sincronizar(); }
+    otraRonda = false;
+  });
   return enCurso;
 }
 
@@ -133,4 +141,12 @@ if (typeof window !== 'undefined') {
   // después de que termine el guardado local (si falla y se deshace, no se envía nada)
   window.addEventListener('gsw-perfil', () => setTimeout(sincronizar, 0));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
+}
+
+/** Descarga un archivo del servidor (la copia de los datos) */
+export async function bajar(ruta, llave) {
+  let r;
+  try { r = await fetch(URL_SERVIDOR + ruta, { cache: 'no-store', headers: { Authorization: `Bearer ${llave}` } }); } catch { throw Object.assign(new Error('No hay conexión con el servidor'), { estado: 0 }); }
+  if (!r.ok) throw Object.assign(new Error('No se ha podido descargar'), { estado: r.status });
+  return r.blob();
 }

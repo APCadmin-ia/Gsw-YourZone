@@ -10,7 +10,7 @@ const fotoValida = (f) => typeof f === 'string' && f.length <= 700000 && /^data:
 const corto = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 const largo = (v, max) => String(v ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max);
 
-export function crearMensajes({ db, ahora, fallo, anotar }) {
+export function crearMensajes({ db, ahora, fallo, anotar, avisar }) {
   const q = (sql) => db.prepare(sql);
   const exigirActiva = (p) => { if (p.estado !== 'activa') fallo(403, 'Tu alta aún no está aprobada'); };
   const exigirMando = (p) => { exigirActiva(p); if (!p.rol) fallo(403, 'Solo los mandos pueden hacer esto'); };
@@ -32,6 +32,7 @@ export function crearMensajes({ db, ahora, fallo, anotar }) {
     if (ya) return ya.persona === p.id ? { hecho: true } : fallo(409, 'Esa nota ya existe');
     if (q('SELECT COUNT(*) n FROM notas WHERE persona = ? AND creada > ?').get(p.id, ahora() - DIA).n >= 50) fallo(429, 'Demasiadas notas hoy');
     q('INSERT INTO notas (id, persona, relevo, texto, creada) VALUES (?, ?, ?, ?, ?)').run(id, p.id, p.relevo, texto, ahora());
+    avisar(q("SELECT id FROM personas WHERE estado = 'activa' AND rol IS NOT NULL AND relevo = ? AND id != ?").all(p.relevo, p.id).map((x) => x.id), 'Nota del equipo', `${p.nombre}: ${texto.slice(0, 120)}`);
     return { hecho: true };
   }
   function borrarNota(p, id) {
@@ -78,7 +79,9 @@ export function crearMensajes({ db, ahora, fallo, anotar }) {
   const fotos = (id) => ({ fotos: JSON.parse(q('SELECT fotos FROM sugerencias WHERE id = ?').get(id)?.fotos || '[]') });
   function marcar(id, c) {
     if (!ESTADOS.includes(c.estado)) fallo(400, 'Formato no válido');
-    if (!q('UPDATE sugerencias SET estado = ? WHERE id = ?').run(c.estado, id).changes) fallo(404, 'Esa sugerencia no existe');
+    const s = q('SELECT persona, titulo, estado FROM sugerencias WHERE id = ?').get(id) || fallo(404, 'Esa sugerencia no existe');
+    q('UPDATE sugerencias SET estado = ? WHERE id = ?').run(c.estado, id);
+    if (c.estado !== s.estado && c.estado !== 'revision') avisar([s.persona], `Sugerencia ${c.estado}`, s.titulo);
     return { hecho: true };
   }
 

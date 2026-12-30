@@ -1,11 +1,14 @@
 // Panel del administrador con los datos del servidor: altas por aprobar, personas y uso.
 // La contraseña y el código del móvil se comprueban en el servidor; la sesión solo vive mientras la app está abierta.
-import { pedir } from './servidor.js';
+import { pedir, bajar } from './servidor.js';
+import * as A from './admin-datos.js';
+import * as D from './datos.js';
 import { TIPOS } from './zonas.js';
 import { h, esc, toast } from './ui.js';
 
 let llave = null;
 let vez = 0; // sube al cerrar: una entrada que llegue tarde ya no vale
+const NOMBRE = { libre: 'Día libre', medio: 'Medio día', salida: 'Salida' };
 const ROL = { jefe: 'Jefe de relevo', adjunto: 'Adjunto' };
 const ESTADO_SUG = { revision: 'En revisión', aprobada: 'Aprobada', rechazada: 'Rechazada' };
 const fecha = (t) => (t ? new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : 'nunca');
@@ -59,6 +62,15 @@ export function panel() {
       <button type="button" class="boton secundario pequeno" data-accion="invitar">Crear código de invitación</button>
       ${ultimoCodigo}
       <p class="ayuda">Códigos sin usar: ${r.invitaciones.length}</p>
+      <span class="etiqueta-mini">Días pedidos sin aprobación (${r.apuntadas.length})</span>
+      ${r.apuntadas.map((s) => fila(s.nombre, `${fecha(s.fecha)} · ${NOMBRE[s.tipo]} · ${trabajo({ tipo: s.clase, zona: s.zona, relevo: s.relevo })}`)).join('') || '<p class="ayuda">Ninguno.</p>'}
+      <span class="etiqueta-mini">Calendarios para todos</span>
+      ${Object.entries(A.cambios().calendarios).filter(([, x]) => x.datos).map(([a]) => fila(a, 'Cargado en este móvil', boton('publicar', a, 'Publicar para todos'))).join('')}
+      ${r.calendarios.map((c) => fila(String(c.anio), `Publicado el ${fecha(c.publicado)}`, boton('retirar', c.anio, 'Retirar', 'peligro'))).join('')}
+      <p class="ayuda">Para publicar uno, cárgalo antes en «Calendario de relevos».</p>
+      <span class="etiqueta-mini">Copias de seguridad</span>
+      <p class="ayuda">${r.ultimaCopia ? `El servidor guarda una al día. Última: ${fecha(r.ultimaCopia)}.` : 'Todavía no hay copia en el servidor.'}</p>
+      ${boton('copia', '', 'Bajar una copia')}
       <span class="etiqueta-mini">Uso</span>
       ${fila('Personas activas', `${r.activos7} en 7 días · ${r.activos30} en 30 días`)}
       ${fila('Secciones más abiertas (30 días)', r.secciones.map((s) => `${s.seccion} ${s.n}`).join(' · ') || 'Sin datos')}
@@ -83,14 +95,20 @@ export function panel() {
     if (!b) return;
     const { accion, id } = b.dataset;
     // lo que quita acceso o borra pide un segundo toque
-    if (['rechazar', 'bloquear', 'borrar', 'quitar-mando'].includes(accion) && !b.dataset.seguro) {
+    if (['rechazar', 'bloquear', 'borrar', 'quitar-mando', 'retirar', 'publicar'].includes(accion) && !b.dataset.seguro) {
       b.dataset.seguro = '1'; const antes = b.textContent; b.textContent = '¿Seguro?';
       setTimeout(() => { delete b.dataset.seguro; b.textContent = antes; }, 3500);
       return;
     }
     b.disabled = true;
     try {
-      if (accion === 'salir') { await pedir('POST', '/v1/admin/salir', { llave, cuerpo: {} }); llave = null; entrada(); return; }
+      if (accion === 'salir') { cerrarPanel(); entrada(); return; }
+      if (accion === 'copia') {
+        const url = URL.createObjectURL(await bajar('/v1/admin/copia', llave));
+        const a = Object.assign(document.createElement('a'), { href: url, download: `gsw-copia-${D.iso(D.hoy())}.db` });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
       if (accion === 'fotos') {
         const { fotos } = await pedir('GET', `/v1/admin/sugerencias/${id}`, { llave });
         const caja = zona.querySelector(`[data-fotos="${id}"]`);
@@ -99,7 +117,9 @@ export function panel() {
       }
       if (['aprobada', 'rechazada', 'revision'].includes(accion)) await pedir('POST', `/v1/admin/sugerencias/${id}`, { llave, cuerpo: { estado: accion } });
       else if (accion === 'invitar') ultimoCodigo = codigoHtml('Código nuevo', await pedir('POST', '/v1/admin/invitaciones', { llave, cuerpo: {} }));
-      else if (accion !== 'recargar') {
+      else if (accion === 'publicar') { await pedir('POST', '/v1/admin/calendarios', { llave, cuerpo: A.cambios().calendarios[id].datos }); toast('Publicado: lo verán al abrir la app'); }
+      else if (accion === 'retirar') await pedir('POST', `/v1/admin/calendarios/${id}/retirar`, { llave, cuerpo: {} });
+      else if (accion !== 'recargar' && accion !== 'copia') {
         const r = await pedir('POST', `/v1/admin/personas/${id}/${accion}`, { llave, cuerpo: { revision: Number(b.dataset.revision) } });
         if (r.codigo) ultimoCodigo = codigoHtml('Código para su móvil nuevo', r);
       }

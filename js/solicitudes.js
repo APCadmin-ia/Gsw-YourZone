@@ -92,8 +92,18 @@ async function ronda() {
   const sigue = () => S.conexion()?.llave === llave;
   const reintentar = (e) => !e.estado || e.estado >= 500 || e.estado === 429 || e.estado === 401;
   for (const { id, tipo, fecha } of cache().cola) {
-    let error = null;
-    try { await S.pedir('POST', '/v1/solicitudes', { llave, cuerpo: { id, tipo, fecha } }); } catch (e) {
+    let error = null, hecha = null;
+    const antesDeEnviar = cache(), suya = antesDeEnviar.cola.find((y) => y.id === id);
+    if (!suya) continue;
+    // anulada sin haber salido nunca del móvil: no se envía
+    if (suya.anular && !suya.intento) {
+      antesDeEnviar.cola = antesDeEnviar.cola.filter((y) => y.id !== id);
+      escribir(S.K_SOL, antesDeEnviar);
+      continue;
+    }
+    suya.intento = true;
+    escribir(S.K_SOL, antesDeEnviar);
+    try { hecha = await S.pedir('POST', '/v1/solicitudes', { llave, cuerpo: { id, tipo, fecha } }); } catch (e) {
       if (reintentar(e)) throw e; // se reintenta otro día
       error = e.message;
     }
@@ -101,18 +111,21 @@ async function ronda() {
     // anulada antes de saber si había llegado (o mientras se enviaba): se anula también en el servidor
     const anular = !!cache().cola.find((y) => y.id === id)?.anular;
     if (anular && !error) {
-      try { await S.pedir('POST', `/v1/solicitudes/${id}/cancelar`, { llave, cuerpo: {} }); } catch (e) { if (reintentar(e)) throw e; error = e.message; }
+      try { hecha = await S.pedir('POST', `/v1/solicitudes/${id}/cancelar`, { llave, cuerpo: {} }); } catch (e) { if (reintentar(e)) throw e; error = e.message; }
       if (!sigue()) return;
     }
     const c = cache();
     c.cola = c.cola.filter((y) => y.id !== id);
+    // se guarda ya lo contestado: si luego falla la descarga, no desaparece del móvil
+    if (hecha && !error) c.mias = [...c.mias.filter((y) => y.id !== id), hecha];
     if (error) c.avisos.push(`No se ha podido ${anular ? 'anular' : 'pedir'} el ${D.fechaCorta(D.deIso(fecha))}: ${error}`);
     escribir(S.K_SOL, c);
   }
+  // cada parte se trae por separado: si una falla, las demás se guardan igual
   const r = await S.pedir('GET', '/v1/solicitudes', { llave });
-  const turnosNuevos = await S.pedir('GET', '/v1/turnos', { llave });
-  // si fallan las notas, lo demás se guarda igual y se quedan las que había
-  const notasNuevas = r.equipo ? await S.pedir('GET', '/v1/notas', { llave }).then((x) => x.notas, () => cache().notas) : [];
+  const turnosNuevos = await S.pedir('GET', '/v1/turnos', { llave }).catch(() => null);
+  // si fallan las notas se quedan las que había, siempre que sigan siendo del mismo relevo
+  const notasNuevas = r.equipo ? await S.pedir('GET', '/v1/notas', { llave }).then((x) => x.notas, () => cache().notas.filter((n) => n.relevo === con.yo.relevo)) : [];
   if (!sigue()) return;
   const c = cache(), antes = JSON.stringify(c);
   for (const s of r.mias) {
@@ -121,10 +134,10 @@ async function ronda() {
   }
   c.mias = r.mias;
   c.equipo = r.equipo;
-  c.turnos = turnosNuevos;
+  if (turnosNuevos) c.turnos = turnosNuevos;
   c.notas = notasNuevas;
   aplicar(c);
-  aplicarTurnos(c);
+  if (turnosNuevos) aplicarTurnos(c);
   if (JSON.stringify(c) !== antes) { escribir(S.K_SOL, c); avisar(); }
 }
 
