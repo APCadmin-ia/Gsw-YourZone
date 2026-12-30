@@ -148,10 +148,10 @@ systemctl disable --now gsw-tunel.service gsw-prueba.service
 if grep -q 'GSW YourZone' /etc/systemd/system/gsw-web.service 2>/dev/null; then
   systemctl disable --now gsw-web.service; rm -f /etc/systemd/system/gsw-web.service
 fi
-# solo las reglas del cortafuegos que siguen llevando nuestro nombre
-for p in $(cat /opt/gsw-yourzone/puertos-abiertos 2>/dev/null); do
-  if LC_ALL=C ufw status | grep -Eq "^$p/tcp +ALLOW.*# GSW YourZone"; then ufw delete allow "$p/tcp"; fi
-done
+# las reglas del cortafuegos no se borran solas: así nunca se quita una ajena
+if command -v ufw >/dev/null && LC_ALL=C ufw status | grep -q '# GSW YourZone'; then
+  echo 'En el cortafuegos quedan reglas marcadas «GSW YourZone» (puertos 80/443, ya sin nada detrás).'
+fi
 rm -f /etc/systemd/system/gsw-tunel.service /etc/systemd/system/gsw-prueba.service
 systemctl daemon-reload
 rm -rf /opt/gsw-yourzone /var/lib/gsw-yourzone
@@ -204,18 +204,6 @@ ORDEN
   if [ -n "$d" ]; then echo "LISTO. Abre en el móvil:  $d"; else echo 'Instalado. La dirección tarda un poco: escribe  gsw-direccion  en un minuto.'; fi
   echo 'Para volver a verla:  gsw-direccion      Para quitarlo todo:  sudo gsw-quitar'
 }
-# Para el servidor web y cierra lo que se haya abierto ahora (nada de lo que ya estaba)
-deshacer_fija() {
-  [ ! -f "$APP/direccion-fija" ] || return 0
-  systemctl disable --now --quiet gsw-web.service 2>/dev/null || true
-  local p
-  for p in $NUEVOS; do
-    if LC_ALL=C ufw status | grep -Eq "^$p/tcp +ALLOW.*# GSW YourZone"; then ufw delete allow "$p/tcp" >/dev/null || true; fi
-    sed -i "/^$p\$/d" "$APP/puertos-abiertos"
-  done
-  NUEVOS=''
-}
-
 # Usa las variables de «principal». Si no consigue el certificado, lo deja todo como estaba.
 direccion_fija() {
   echo '5/5 Poniendo la dirección fija (pide el certificado; puede tardar unos minutos)...'
@@ -260,15 +248,11 @@ $CERRADO
 [Install]
 WantedBy=multi-user.target
 UNIDAD
-  # si el servidor tiene cortafuegos propio, se abren solo estos dos puertos y se apunta cuáles
+  # si el servidor tiene cortafuegos propio, se permiten estos dos puertos (quedan marcados; nunca se borra ninguna regla)
   local p
-  NUEVOS=''
-  trap 'deshacer_fija; rm -rf "$TMP"; exit 1' INT TERM HUP
   if command -v ufw >/dev/null && LC_ALL=C ufw status | grep -q '^Status: active'; then
     for p in 80 443; do
       LC_ALL=C ufw status | grep -Eq "^$p(/tcp)? +ALLOW" && continue
-      # se apunta antes de abrir: así nunca queda abierto sin saber que fue cosa nuestra
-      NUEVOS="$NUEVOS $p"; echo "$p" >> "$APP/puertos-abiertos"
       ufw allow "$p/tcp" comment 'GSW YourZone' >/dev/null || echo "    No se ha podido abrir el puerto $p en el cortafuegos."
     done
   fi
@@ -292,7 +276,7 @@ UNIDAD
   if [ -f "$APP/direccion-fija" ]; then
     echo 'Se deja en marcha para que lo siga intentando. Manda captura de esto.'
   else
-    deshacer_fija
+    systemctl disable --now --quiet gsw-web.service 2>/dev/null || true
     echo 'Se ha dejado como estaba. Manda captura de esto.'
   fi
   return 1
