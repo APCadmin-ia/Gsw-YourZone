@@ -621,6 +621,8 @@ label.etiqueta small { text-transform: none; letter-spacing: 0; font-weight: 600
   /* Documentación y Ajustes en dos columnas */
   #panel-documentacion, #panel-ajustes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.4rem; align-content: start; align-items: start;
   }
+  /* cada fila mide lo que ocupa su contenido: sin esto un desplegable largo se monta sobre los de debajo */
+  #panel-documentacion, #panel-ajustes { grid-auto-rows: max-content; }
   #panel-documentacion > .cabecera-seccion, #panel-ajustes > .cabecera-seccion, #panel-ajustes > .version { grid-column: 1 / -1; margin-left: .2rem; }
   .doc-vista { aspect-ratio: 16 / 7; }
 
