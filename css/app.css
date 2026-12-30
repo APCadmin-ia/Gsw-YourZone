@@ -566,7 +566,7 @@ label.etiqueta small { text-transform: none; letter-spacing: 0; font-weight: 600
    Solo con ratón (hover + puntero fino) y pantalla ancha. Los móviles, aunque digan
    tener 980px (modo escritorio), tienen puntero "coarse" y no entran aquí. */
 @media (hover: hover) and (pointer: fine) and (min-width: 900px) {
-  :root { --nav-w: 15.5rem; --ancho-max: 76rem; --nav-h: 0rem; }
+  :root { --nav-w: 16.75rem; --ancho-max: 76rem; --nav-h: 0rem; }
   ::-webkit-scrollbar { width: .7rem; } ::-webkit-scrollbar-thumb { background: var(--superficie-2); border-radius: 1rem; border: .2rem solid var(--fondo); }
   .topbar { padding: 1rem 1.6rem; }
   .topbar .logo { height: 2.4rem; }
@@ -578,6 +578,7 @@ label.etiqueta small { text-transform: none; letter-spacing: 0; font-weight: 600
   .menu-btn, .menu-fondo { display: none !important; }
   .tabbar { position: absolute; top: calc(var(--seguro-arriba) + 4.45rem); bottom: 0; left: 0; width: var(--nav-w); transform: none; visibility: visible; box-shadow: none;
     padding: 1rem .8rem; background: var(--fondo); transition: none; }
+  .tab { gap: .7rem; padding: 0 .8rem; white-space: nowrap; }
   .tab-indicador { top: 1rem; }
   .tab:hover { background: var(--superficie); color: var(--texto); }
 
